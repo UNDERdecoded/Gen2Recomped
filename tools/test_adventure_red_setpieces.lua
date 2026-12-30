@@ -229,7 +229,7 @@ for _, id in ipairs(ids) do
   end
 end
 
-local MESA_N01 = 300
+local MESA_N01 = 293
 -- ---- VIRIDIAN (pair 02D4AC4, which has no tile labels): the buildings and the mountain's rock ----
 -- MAP_G03_N01: the green flat-roof buildings, the teal house (the Pallet house with Viridian's door 71 and roof
 -- corners) and the Center (roof row 736..738) are stood as models, and the mountain's rock tiles are NOT banks
@@ -364,9 +364,9 @@ local EXPECT_INT = {
   MAP_G04_N03 = { plant = 10 },
   MAP_G04_N07 = { plant = 4, stool = 4, table = 1 },
   MAP_G04_N08 = { plant = 5, stool = 4, table = 1 },
-  MAP_G04_N09 = { healer = 1, pcdesk = 1, pcstairs = 1, pcterm = 1, pctable = 2, plant = 6 },
+  MAP_G04_N09 = { balcony = 1, healer = 1, pcdesk = 1, pcstairs = 1, pctable = 2, pcterm = 2, plant = 6, stool = 8 },
   -- Viridian: the Center is Pallet's layout and tileset (same furniture), the Mart's two display cases
-  MAP_G05_N11 = { healer = 1, pcdesk = 1, pcstairs = 1, pcterm = 1, pctable = 2, plant = 6 },
+  MAP_G05_N11 = { balcony = 1, healer = 1, pcdesk = 1, pcstairs = 1, pctable = 2, pcterm = 2, plant = 6, stool = 8 },
   MAP_G05_N03 = { showcase = 1, showcase_half = 1, martcounter = 1, martregister = 1, martcase = 1 },
   -- the Viridian Gym: Rhydon statues and busts
   MAP_G05_N01 = { statue = 14 },

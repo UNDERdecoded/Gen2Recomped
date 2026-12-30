@@ -49,7 +49,8 @@ local DOOR = { 457, 741, 71 }   -- Pallet's house door: the art id and the engin
 -- the player could step into among the crowns.  These are the Phase 1
 -- `grass` labels minus tall grass (src/import/adventure_red_3d/TileLabels.lua);
 -- the test asserts the list is a subset of them.
-local FLOOR = { 1, 2, 3, 5, 6, 13, 14, 21, 22, 23, 29, 30, 31, 37, 38, 39, 89,
+-- (nor 89, the grass under a cliff's foot: its brown line ran across the ground under a whole wood)
+local FLOOR = { 1, 2, 3, 5, 6, 13, 14, 21, 22, 23, 29, 30, 31, 37, 38, 39,
                 769, 770, 771, 772 }
 -- INTERIOR FLOORS (Phase 12c), from the Phase 12a interior labels of primary 02D4BB4: the wood a
 -- claimed cell is painted with, and the rug the TV stands on.  The C74 additions are Red's room's
@@ -183,6 +184,46 @@ do
     { -1, -1, T3[1], loose = 1 }, { 0, -1, T3[2], loose = 1 }, { 1, -1, T3[3], loose = 1 },
     { -1, 1, T3[1], loose = 1 }, { 0, 1, T3[2], loose = 1 }, { 1, 1, T3[3], loose = 1 } }, { origin = { -1, 0 } })
 end
+-- trees on a town's paving (Saffron, Pewter): one pair of cells per tree, the row between two trees shared
+do
+  thing('02D4ADC', 'tree', 'tree_slate', { { 0, 0, { 753, 796 } }, { 1, 0, { 754 } }, { 0, -1, { 752, 781, 797 }, loose = 1 }, { 1, -1, { 751, 783 }, loose = 1 },
+    { 0, 1, { 779, 781, 797 }, loose = 1 }, { 1, 1, { 780, 783 }, loose = 1 } }, { home = 710 })
+  thing('02D4ADC', 'bush', 'bush', { { 0, 0, { 755, 786 } }, { 0, 1, { 785 }, loose = 1 } }, { home = 710 })
+  -- the same red mailbox in front of the houses there
+  thing('02D4ADC', 'mailbox', 'mailbox', { { 0, 0, { 719 } }, { 0, 1, { 718 } } }, { home = 710 })
+  thing('02D4ADC', 'mailbox', 'mailbox2', { { 0, 0, { 827 } }, { 0, 1, { 828 } } }, { home = 710 })
+  thing('02D4B9C', 'mailbox', 'mailbox', { { 0, 0, { 843 } }, { 0, 1, { 842 } } }, { home = 650 })
+  -- Pewter's slate-roofed house
+  for _, d in ipairs({ { 'house_slate2', { 829 } }, { 'house_slate', { 681, 71, 214, 457, 736, 741, 742, 749 } } }) do
+    local c = {}
+    for y, row in ipairs({ { { 648, 652, 788 }, { 649, 654 }, { 650, 660 }, { 651, 662 } }, { { 656, 790, 799 }, 657, 658, 659 }, { 664, 665, 666, 667 }, { 672, 673, 674, 675 }, { 680, 0, 682, 683 } }) do
+      for x, id in ipairs(row) do c[#c + 1] = id == 0 and { 1, 4, d[2] } or { x - 1, y - 1, type(id) == 'table' and id or { id }, loose = y == 1 and 1 or nil } end
+    end
+    thing('02D4ADC', 'house', d[1], c, { home = 710 })
+  end
+  -- single trees whose cells are drawn differently from the common ones: over tall grass, on Vermilion's paving; and a bush by the water
+  thing('02D4AF4', 'tree', 'tree', { { 0, 0, { 772 } }, { 1, 0, { 774 } }, { 0, 1, { 35, 9 }, loose = 1 }, { 1, 1, { 36, 10 }, loose = 1 } }, { home = 1 })
+  thing('02D4AF4', 'bush', 'bush', { { 0, 0, { 656 } } }, { home = 1 })
+  thing('02D4B24', 'tree', 'tree', { { 0, 0, { 734 } }, { 1, 0, { 735 } }, { 0, -1, { 726 }, loose = 1 }, { 1, -1, { 727 }, loose = 1 }, { 0, 1, { 9, 35 }, loose = 1 }, { 1, 1, { 10, 36 }, loose = 1 } },
+    { home = { [726] = 713, [727] = 713, [734] = 1, [735] = 1, [9] = 1, [10] = 1, [35] = 1, [36] = 1 } })
+  -- Fuchsia's and the Safari Zone's: a trunk drawn against the cliff's foot, and the right half beside a fold of the map
+  local l, r = { 9, 16, 19, 32, 35, 42 }, { 10, 20, 24, 33, 36, 43, 761 }
+  for _, c in ipairs({ { { 667 }, { 668 } }, { { 27 }, { 760 } } }) do
+    thing('02D4B54', 'tree', 'tree', { { 0, 0, c[1] }, { 1, 0, c[2] }, { 0, -1, l, loose = 1 }, { 1, -1, r, loose = 1 }, { 0, 1, l, loose = 1 }, { 1, 1, r, loose = 1 } }, { home = 1 })
+  end
+  local up, down = { { 832, 852 }, { 772, 844 } }, { { 848, 852 }, { 849, 844 } }
+  thing('02D4B9C', 'tree', 'tree_paved', { { 0, 0, { 840 } }, { 1, 0, { 841 } }, { 0, -1, up[1], loose = 1 }, { 1, -1, up[2], loose = 1 },
+    { 0, 1, down[1], loose = 1 }, { 1, 1, down[2], loose = 1 } }, { home = 650 })
+end
+-- SAFFRON'S BLUE RAILINGS: arches from the front, and the same ones end-on along a cell's side.  `home` = what each is drawn standing on
+for _, r in ipairs({ { 'rail_arch', { [685] = 650, [663] = 1, [671] = 649, [679] = 651, [708] = 1 } },
+                     { 'rail_arch_ld', { [684] = 650, [710] = 1 } }, { 'rail_arch_rd', { [686] = 650, [693] = 1 } },
+                     { 'rail_arch_lu', { [700] = 650 } }, { 'rail_arch_ru', { [702] = 650, [709] = 1 } },
+                     { 'rail_l', { [692] = 650, [703] = 642 } }, { 'rail_l_top', { [675] = 650, [648] = 642 } }, { 'rail_l_end', { [687] = 650 } },
+                     { 'rail_r', { [694] = 650, [701] = 1 } }, { 'rail_r_top', { [683] = 650, [640] = 642, [711] = 1 } }, { 'rail_r_end', { [695] = 650 } } }) do
+  local ids = {}; for id in pairs(r[2]) do ids[#ids + 1] = id end; table.sort(ids)
+  thing('02D4B9C', 'fence', r[1], { { 0, 0, ids } }, { home = r[2] })
+end
 -- the dark grid's crystal flames, and its glowing vines, which are drawn on the ground
 thing('08A873C', 'flame', 'flame', { { 0, 0, { 704, 727, 754 } }, { 0, -1, { 696, 719, 746 }, loose = 1 } })
 thing('08A873C', 'vines', nil, { { 0, 0, { 744, 745, 752, 753, 760, 761, 734, 735, 742, 743, 750, 751, 668, 669, 676, 677, 684, 685 } } }, { flat = true })
@@ -222,12 +263,15 @@ thing('02D4FEC', 'lava', nil, { { 0, 0, { 647, 649, 666, 667, 668, 674, 676, 682
 -- loose rocks, each cave in its own stone
 for _, r in ipairs({ { '02D4E54', 'boulder_crystal', { 656, 669 } }, { '02D4FEC', 'boulder_fire', { 670, 675 } }, { '02D4E0C', 'boulder_tunnel', { 654, 655, 662, 663 } },
                      { '02D5034', 'boulder_moss', { 671, 679, 720 } }, { '02D4E24', 'boulder_snow', { 704, 719, 745, 747, 772, 782, 783, 793, 796 } },
-                     { '02D4E24', 'boulder_ice', { 787, 788, 802 } }, { '02D4D94', 'boulder_teal', { 845, 846 } }, { '02D4DC4', 'boulder_wood', { 679 } } }) do
+                     { '02D4E24', 'boulder_ice', { 787, 788, 802 } }, { '02D4D94', 'boulder_teal', { 845, 846 } }, { '02D4DC4', 'boulder_wood', { 679 } },
+                     { '02D4B6C', 'boulder_dark', { 696 } } }) do   -- Cinnabar's black rocks (729, on the hill: see `mesa`)
   thing(r[1], 'boulder', r[2], { { 0, 0, r[3] } })
 end
 -- Mount Moon's green stalagmites, the tall (a tip on the cell above) before the short
 thing('02D4BFC', 'stalagmite', 'stalagmite_tall', { { 0, 0, { 666, 668, 696 } }, { 0, -1, { 663, 667, 697 }, loose = 1 } })
 thing('02D4BFC', 'stalagmite', 'stalagmite', { { 0, 0, { 659, 684, 688, 695, 704 } } })
+-- the laboratory's round posts, whose feet are drawn on the grass before it: grass (the model has its own)
+thing('02D4B6C', 'remnant', nil, { { 0, 0, { 697, 698, 701, 702 } } }, { home = 1 })
 -- firs under snow
 do
   local a, b = { 700, 717, 128, 708 }, { 701, 718, 129, 710 }
@@ -403,6 +447,35 @@ local T = {
           match = { { 0, 0, { 48, 56, 725 } } },
           claim = { { 0, 0, { 48, 56, 725 } } },
           origin = { 0, 0 } },
+        -- SEAFOAM'S SNOW AND CINNABAR'S VOLCANO: hills drawn as contour lines with ground between them (`hills`: AdventureRedSetPieces.hills; the
+        -- first pattern carries the tiles, the others belong to it).  Open air only: the caves under them share the tiles.
+        { name = "hills", secondary = { "02D4E24" }, hills = { flat = { 671, 672, 673, 680, 681, 690, 651, 657, 667, 674, 682, 683, 712, 713, 714, 715, 716, 720, 722, 723, 724, 725, 728, 729, 730, 731, 732, 733, 767, 755, 756, 757, 719, 745, 747, 704, 787, 788, 0, 780 }, line = { 734, 736, 738, 740, 742, 744, 746, 748, 750, 751, 752, 753, 754, 726, 727, 758 }, steps = { 762, 763, 764 }, step = 16, west = { 736, 744, 740, 734, 750, 752 }, east = { 738, 746, 748, 742, 751, 754 }, south = { 752, 753, 754, 758, 762, 763, 764 } }, always = true, bank = { lift = 0, mesa = 16 },
+          match = { { 0, 0, { 671, 672, 673, 680, 681, 690, 651, 657, 667, 674, 682, 683, 712, 713, 714, 715, 716, 720, 722, 723, 724, 725, 728, 729, 730, 731, 732, 733, 767, 755, 756, 757, 734, 736, 738, 740, 742, 744, 746, 748, 750, 751, 752, 753, 754, 726, 727, 780 } } }, claim = { { 0, 0, { 671, 672, 673, 680, 681, 690, 651, 657, 667, 674, 682, 683, 712, 713, 714, 715, 716, 720, 722, 723, 724, 725, 728, 729, 730, 731, 732, 733, 767, 755, 756, 757, 734, 736, 738, 740, 742, 744, 746, 748, 750, 751, 752, 753, 754, 726, 727, 780 } } }, origin = { 0, 0 } },
+        { name = "hills", secondary = { "02D4E24" }, hills = true, always = true, blank = true, bank = { lift = 0, mesa = 16, mt = 671 },
+          match = { { 0, 0, { 0 } } }, claim = { { 0, 0, { 0 } } }, origin = { 0, 0 } },
+        { name = "hills", secondary = { "02D4E24" }, hills = true, always = true, bank = { lift = 0, mesa = 16 },   -- (the grass along the shore)
+          match = { { 0, 0, { 89 } } }, claim = { { 0, 0, { 89 } } }, origin = { 0, 0 } },
+        { name = "hills", secondary = { "02D4E24" }, hills = true, bank = { steps = 'ns' },
+          match = { { 0, 0, { 762, 763, 764 } } }, claim = { { 0, 0, { 762, 763, 764 } } }, origin = { 0, 0 } },
+        { name = "hillrock", secondary = { "02D4E24" }, hills = true, rock = true, model = "boulder_snow", bank = { lift = 0, mesa = 16, mt = 671 },
+          match = { { 0, 0, { 719, 745, 747, 704 } } }, claim = { { 0, 0, { 719, 745, 747, 704 } } }, origin = { 0, 0 } },
+        { name = "hillrock", secondary = { "02D4E24" }, hills = true, rock = true, model = "boulder_ice", bank = { lift = 0, mesa = 16, mt = 651 },
+          match = { { 0, 0, { 787, 788 } } }, claim = { { 0, 0, { 787, 788 } } }, origin = { 0, 0 } },
+        { name = "cavehole", secondary = { "02D4E24" }, hills = true, rock = true, model = "cavehole_snow", bank = { lift = 0, mesa = 16, mouth = true },
+          match = { { 0, 0, { 758 } } }, claim = { { 0, 0, { 758 } } }, origin = { 0, 0 } },
+        { name = "hills", secondary = { "02D4B6C" }, hills = { flat = { 713, 79, 688 }, line = { 699, 700, 709, 710, 711, 712, 714, 715, 716, 717, 719, 720, 721, 722, 727, 718 }, steps = { 724, 725, 726 }, step = 10, top = 120, count = true }, bank = { lift = 0, mesa = 10 },
+          match = { { 0, 0, { 713, 79, 699, 700, 709, 710, 711, 712, 714, 715, 716, 717, 719, 720, 721, 722, 727 } } }, claim = { { 0, 0, { 713, 79, 699, 700, 709, 710, 711, 712, 714, 715, 716, 717, 719, 720, 721, 722, 727 } } }, origin = { 0, 0 } },
+        { name = "hills", secondary = { "02D4B6C" }, hills = true, bank = { steps = 'ns' },
+          match = { { 0, 0, { 724, 725, 726 } } }, claim = { { 0, 0, { 724, 725, 726 } } }, origin = { 0, 0 } },
+        { name = "hillrock", secondary = { "02D4B6C" }, hills = true, rock = true, model = "boulder_dark", bank = { lift = 0, mesa = 10, mt = 713 },
+          match = { { 0, 0, { 688 } } }, claim = { { 0, 0, { 688 } } }, origin = { 0, 0 } },
+        { name = "cavehole", secondary = { "02D4B6C" }, hills = true, rock = true, model = "cavehole", bank = { lift = 0, mesa = 10, mouth = true },
+          match = { { 0, 0, { 718 } } }, claim = { { 0, 0, { 718 } } }, origin = { 0, 0 } },
+        -- A CAVE MOUTH in the brown cliffs: an arch of rock with its passage (a model standing in the bank; see `mouth` in the stand pass)
+        { name = "cavemouth", bank = { lift = 0, mesa = 24, mouth = true }, rock = true, model = "cavemouth",
+          match = { { 0, 0, { 288 } }, { 1, 0, { 289 } }, { 2, 0, { 290 } }, { 0, 1, { 296 } }, { 1, 1, { 297 } }, { 2, 1, { 298 } } },
+          claim = { { 0, 0, { 288 } }, { 1, 0, { 289 } }, { 2, 0, { 290 } }, { 0, 1, { 296 } }, { 1, 1, { 297 } }, { 2, 1, { 298 } } },
+          origin = { 0, 0 } },
         -- CLIFF BANKS (Phase 9): the brown ridge tiles are the SLANTED GROUND that
         -- carries a lower terrace up to a higher one (or a low crest between two
         -- level grounds).  No model: AdventureRedSetPieces builds each cell as a
@@ -417,13 +490,33 @@ local T = {
         -- 301 the corners and slopes, 77 the boulder-on-rock).  A wide mass of them stands as a PLATEAU (`mesa`, see
         -- AdventureRedSetPieces: the inside level at 24, the rim cell a one-cell slope); a one-cell ridge stays a crest.
         { name = "mesa", bank = { lift = 7, mesa = 24 }, secondary = { "02D4AC4" },
-          match = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 321, 313, 292, 293, 301, 77, 194, 202, 203 } } },
-          claim = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 321, 313, 292, 293, 301, 77, 194, 202, 203 } } },
+          match = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 321, 313, 292, 293, 301, 332, 305, 295, 194, 202, 203 } } },
+          claim = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 321, 313, 292, 293, 301, 332, 305, 295, 194, 202, 203 } } },
           origin = { 0, 0 } },
+        -- CINNABAR'S BROWN HILL is the same plateau; the black rocks lying on it (729) stand on its top (`rock`: a model on a bank cell)
+        { name = "mesa", bank = { lift = 7, mesa = 24 }, secondary = { "02D4B6C" },
+          match = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 321, 313, 292, 293, 301, 332 } } }, claim = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 321, 313, 292, 293, 301, 332 } } }, origin = { 0, 0 } },
+        { name = "mesa", bank = { lift = 7, mesa = 24, mt = 321 }, rock = true, model = "boulder_dark", secondary = { "02D4B6C" },
+          match = { { 0, 0, { 729 } } }, claim = { { 0, 0, { 729 } } }, origin = { 0, 0 } },
         { name = "bank", bank = { lift = 7 }, secondary = { "02D4AAC", "02D4B24", "02D4DC4" },
           match = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 194, 202, 203 } } },
           claim = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 300, 194, 202, 203 } } },
           origin = { 0, 0 } },
+        -- A RIDGE ONE CELL WIDE in every other town and route: the drawn border between two floors of one level.  The volume pass stood it up
+        -- as a wall two and three storeys high, with the stone stairs crossing it at its foot; it is the low crest it is on Route 1.  (`thin`:
+        -- not where two cells of rock lie side by side both ways -- that is a mountain, and keeps its courses.)
+        -- (`mass`: where it IS a mountain it is built in terraces, one for each contour line drawn; `top`: tiles never a ridge)
+        { name = "bank", bank = { lift = 7, mesa = 24 }, thin = { [77] = true }, mass = true, top = { [321] = true, [313] = true },
+          match = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 332, 300, 292, 293, 301, 295, 305, 321, 313 } } }, claim = { { 0, 0, { 329, 320, 322, 312, 314, 315, 316, 328, 330, 323, 324, 294, 331, 332, 300, 292, 293, 301, 295, 305, 321, 313 } } }, origin = { 0, 0 } },
+        -- (a mountain's round shoulder over the sea; the same two tiles are the top of a sea rock, so only with rock below them)
+        { name = "bank", bank = { lift = 7, mesa = 24 }, thin = { [329] = true, [320] = true, [322] = true, [312] = true, [314] = true, [315] = true, [316] = true, [328] = true, [330] = true, [323] = true, [324] = true, [294] = true, [331] = true, [332] = true, [300] = true, [292] = true, [293] = true, [301] = true, [295] = true, [305] = true, [321] = true, [313] = true, [77] = true, [278] = true, [279] = true }, wet = { [278] = 321, [279] = 321 }, mass = true, top = { [321] = true, [313] = true },
+          match = { { 0, 0, { 278, 279 } }, { 0, 1, { 312, 313, 314, 320, 321, 322 } } }, claim = { { 0, 0, { 278, 279 } } }, origin = { 0, 0 } },
+        -- the loose rocks on a mountain
+        { name = "mesarock", bank = { lift = 7, mesa = 24, mt = 321 }, rock = true, model = "boulder",
+          match = { { 0, 0, { 77 } } }, claim = { { 0, 0, { 77 } } }, origin = { 0, 0 } },
+        -- ...and a sign standing on it
+        { name = "mesarock", bank = { lift = 7, mesa = 24, mt = 321 }, rock = true, model = "plaque",
+          match = { { 0, 0, { 88 } }, { 0, 1, { 321 } } }, claim = { { 0, 0, { 88 } } }, origin = { 0, 0 } },
         -- HOP LEDGES: the south-facing brown lip, modelled in Blender (a rounded crest,
         -- grass half rising to it, brown face falling to the ground, ends tapering).
         -- 187 west end, 201 middle, 188 east end; one cell each.
@@ -444,6 +537,12 @@ local T = {
         -- flower cell (4 / 49) on a blocked strip beside the cliffs was built as an
         -- upright box with the flower art stretched down its sides.  Only where it was
         -- built upright (`upright`), it becomes sloped ground like the ridge beside it.
+        -- PALE LAWN AND THE GRASS UNDER A CLIFF lie on the ground, also where nobody may walk (they stood up as green blocks)
+        { name = "lawn", flat = true, shut = true, upright = true, open = true,
+          match = { { 0, 0, { 21, 22, 23, 29, 30, 31, 37, 38, 39, 89 } } }, claim = { { 0, 0, { 21, 22, 23, 29, 30, 31, 37, 38, 39, 89 } } }, origin = { 0, 0 } },
+        { name = "tallgrass", flat = true, like = true, shut = true, upright = true,
+          match = { { 0, 0, { 54 } } }, claim = { { 0, 0, { 54 } } }, origin = { 0, 0 } },
+        { name = "lawn", flat = true, dry = { 1, 2, 3, 4, 49 }, match = { { 0, 0, { -1 } } }, claim = { { 0, 0, { -1 } } }, origin = { 0, 0 } },
         { name = "bank", bank = { lift = 0 }, upright = true,
           match = { { 0, 0, { 4, 49 } } }, claim = { { 0, 0, { 4, 49 } } }, origin = { 0, 0 } },
         -- STONE STAIRS through a ridge (307 rail | 308 steps | 309 rail), and the metal
@@ -452,6 +551,9 @@ local T = {
         { name = "stairs", model = "stairs", anyFloor = true,
           match = { { 0, 0, { 307 } }, { 1, 0, { 308 } }, { 2, 0, { 309 } } },
           claim = { { 0, 0, { 307 } }, { 1, 0, { 308 } }, { 2, 0, { 309 } } }, origin = { 0, 0 } },
+        -- (and flights of any other width, cell by cell: see STONE STEPS ON A HILL)
+        { name = "steps", bank = { lift = 0, steps = "ns" }, anyFloor = true,
+          match = { { 0, 0, { 307, 308, 309 } } }, claim = { { 0, 0, { 307, 308, 309 } } }, origin = { 0, 0 } },
         { name = "plaque", model = "plaque", anyFloor = true,
           match = { { 0, 0, { 88 } } }, claim = { { 0, 0, { 88 } } }, origin = { 0, 0 } },
         -- HALF A TREE CUT BY THE MAP EDGE: the border patch tiles 27/28 by
@@ -553,9 +655,7 @@ local T = {
                    -- THE FLOOR THE STAIRS LEAD TO: the half of the room north of the booth, reachable only by them.
                    -- Cell rectangles { x0, y0, x1, y1 } relative to the model's NW cell; the booth's and the window
                    -- wall's slabs and the booth's side pillars stay on the lobby floor as the cliff between the two.
-                   upper = { rise = 32, rects = {
-                     { 0, -12, 3, -1 }, { 4, -12, 4, -4 }, { 5, -12, 10, -2 }, { 11, -12, 11, -4 },
-                     { 12, -12, 16, 0 }, { 11, 0, 11, 0 } } } }
+                   upper = { rise = 32, rects = { { 0, -12, 4, -1 }, { 5, -12, 10, -2 }, { 11, -12, 16, 0 } } } }
         end)(),
         -- THE TABLES WITH FOUR STOOLS ROUND THEM (N09, two: top 724/725 over its legs 732/733), and the terminal at
         -- the counter's end (monitor 753 over keypad 752) (12e); the stools beside the TVs stay as they are
@@ -616,6 +716,9 @@ do
       out[#out + 1] = a; out[#out + 1] = b
     else out[#out + 1] = q end
   end
+  -- a row of trees along the water's edge: their tips are drawn on the shore above (175 181), their bodies are cells of their own
+  table.insert(out, 1, { name = 'tree', model = 'tree', origin = { 0, 0 }, home = 1, match = { { 0, 0, { 182 } }, { 1, 0, { 183 } } },
+    claim = { { 0, 0, { 182 } }, { 1, 0, { 183 } }, { 0, 1, { 9, 35 } }, { 1, 1, { 10, 36 } } } })
   T.primaries["02D4A94"].setpieces = out
 end
 -- THE SAME GYM IN THE OTHER NINE CITIES: four rows 444..479 of the primary's own art under a roof edge that differs from
@@ -720,10 +823,16 @@ do
     end end
     error(name)
   end
+  -- Pewter's and Saffron's Centers and Marts: every edge cell is drawn on the town's paving
+  local function edges(l) local o = {}; for y, r in ipairs(l) do for x, id in ipairs(r) do if id ~= 0 then o[#o + 1] = { x - 1, y - 1, id } end end end; return o end
+  where('center', { '02D4ADC' }, edges({ { 757, 758, 758, 758, 759 }, { 760, 0, 0, 0, 761 }, { 768, 0, 0, 0, 769 }, { 762, 0, 0, 0, 765 }, { 770, 771, 0, 772, 773 } })); a[1].home = 710
+  where('center', { '02D4B9C' }, edges({ { 846, 847, 847, 847, 855 }, { 854, 0, 0, 0, 783 }, { 850, 0, 0, 0, 851 }, { 856, 0, 0, 0, 858 }, { 864, 865, 0, 866, 857 } })); a[1].home = 650
   where('center', { '02D4B0C', '02D4B3C' }, { { 1, 0, 145 }, { 2, 0, 145 }, { 3, 0, 145 }, { 4, 0, 655 } })
   where('center', { '02D4B24' }, { { 0, 0, 676 }, { 1, 0, 677 }, { 2, 0, 677 }, { 3, 0, 677 }, { 4, 0, 678 } })
   where('center', { '02D4B54' }, { { 0, 0, 672 }, { 1, 0, 673 }, { 2, 0, 673 }, { 3, 0, 673 }, { 4, 0, 674 } })
   where('center', { '02D4B6C' }, { { 0, 0, 664 }, { 1, 0, 672 }, { 2, 0, 671 }, { 3, 0, 672 } })
+  where('martroof', { '02D4ADC' }, edges({ { 778, 0, 0, 767 }, { 776, 0, 0, 777 }, { 763, 0, 0, 764 }, { 774, 0, 775, 766 } })); a[1].home = 710
+  where('martroof', { '02D4B9C' }, edges({ { 873, 0, 0, 870 }, { 869, 0, 0, 862 }, { 868, 0, 0, 863 }, { 867, 0, 872, 871 } })); a[1].home = 650
   where('martroof', { '02D4B24' }, { { 0, 0, 695 }, { 3, 0, 700 } })
   where('greenroof', { '02D4AC4' }, { { 0, 3, 775 }, { 1, 3, 729 } })
   -- PALLET'S HOUSE IN THE OTHER TOWNS: the same roof with that town's own street drawn into its corners, and one with a window
@@ -731,18 +840,19 @@ do
   do
     local h
     for _, q in ipairs(a) do if q.name == 'house' and q.model == 'house' then h = q; break end end
-    local function town(secondary, alts, model)
-      local q = { name = 'house', model = model, secondary = secondary, match = {}, claim = {}, origin = h.origin }
+    -- (`home`: the paving under it, where both its lower corners are drawn on that paving; the plain ones stay with the house on grass)
+    local function town(secondary, alts, model, home)
+      local q = { name = 'house', model = model, secondary = secondary, match = {}, claim = {}, origin = h.origin, home = home }
       for _, k in ipairs({ 'match', 'claim' }) do for i, c in ipairs(h[k]) do
         local ids = {}; for _, id in ipairs(c[3]) do ids[#ids + 1] = id end
-        for _, x in ipairs(alts) do if x[1] == c[1] and x[2] == c[2] then for j = 3, #x do ids[#ids + 1] = x[j] end end end
+        for _, x in ipairs(alts) do if x[1] == c[1] and x[2] == c[2] then if home and c[2] == 3 then ids = {} end; for j = 3, #x do ids[#ids + 1] = x[j] end end end
         if c[1] == 0 and c[2] == 3 then ids = model == 'house_shut' and { 458 } or ids end
         q[k][i] = { c[1], c[2], ids }
       end end
       table.insert(a, 1, q)
     end
     for _, m in ipairs({ 'house', 'house_shut' }) do
-      town({ '02D4B9C' }, { { -1, 0, 833 }, { 2, 0, 834 }, { -1, 2, 829 }, { 2, 2, 835 }, { -1, 3, 837 }, { 2, 3, 836 } }, m)
+      for _, home in ipairs({ false, 650 }) do town({ '02D4B9C' }, { { -1, 0, 833 }, { 2, 0, 834 }, { -1, 2, 829 }, { 2, 2, 835 }, { -1, 3, 837 }, { 2, 3, 836 } }, m, home or nil) end
       town({ '02D4ADC' }, { { -1, 0, 742 }, { 2, 0, 756 }, { -1, 2, 747 }, { 2, 2, 749 }, { -1, 3, 748 }, { 2, 3, 750 } }, m)
     end
     town(nil, { { -1, 0, 432 }, { 2, 0, 435 } }, 'house_shut')
@@ -812,7 +922,7 @@ end
 table.insert(T.primaries['02D4A94'].setpieces, 1, { name = 'gymsign', model = 'gymsign', anyFloor = true, match = { { 0, 0, { 215 } }, { 0, 1, { 223 } } },
                                                    claim = { { 0, 0, { 215 } }, { 0, 1, { 223 } } }, origin = { 0, 0 } })
 -- (it and the mailbox are drawn on grass; beside a road they took the road's edge for their floor)
-for _, q in ipairs(T.primaries['02D4A94'].setpieces) do if q.name == 'gymsign' or q.name == 'mailbox' then q.home = 1 end end
+for _, q in ipairs(T.primaries['02D4A94'].setpieces) do if not q.home and (q.name == 'gymsign' or q.name == 'mailbox') then q.home = 1 end end
 -- CELADON'S OWN BUILDINGS (secondary 02D4B3C)
 do
   local function rows(from, w, h, swap) local o = {}; for y = 0, h - 1 do o[y + 1] = {}; for x = 0, w - 1 do local id = from + y * 8 + x; o[y + 1][x + 1] = swap[id] or id end end return o end
@@ -828,6 +938,46 @@ do
     for _, c in ipairs(q.claim) do if c[2] == 0 then c[3] = top[c[1] + 1] end end
   end end
   for _, q in ipairs(list) do q.secondary, q.anyFloor = { '02D4B3C' }, true; table.insert(T.primaries['02D4A94'].setpieces, 1, q) end
+end
+-- THE POKEMON CENTER (02D4BE4): its cushions, the balcony over the nurse's booth, and the narrow flight of the smaller ones
+do
+  local function one(name, id) local c = { { 0, 0, { id } } }; rooms[#rooms + 1] = { name = 'stool', model = name, floor = { 641, 642 }, secondary = { '02D4BE4' }, match = c, claim = c, origin = { 0, 0 } } end
+  one('pccushion_blue', 748); one('pccushion_yellow', 749)
+  local rows = { { 694, 695, 695, 695, 695, 695, 695, 704 }, { 686, 703, 687, 703, 687, 703, 687, 705 }, { 686, 643, 644, 698, 699, 643, 644, 705 }, { 686, 659, 0, 0, 652, 651, 647, 706, 695, 695, 695, 695, 695 },
+                 { 0, 0, 0, 0, 0, 0, 0, 703, 687, 703, 687, 703, 687 }, { 0, 0, 0, 0, 0, 0, 0, 643, 755, 756, 644, 643, 644 }, { 0, 0, 0, 0, 0, 0, 0, 0, 652, 651 } }
+  local c = {}; for y, r in ipairs(rows) do for x, id in ipairs(r) do if id ~= 0 then c[#c + 1] = { x - 1, y - 1, { id } } end end end
+  rooms[#rooms + 1] = { name = 'balcony', model = 'pcbalcony', anyFloor = true, home = 641, secondary = { '02D4BE4' }, match = c, claim = c, origin = { 0, 0 } }
+  local function block(rows, sets) local o = {}; for y, r in ipairs(rows) do for x, id in ipairs(r) do o[#o + 1] = { x - 1, y - 1, sets and sets[id] or { id } } end end; return o end
+  c = { { 0, 0, { 754 } } }
+  rooms[#rooms + 1] = { name = 'pcterm', model = 'pccounterend', anyFloor = true, home = 641, secondary = { '02D4BE4' }, match = { { 0, 0, { 754 } }, { 0, 1, { 753 } } }, claim = c, origin = { 0, 0 } }
+  rooms[#rooms + 1] = { name = 'pcterm', model = 'pccounterend', anyFloor = true, home = 641, secondary = { '02D4BE4' }, match = { { 0, 0, { 647 } }, { 0, 1, { 754 } } }, claim = { { 0, 0, { 647 } } }, origin = { 0, 0 } }
+  c = block({ { 656, 657, 657, 658 }, { 680, 665, 665, 681 }, { 680, 665, 665, 681 }, { 664, 665, 665, 666 }, { 672, 673, 673, 674 } })
+  rooms[#rooms + 1] = { name = 'pcstairs', model = 'pcstairs_four', anyFloor = true, home = 641, secondary = { '02D4BE4' }, match = c, claim = c, origin = { 0, 0 }, walk = { z0 = 5, z1 = 77, steps = 9, rise = 32 },
+                        upper = { rise = 32, rects = { { 0, -15, 3, -1 }, { 4, -15, 16, 0 } } } }
+  local glass, w1, w2 = { 687, 703 }, { 643, 644, 768, 769, 770 }, { 651, 652, 746, 776, 777, 778 }
+  local long = {}
+  for x = 0, 12 do long[#long + 1] = { x, 0, { 695 } }; long[#long + 1] = { x, 1, glass }; long[#long + 1] = { x, 2, w1 }; long[#long + 1] = { x, 3, w2 } end
+  local three = block({ { 768, 769, 770 }, { 776, 777, 778 }, { 784, 785, 786 }, { 792, 793, 794 } })
+  rooms[#rooms + 1] = { name = 'balcony', model = 'pcbalcony_long', anyFloor = true, home = 641, secondary = { '02D4BE4' }, match = long, claim = long, origin = { 0, 0 } }
+  rooms[#rooms + 1] = { name = 'pcmachine', model = 'pcmachine', anyFloor = true, home = 641, secondary = { '02D4BE4' }, match = three, claim = three, origin = { 0, 0 } }
+  c = {}; for y, r in ipairs({ { 0, 363, 0 }, { 680, 665, 681 }, { 680, 665, 681 }, { 664, 665, 666 }, { 672, 673, 674 } }) do for x, id in ipairs(r) do if id ~= 0 then c[#c + 1] = { x - 1, y - 1, { id } } end end end
+  rooms[#rooms + 1] = { name = 'pcstairs', model = 'pcstairs_slim', anyFloor = true, home = 641, secondary = { '02D4BE4' }, match = c, claim = c, origin = { 0, 0 }, walk = { z0 = 16, z1 = 76, steps = 6, rise = 16 } }
+end
+-- KANTO'S ONE-OFF BUILDINGS (buildings.lua): the drawing's own tiles, or what a town draws there instead (`edge`: seen on the maps, see
+-- building_edges.lua)
+do
+  local dir = 'tools/adventure_red/voxel/'
+  local edges = dofile(dir .. 'building_edges.lua')
+  for n, b in ipairs(dofile(dir .. 'buildings.lua').list) do
+    for _, key in ipairs({ '02D4A94', '08C7BF4' }) do
+      local q = { name = 'townhouse', model = b.name, secondary = { b.secondary }, anyFloor = true, water = b.water, match = {}, claim = {}, origin = { 0, 0 }, home = b.home, rowHome = b.rowHome }
+      for y, row in ipairs(b.win) do for x, id in ipairs(row) do if id ~= 0 then
+        local ids = { id }; for _, e in ipairs((edges[n] or {})[y * 100 + x] or {}) do ids[#ids + 1] = e end
+        q.match[#q.match + 1] = { x - 1, y - 1, ids }; q.claim[#q.claim + 1] = { x - 1, y - 1, ids }
+      end end end
+      table.insert(T.primaries[key].setpieces, 1, q)
+    end
+  end
 end
 for _, q in ipairs(rooms) do local l = T.primaries["02D4BB4"].setpieces; l[#l + 1] = q end
 return T

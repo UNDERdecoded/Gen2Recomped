@@ -1631,9 +1631,12 @@ local function putPose(n,sprite,px,py,facing,phase,flip,gh,frame,lift,colors,isP
 end
 -- THE FIRST LOOK AT A CHARACTER'S GROUND IS THE DEAR ONE (it reads the scenery round the cell): when a neighbouring town came into
 -- view all its people were measured in one frame, 25 ms of it.  Adventure Red measures a few a frame; the rest appear a frame later.
+-- `spent` is the time of FIRST looks only, so every frame lets at least one newcomer in.  It used to count everybody: on a phone the
+-- people already standing in Saffron used it up every frame, and the grunts a scene brought in were never drawn at all.
 local measured = setmetatable({}, { __mode = "k" })
 local function maySee(e, spent)
-  if measured[e] or spent < 0.002 then measured[e] = true; return true end
+  if measured[e] then return true, false end
+  if spent < 0.002 then measured[e] = true; return true, true end
   return not V.require("AdventureRedSetPieces").active()
 end
 local function posesOf(state, spriteColors)
@@ -1652,8 +1655,10 @@ local function posesOf(state, spriteColors)
     local gmap = g.map or state.map
     local ready = not Gen3.mapIsGen3(gmap)
       or ChunkMesher.pair(gmap, false) or ChunkMesher.pair(gmap, true)
-    if ready and not castHides(g.npc) and maySee(g.npc, spent) then
-      local t0 = tick()
+    local seen, fresh = false, false
+    if ready and not castHides(g.npc) then seen, fresh = maySee(g.npc, spent) end
+    if seen then
+      local t0 = fresh and tick()
       n=n+1
       putPose(n,sprite,vx+g.ox,g.npc.py+g.oy,facing,phase,flip,
         -- ...on the drawing its cell became, where that is a berry plot (see
@@ -1665,7 +1670,7 @@ local function posesOf(state, spriteColors)
         -- the frame this entity's drawing states, when it states one; nil
         -- leaves frameFor answering exactly the facing table it always did
         statedFrame(gmap, g.npc),g.npc.py-vy,spriteColors(gmap),nil)
-      spent = spent + tick() - t0
+      if fresh then spent = spent + tick() - t0 end
     end
   end
   if state.sortAdventureRedCast and state.entities then state:sortAdventureRedCast() end   -- two on one square
@@ -1673,8 +1678,12 @@ local function posesOf(state, spriteColors)
     if not (state.flyAnim and e == state.player) then
       local sprite, vx, vy, facing, phase, flip = e:pose()
       sprite=V.require('PolishedFruitSprite').sprite(state.map,e,sprite)
-      if not castHides(e, e == state.player) and (e == state.player or maySee(e, spent)) then
-        local t0 = tick()
+      local seen, fresh = false, false
+      if not castHides(e, e == state.player) then
+        if e == state.player then seen = true else seen, fresh = maySee(e, spent) end
+      end
+      if seen then
+        local t0 = fresh and tick()
         n=n+1
         local p=putPose(n,sprite,vx,e.py,facing,phase,flip,
           plantedOn(state.map, e,
@@ -1688,7 +1697,7 @@ local function posesOf(state, spriteColors)
           -- reads the same list and deliberately does not check the mark
           me.isPlayer = true
         end
-        spent = spent + tick() - t0
+        if fresh then spent = spent + tick() - t0 end
       end
     end
   end

@@ -369,7 +369,7 @@ local GEN3_MAX_LAND = 32
 -- no longer rises -- TileShape's sealed-pocket flood hops ledges, and Kanto's
 -- $39-over-$0E terrace rule skips the rail fence ($0E over $55). Bumped so a
 -- player's disk cache does not hand back the raised meshes.
-Structures.SHAPE_REV = "gen12-fence-flat-449+arworld-49"
+Structures.SHAPE_REV = "gen12-fence-flat-449+arworld-115"
 
 -- LEDGE TERRACES: whether a Gen 3 hop-down ledge raises the ground behind it
 -- into a terrace (Structures.standGen3Ledges).  OFF by default -- reported:
@@ -11467,7 +11467,7 @@ function Structures.matchAdventureRedRing(S, map)
         local cell = S.bankCells[math.floor(ey / 2) * 8192 + math.floor(ex / 2)]
         local es = S.shapeAt[keyOf(ex, ey)]
         local sh = S.shapeAt[keyOf(tx, ty)]
-        if cell and cell.mesa and sh and not sh.override and sh.class ~= "water" and sh.class ~= "void" then
+        if cell and cell.mesa and not cell.low and sh and not sh.override and sh.class ~= "water" and sh.class ~= "void" then
           -- the mountain goes on past its edge as nothing: no steps of border trees on a plateau
           S.shapeAt[keyOf(tx, ty)] = nil
           S.runs[keyOf(tx, ty)] = nil

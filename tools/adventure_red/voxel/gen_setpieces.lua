@@ -180,14 +180,14 @@ end
 -- mostly the tip's outline and the sky behind it, so the top never reads them.  The model stands
 -- on its 2x2 footprint (the tree's MIDDLE and BOTTOM rows; its top row is the
 -- crown's reach, not its ground), crown 1:1 in height (art row = 46 - y).
-local function tree()
-  local m = newModel('adventure red tree (placeholder)', 2, 2, { { 19, 20 }, { 27, 28 }, { 35, 36 } })
+local function tree(window)
+  local m = newModel('adventure red tree (placeholder)', 2, 2, window or { { 19, 20 }, { 27, 28 }, { 35, 36 } })
   -- pulled in from the silhouette: the art's own outline (navy, 1-2 px) would
   -- otherwise stretch over the side faces as dark stripes
   local uOf = function(x) return math.min(32, math.max(0, 16 + (x - 16) * 0.82)) end
   lathe(m, 16, 16, { { 0, 3 }, { 6, 3 } }, 8, uOf, function(y) return 42.9 - y * (2.8 / 6) end)
-  lathe(m, 16, 16, { { 6, 10 }, { 14, 13.5 }, { 22, 15.5 }, { 30, 14 }, { 37, 9.5 }, { 42, 4 }, { 44.5, 0 } },
-        8, uOf, function(y) return math.min(39.9, math.max(4.5, 46 - y)) end, 39.5)
+  lathe(m, 16, 16, { { 5, 9 }, { 12, 14.8 }, { 19, 15.6 }, { 28, 12 }, { 38, 5.6 }, { 46, 0 } },
+        8, uOf, function(y) return math.min(39.9, math.max(3.2, 45.4 - y * 0.93)) end, 39.5)
   return m
 end
 -- BUSH: art window 18 over 26 (16x32).  Crown rows 0..23 (full width rows
@@ -239,6 +239,11 @@ local function flatroof(name, window, VR, o)
   m.add(E1, E2, E3); m.add(E1, E3, E4)
   local F1, F2, F3, F4 = V(0, 0, 0, 1, sv(0)), V(0, H, 0, 1, sv(H)), V(0, H, ZW, 1, sv(H)), V(0, 0, ZW, 1, sv(0))
   m.add(F1, F3, F2); m.add(F1, F4, F3)
+  -- the back wears the same column, 8 px at a time (the free camera goes round it)
+  local n = math.floor(W / 8)
+  for i = 0, n - 1 do local a, b = i * W / n, (i + 1) * W / n
+    local p, q, r, t = V(a, 0, 0, 1, sv(0)), V(b, 0, 0, 1.6, sv(0)), V(b, H, 0, 1.6, sv(H)), V(a, H, 0, 1, sv(H))
+    m.add(p, r, q); m.add(p, t, r) end
   return m
 end
 local function greenroof()
@@ -589,6 +594,49 @@ local function box(m, x0, x1, y0, y1, z0, z1, t, sd)
   end
   side(x0, z1, x1, z1); side(x1, z1, x1, z0); side(x1, z0, x0, z0); side(x0, z0, x0, z1)
 end
+-- SAFFRON'S BLUE RAILING: an arch of tube with a bar across it, on a kerb stone, its front laid on 1:1 from the drawing (685); `cx`, z0, z1:
+-- the row of the same arches seen end-on along the cell's side
+local function railing(arch, cx, z0, z1)
+  -- each face once, turned up or to the front (a town has a hundred of these)
+  local function both(m, a, b, c)
+    local ux, uy, uz, vx, vy, vz = b[1] - a[1], b[2] - a[2], b[3] - a[3], c[1] - a[1], c[2] - a[2], c[3] - a[3]
+    local ny, nz = uz * vx - ux * vz, ux * vy - uy * vx
+    if ny < -0.01 or (math.abs(ny) <= 0.01 and nz < 0) then m.add(a, c, b) else m.add(a, b, c) end
+  end
+  local function box(m, x0, x1, y0, y1, z0, z1, t, sd)
+    local function side(ax, az, bx, bz)
+      both(m, V(ax, y0, az, sd[1], sd[4]), V(bx, y0, bz, sd[2], sd[4]), V(bx, y1, bz, sd[2], sd[3]))
+      both(m, V(ax, y0, az, sd[1], sd[4]), V(bx, y1, bz, sd[2], sd[3]), V(ax, y1, az, sd[1], sd[3]))
+    end
+    both(m, V(x0, y1, z0, t[1], t[3]), V(x0, y1, z1, t[1], t[4]), V(x1, y1, z1, t[2], t[4])); both(m, V(x0, y1, z0, t[1], t[3]), V(x1, y1, z1, t[2], t[4]), V(x1, y1, z0, t[2], t[3]))
+    side(x0, z1, x1, z1); side(x1, z1, x1, z0); side(x1, z0, x0, z0); side(x0, z0, x0, z1)
+  end
+  return function()
+    local m = newModel('adventure red railing', 1, 1, { { 685 } })
+    local BLUE, DARK = { 6.3, 9.7, 3.2, 3.8 }, { 6.3, 9.7, 7.2, 7.8 }
+    if arch then
+      local O = { { 0.1, 12.4 }, { 0.1, 5.2 }, { 1.2, 3 }, { 4, 1.1 }, { 12, 1.1 }, { 14.8, 3 }, { 15.9, 5.2 }, { 15.9, 12.4 } }
+      local I = { { 3.9, 12.4 }, { 3.9, 7 }, { 4.6, 6 }, { 6, 4.95 }, { 10, 4.95 }, { 11.4, 6 }, { 12.1, 7 }, { 12.1, 12.4 } }
+      local ZF, ZB = 13, 10.4
+      local function P(p, z) return V(p[1], 13 - p[2], z, p[1], p[2]) end
+      local function rim(p, q, c) local function R(a, z, u, v) return V(a[1], 13 - a[2], z, u, v) end
+        both(m, R(p, ZF, c[1], c[3]), R(q, ZF, c[2], c[3]), R(q, ZB, c[2], c[4])); both(m, R(p, ZF, c[1], c[3]), R(q, ZB, c[2], c[4]), R(p, ZB, c[1], c[4])) end
+      for i = 1, #O - 1 do
+        for _, z in ipairs({ ZF, ZB }) do both(m, P(O[i], z), P(O[i + 1], z), P(I[i + 1], z)); both(m, P(O[i], z), P(I[i + 1], z), P(I[i], z)) end
+        rim(O[i], O[i + 1], BLUE); rim(I[i], I[i + 1], DARK)
+      end
+      box(m, 3.9, 12.1, 3.1, 5.9, 11, 12.6, { 4.2, 11.8, 8.2, 8.8 }, { 4.1, 11.9, 7.1, 9.9 })
+      box(m, 0.4, 15.6, 0, 1, 9, 15.4, { 4.5, 11.5, 13.9, 14.9 }, { 4.5, 11.5, 14.1, 14.9 })
+    end
+    if cx then
+      local side = { 6.3, 9.7, 1.1, 4.9 }
+      box(m, cx - 1.6, cx + 1.6, 9.2, 11.9, z0, z1, BLUE, side); box(m, cx - 0.9, cx + 0.9, 4.2, 6, z0, z1, { 6.3, 9.7, 8.2, 8.8 }, { 6.3, 9.7, 7.1, 9.9 })
+      for _, z in ipairs({ 2, 10 }) do if z >= z0 and z <= z1 then box(m, cx - 1.3, cx + 1.3, 0, 9.4, z, z + 2.6, BLUE, { 0.1, 3.9, 8.1, 11.9 }) end end
+      if z1 == 14 then box(m, cx - 1.3, cx + 1.3, 0, 9.4, 11.4, 14, BLUE, { 0.1, 3.9, 8.1, 11.9 }) end
+    end
+    return m
+  end
+end
 -- a crystal: a leaning six-sided prism with a cut point; its facets go round light, mid, dark in the drawing's own three teals
 local FACET = { { 10.5, 6.5 }, { 7.5, 2.8 }, { 7.6, 5.6 }, { 7.5, 14.6 }, { 10.5, 11.6 }, { 5.5, 3.5 } }
 local function shard(m, cx, cz, r, h, lx, lz, facet)
@@ -924,7 +972,7 @@ local function escalatorDown()
   return m
 end
 -- ==== BUILDINGS WITH A SHAPE OF THEIR OWN =================================================================
--- a box; each face names the art it wears as { u0, u1, v0, v1 } (v0 at the top / the back); no back, it is never seen
+-- a box; each face names the art it wears as { u0, u1, v0, v1 } (v0 at the top / the back); its back wears the sides' piece
 local function box(m, x0, x1, y0, y1, z0, z1, front, top, side)
   m.mid = { (x0 + x1) / 2, (z0 + z1) / 2 }
   local f, t, d = front, top, side
@@ -937,6 +985,9 @@ local function box(m, x0, x1, y0, y1, z0, z1, front, top, side)
     for _, x in ipairs({ x0, x1 }) do sheet4(m, V(x, y1, z, d[1], d[3]), V(x, y1, b, uE, d[3]), V(x, y0, b, uE, d[4]), V(x, y0, z, d[1], d[4])) end
     z = b
   end
+  local w = d[5] or math.max(8, d[2] - d[1]); local n = math.max(1, math.floor((x1 - x0) / w + 0.5))
+  for i = 0, n - 1 do local a, b = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n
+    sheet4(m, V(a, y1, z0, d[1], d[3]), V(b, y1, z0, d[2], d[3]), V(b, y0, z0, d[2], d[4]), V(a, y0, z0, d[1], d[4])) end
 end
 -- two outlines of the same number of points joined by a band, and an outline closed on top; points are { x, y, z, u, v }
 local function band(m, A, B) for i = 1, #A do local j = i % #A + 1; sheet4(m, A[i], A[j], B[j], B[i]) end end
@@ -944,6 +995,47 @@ local function lid(m, A)
   local c = { 0, 0, 0, 0, 0 }
   for _, p in ipairs(A) do for i = 1, 5 do c[i] = c[i] + p[i] / #A end end
   for i = 1, #A do sheet3(m, c, A[i], A[i % #A + 1]) end
+end
+-- PEWTER'S HOUSE (4 x 5): one long slate roof, its ridge off the middle, a log chimney through it; the wall and the gable are the drawing 1:1
+local function houseSlate(door)
+  local m = newModel('adventure red slate-roofed house', 4, 5, { { 648, 649, 650, 651 }, { 656, 657, 658, 659 }, { 664, 665, 666, 667 }, { 672, 673, 674, 675 }, { 680, door or 71, 682, 683 } })
+  local ZF, ZB, Z0, Z1, RX = 66, 10, 6, 70, 44
+  m.mid = { 32, 38 }
+  local function roofY(x) return x <= RX and 15.5 + x * 0.5 or 37.5 - (x - RX) * 0.5 end
+  local function W(x, y, z) return V(x, y, z, x, math.max(43, 77.4 - y)) end
+  for _, q in ipairs({ { 3.6, 12 }, { 12, 22 }, { 22, 32 }, { 32, RX }, { RX, 52 }, { 52, 60.4 } }) do
+    local a, b = q[1], q[2]
+    sheet4(m, W(a, roofY(a) - 2.4, ZF), W(b, roofY(b) - 2.4, ZF), W(b, 0, ZF), W(a, 0, ZF))
+  end
+  -- the plank wall of the sides and the back, once per 7 px
+  local function planks(x0, z0, x1, z1, h0, h1)
+    local n = math.max(1, math.floor((math.abs(x1 - x0) + math.abs(z1 - z0)) / 8))
+    for i = 0, n - 1 do local a, b = i / n, (i + 1) / n
+      local ax, az, bx, bz, ha, hb = x0 + (x1 - x0) * a, z0 + (z1 - z0) * a, x0 + (x1 - x0) * b, z0 + (z1 - z0) * b, h0 + (h1 - h0) * a, h0 + (h1 - h0) * b
+      sheet4(m, V(ax, ha, az, 54, 54), V(bx, hb, bz, 60, 54), V(bx, 0, bz, 60, 77), V(ax, 0, az, 54, 77))
+    end
+  end
+  planks(3.6, ZB, 3.6, ZF, roofY(3.6) - 1, roofY(3.6) - 1); planks(60.4, ZB, 60.4, ZF, roofY(60.4) - 1, roofY(60.4) - 1)
+  planks(3.6, ZB, RX, ZB, roofY(3.6) - 1, roofY(RX) - 1); planks(RX, ZB, 60.4, ZB, roofY(RX) - 1, roofY(60.4) - 1)
+  -- the roof: the drawing's own bands between its back and its front edge
+  local function edge(x, r, l, e) return x <= RX and r + (RX - x) / RX * (l - r) or r + (x - RX) / (64 - RX) * (e - r) end
+  local function R(x, t, tv) local u = math.min(63, math.max(1, x)); local v0, v1 = edge(x, 5.6, 26, 16), edge(x, 40.4, 61, 51); return V(x, roofY(x), Z0 + (Z1 - Z0) * t, u, v0 + (v1 - v0) * tv) end
+  for _, q in ipairs({ { 0, 8.6 }, { 8.6, 24.4, true }, { 24.4, RX }, { RX, 64 } }) do
+    local n = 4
+    for i = 0, n - 1 do
+      local a, b = i / n, (i + 1) / n; local va, vb = a, b
+      if q[3] then va, vb = i % 2 == 0 and 0.5 or 0.75, i % 2 == 0 and 0.75 or 1 end      -- (the chimney is drawn in the upper half)
+      sheet4(m, R(q[1], a, va), R(q[2], a, va), R(q[2], b, vb), R(q[1], b, vb))
+    end
+  end
+  -- its pale edge board in front, dark ones along the eaves and behind
+  local function board(x0, x1, z) local function B(x, d) return V(x, roofY(x) - d, z, math.min(63, math.max(1, x)), edge(x, 41.6, 62, 52) + d) end
+    both(m, B(x0, 0), B(x1, 0), B(x1, 3)); both(m, B(x0, 0), B(x1, 3), B(x0, 3)) end
+  board(0, RX, Z1); board(RX, 64, Z1); board(0, RX, Z0); board(RX, 64, Z0)
+  for _, x in ipairs({ 0, 64 }) do local y = roofY(x); both(m, V(x, y, Z0, 5, 30), V(x, y, Z1, 5, 34), V(x, y - 3, Z1, 5, 34)); both(m, V(x, y, Z0, 5, 30), V(x, y - 3, Z1, 5, 34), V(x, y - 3, Z0, 5, 30)) end
+  box(m, 10, 23, 17, 37, 20, 33, { 10.4, 22.6, 12.6, 28 }, { 10.2, 22.8, 12.6, 22.6 }, { 10.4, 22.6, 12.6, 28 })
+  m.mid = { 32, 38 }
+  return m
 end
 -- THE GYM of every Kanto city (primary 444..479, 7 x 5): a round hall, walls 23 high, a ribbed dome on it, a porch in front.  The art is
 -- the hall seen from the front and above, so it is laid on by that same view: down the picture for depth, up it for height.
@@ -985,6 +1077,7 @@ local function flats()
       sheet4(m, Q(3, H, 54, 4, 46), Q(11, H, 66, 10, 46), Q(11, 0, 66, 10, 72), Q(3, 0, 54, 4, 68))
     end
     sheet4(m, P(11, H, 66, 11, 37), P(52, H, 66, 52, 37), P(52, 0, 66, 52, 79), P(11, 0, 66, 11, 79))
+    for i = 0, 6 do local a, b = 3 + i * 57 / 7, 3 + (i + 1) * 57 / 7; sheet4(m, P(a, H, 8, 9, 46), P(b, H, 8, 5, 46), P(b, 0, 8, 5, 70), P(a, 0, 8, 9, 70)) end
     local rim, top = { { 0, 6 }, { 0, 55 }, { 9, 69 }, { 54, 69 }, { 63, 55 }, { 63, 6 } }, { { 9, 13 }, { 9, 50 }, { 15, 58 }, { 48, 58 }, { 54, 50 }, { 54, 13 } }
     local V1, V2 = { 17, 31, 33.5, 33.5, 31, 17 }, { 13.5, 24, 26, 26, 24, 13.5 }
     local low, high, ridge = {}, {}, {}
@@ -1043,7 +1136,10 @@ local placeholders = { ledge_side = function() return lipPiece(194, 'side') end,
                       crystal = crystal, crystal_big = crystal_big, cherry = function() return cherry() end, autumn = function() return cherry({ { 641, 642, 643 }, { 649, 650, 651 }, { 657, 658, 659 } }) end, flame = flame,
                       fence_ew = fence({ { 1, 10 }, { 9, 10 } }), fence_w = fence({ { 1, 2 }, { 1, 10 } }), fence_e = fence({ { 9, 2 }, { 9, 10 } }),
                       fence_cw = fence({ { 1, 2 }, { 1, 10 }, { 9, 10 } }), fence_ce = fence({ { 9, 2 }, { 1, 10 }, { 9, 10 } }), grave = grave(644, 652), grave_out = grave(687, 695),
-                      stalagmite = stalagmite(659), stalagmite_tall = stalagmite(666, true), table = diningtable, stool = stool(66), stool_blue = stool(75), cypress = cypress, palm = palm, searock = searock, mound = mound, house2 = house2, rubble = rubble, tree = tree, bush = bush, greenroof = greenroof, martroof = martroof,
+                      stalagmite = stalagmite(659), stalagmite_tall = stalagmite(666, true), table = diningtable, stool = stool(66), stool_blue = stool(75), cypress = cypress, palm = palm, searock = searock, mound = mound, house2 = house2, rubble = rubble, tree = function() return tree() end, tree_paved = function() return tree({ { 832, 772 }, { 840, 841 }, { 848, 849 } }) end,
+                      house_slate = function() return houseSlate() end, house_slate2 = function() return houseSlate(829) end, tree_slate = function() return tree({ { 752, 751 }, { 753, 754 }, { 779, 780 } }) end,
+                      rail_arch = railing(true), rail_arch_ld = railing(true, 2, 11.5, 16), rail_arch_rd = railing(true, 14, 11.5, 16), rail_arch_lu = railing(true, 2, 0, 11.5), rail_arch_ru = railing(true, 14, 0, 11.5),
+                      rail_l = railing(false, 2, 0, 16), rail_l_top = railing(false, 2, 2, 16), rail_l_end = railing(false, 2, 0, 14), rail_r = railing(false, 14, 0, 16), rail_r_top = railing(false, 14, 2, 16), rail_r_end = railing(false, 14, 0, 14), bush = bush, greenroof = greenroof, martroof = martroof,
                       gymhall = gymDome, showcase = function() return showcase(2) end, showcase_half = function() return showcase(1) end,
                       foresttree = foresttree, martcounter = martcounter, martcase = martcase, martregister = martregister,
                       statue_ca4 = function() return rhydon({ 667, 655, 663 }) end,
@@ -1062,6 +1158,176 @@ local placeholders = { ledge_side = function() return lipPiece(194, 'side') end,
                       statue_bust2 = function() return bust({ 660, 668, 673 }) end,
                       statue_eared = function() return eared({ 720, 676 }) end,
                       statue_eared2 = function() return eared({ 670, 680 }) end }
+-- THE POKEMON CENTER'S CUSHIONS (blue 748, yellow 749): they lay on the floor as a drawing
+local function cushion(id)
+  return function()
+    local m = newModel('adventure red cushion', 1, 1, { { id } })
+    box(m, 1.5, 14.5, 0, 6, 5, 15, { 2, 14, 12.3, 15.6 }, { 1.6, 14.4, 5.6, 12 }, { 1.2, 2, 12.3, 15.6 })
+    return m
+  end
+end
+-- THE BALCONY ABOVE THE NURSE (x 4..16, y 8..14 of the 17 x 24 Center): the upper floor ends in a panelled wall behind the booth and the
+-- PC corner, with a glass parapet along its edge
+local function balcony()
+  local m = newModel('adventure red pokemon center balcony', 13, 7, { { 694, 695, 695, 695, 695, 695, 695, 704, 641, 641, 716, 717, 641 }, { 686, 703, 687, 703, 687, 703, 687, 705, 641, 749, 724, 725, 748 },
+    { 686, 643, 644, 698, 699, 643, 644, 705, 641, 748, 732, 733, 749 }, { 686, 659, 684, 685, 652, 651, 647, 706, 695, 695, 695, 695, 695 }, { 658, 660, 682, 683, 642, 642, 754, 703, 687, 703, 687, 703, 687 },
+    { 681, 667, 690, 692, 668, 668, 753, 643, 755, 756, 644, 643, 644 }, { 681, 675, 676, 676, 676, 676, 752, 747, 652, 651, 758, 766, 746 } })
+  local U = 32
+  -- walls: the clean panel of the drawing (643 over 651), a cell at a time
+  local function panel(ax, az, bx, bz, mx, mz)
+    m.mid = { mx, mz }
+    local n = math.floor((math.abs(bx - ax) + math.abs(bz - az)) / 16 + 0.5)
+    for i = 0, n - 1 do local s, t = i / n, (i + 1) / n
+      local x0, z0, x1, z1 = ax + (bx - ax) * s, az + (bz - az) * s, ax + (bx - ax) * t, az + (bz - az) * t
+      local u0, u1 = 80.2, 95.8; if i % 2 == 1 then u0, u1 = u1, u0 end
+      sheet4(m, V(x0, U, z0, u0, 32.2), V(x1, U, z1, u1, 32.2), V(x1, 0, z1, u1, 63.8), V(x0, 0, z0, u0, 63.8))
+    end
+  end
+  -- (half a pixel in front of the edge of the raised floor, which is cut on the same line)
+  panel(16, 48.5, 112, 48.5, 64, 0); panel(112, 80.5, 208, 80.5, 160, 0)
+  panel(16.5, 48, 16.5, 64, 0, 56); panel(111.5, 48, 111.5, 80, 160, 64)
+  m.mid = { 64, 0 }
+  sheet4(m, V(48, 31, 49, 48.3, 35.2), V(80, 31, 49, 79.7, 35.2), V(80, 18, 49, 79.7, 47.8), V(48, 18, 49, 48.3, 47.8))
+  sheet4(m, V(130, 28, 81, 131, 83), V(156, 28, 81, 157, 83), V(156, 16, 81, 157, 94.8), V(130, 16, 81, 131, 94.8))
+  -- the parapet: glass along the two long edges, a plain rail along the short ones
+  local function glass(x0, x1, z, v0, v1, vt)
+    m.mid = { (x0 + x1) / 2, z - 2 }
+    for _, d in ipairs({ 0, -4 }) do sheet4(m, V(x0, U + 12, z + d, x0 + 0.2, v0), V(x1, U + 12, z + d, x1 - 0.2, v0), V(x1, U, z + d, x1 - 0.2, v1), V(x0, U, z + d, x0 + 0.2, v1)) end
+    sheet4(m, V(x0, U + 12, z - 4, x0 + 0.2, vt), V(x1, U + 12, z - 4, x1 - 0.2, vt), V(x1, U + 12, z, x1 - 0.2, vt + 1.5), V(x0, U + 12, z, x0 + 0.2, vt + 1.5))
+  end
+  glass(16, 112, 48, 18.5, 31.5, 14); glass(112, 208, 80, 66.5, 79.5, 62)
+  box(m, 12, 16, U, U + 12, 44, 64, { 9, 13, 20, 31 }, { 9, 13, 18, 38 }, { 9, 12, 20, 31, 6 })
+  box(m, 112, 116, U, U + 12, 44, 76, { 9, 13, 20, 31 }, { 9, 13, 18, 50 }, { 9, 12, 20, 31, 6 })
+  return m
+end
+-- THE NARROW FLIGHT of the Centers with one floor (3 x 5): six steps up to the dark doorway in the back wall, a red rail each side
+local function slimstairs()
+  local m = newModel('adventure red pokemon center narrow stairs', 3, 5, { { 644, 363, 643 }, { 680, 665, 681 }, { 680, 665, 681 }, { 664, 665, 666 }, { 672, 673, 674 } })
+  local Z0, Z1, N, R = 16, 76, 6, 16
+  m.mid = { 24, 0 }
+  for i = 0, N - 1 do
+    local za, zb, y = Z1 - (Z1 - Z0) * (i + 1) / N, Z1 - (Z1 - Z0) * i / N, R * (i + 1) / N
+    for _, c in ipairs({ { 8, 16 }, { 16, 32 }, { 32, 40 } }) do
+      sheet4(m, V(c[1], y, za, c[1], 40.2), V(c[2], y, za, c[2], 40.2), V(c[2], y, zb, c[2], 43.6), V(c[1], y, zb, c[1], 43.6))
+      sheet4(m, V(c[1], y, zb, c[1], 44.4), V(c[2], y, zb, c[2], 44.4), V(c[2], y - R / N, zb, c[2], 47.4), V(c[1], y - R / N, zb, c[1], 47.4))
+    end
+    for _, x in ipairs({ 0, 40 }) do box(m, x, x + 8, 0, y + 7, za, zb, { x + 1, x + 7, 50, 58 }, { x + 1, x + 7, 34, 44 }, { x + 1, x + 7, 50, 58 }) end
+  end
+  for _, x in ipairs({ 0, 40 }) do box(m, x, x + 8, 0, 9, Z1, Z1 + 3, { x + 1, x + 7, 69, 75 }, { x + 1, x + 7, 69, 72 }, { x + 1, x + 7, 69, 75 }) end
+  m.mid = { 24, 0 }
+  sheet4(m, V(16, 32, 16, 16.2, 0.2), V(32, 32, 16, 31.8, 0.2), V(32, R, 16, 31.8, 12), V(16, R, 16, 16.2, 12))
+  for _, x in ipairs({ 0, 32 }) do sheet4(m, V(x, 32, 16, x + 0.2, 0.2), V(x + 16, 32, 16, x + 15.8, 0.2), V(x + 16, 0, 16, x + 15.8, 15.8), V(x, 0, 16, x + 0.2, 15.8)) end
+  return m
+end
+-- the counter's last cell behind the terminal (754): it stood up as a red pillar as tall as a wall
+function placeholders.pccounterend()
+  local m = newModel('adventure red pokemon center counter end', 1, 1, { { 754 } })
+  box(m, 0.5, 15.2, 0, 16, 0, 16, { 2, 13, 6, 10 }, { 1, 14.5, 0.5, 11 }, { 14.2, 15.4, 2, 10 })
+  return m
+end
+-- THE WIDE ROOM (MAP_G08_N14): a flight of four cells to a floor that runs the whole width
+function placeholders.pcstairs_four()
+  local m = newModel('adventure red pokemon center stairs, four wide', 4, 5, { { 656, 657, 657, 658 }, { 680, 665, 665, 681 }, { 680, 665, 665, 681 }, { 664, 665, 665, 666 }, { 672, 673, 673, 674 } })
+  local Z0, Z1, N, R = 5, 77, 9, 32
+  for i = 0, N - 1 do
+    local za, zb, y = Z1 - (Z1 - Z0) * (i + 1) / N, Z1 - (Z1 - Z0) * i / N, R * (i + 1) / N
+    m.mid = { 32, 0 }
+    for x = 8, 48, 8 do
+      sheet4(m, V(x, y, za, x, 40.2), V(x + 8, y, za, x + 8, 40.2), V(x + 8, y, zb, x + 8, 43.6), V(x, y, zb, x, 43.6))
+      sheet4(m, V(x, y, zb, x, 44.4), V(x + 8, y, zb, x + 8, 44.4), V(x + 8, y - R / N, zb, x + 8, 47.4), V(x, y - R / N, zb, x, 47.4))
+    end
+    for _, x in ipairs({ 0, 56 }) do box(m, x, x + 8, 0, y + 8, za, zb, { x + 1, x + 7, 50, 60 }, { x + 1, x + 7, 34, 44 }, { x + 1, x + 7, 50, 60 }) end
+  end
+  for _, x in ipairs({ 0, 56 }) do box(m, x, x + 8, 0, 11, Z1, Z1 + 3, { x + 1, x + 7, 69, 75 }, { x + 1, x + 7, 69, 72 }, { x + 1, x + 7, 69, 75 }) end
+  return m
+end
+function placeholders.pcbalcony_long()
+  local m = newModel('adventure red pokemon center long balcony', 13, 4, { { 695, 695, 695, 695, 695, 695, 695, 695, 695, 695, 695, 695, 695 }, { 687, 687, 703, 687, 703, 687, 703, 687, 703, 687, 703, 687, 703 },
+    { 643, 643, 644, 643, 644, 643, 644, 643, 644, 643, 644, 643, 644 }, { 651, 651, 652, 651, 652, 651, 652, 651, 652, 651, 652, 651, 652 } })
+  local U = 32
+  for i = 0, 12 do local x, k = i * 16, i == 0 and 1 or i
+    m.mid = { x + 8, 0 }
+    sheet4(m, V(x, U, 32.5, k * 16 + 0.2, 32.2), V(x + 16, U, 32.5, k * 16 + 15.8, 32.2), V(x + 16, 0, 32.5, k * 16 + 15.8, 63.8), V(x, 0, 32.5, k * 16 + 0.2, 63.8))
+    for _, z in ipairs({ 32, 28 }) do m.mid = { x + 8, 30 }
+      sheet4(m, V(x, U + 12, z, k * 16 + 0.2, 18.5), V(x + 16, U + 12, z, k * 16 + 15.8, 18.5), V(x + 16, U, z, k * 16 + 15.8, 31.5), V(x, U, z, k * 16 + 0.2, 31.5)) end
+    sheet4(m, V(x, U + 12, 28, x + 0.2, 14), V(x + 16, U + 12, 28, x + 15.8, 14), V(x + 16, U + 12, 32, x + 15.8, 15.5), V(x, U + 12, 32, x + 0.2, 15.5))
+  end
+  return m
+end
+-- THE BIG HEALING MACHINE in front of that wall: a round white foot on four black legs, a column, a blue glass dome
+function placeholders.pcmachine()
+  local m = newModel('adventure red big healing machine', 3, 4, { { 768, 769, 770 }, { 776, 777, 778 }, { 784, 785, 786 }, { 792, 793, 794 } })
+  local cx, cz = 22, 46
+  local function turned(prof, r, u0, u1, v) lathe(m, cx, cz, prof, 14, function(x) return u0 + (u1 - u0) * math.max(0, math.min(1, (x - cx + r) / (2 * r))) end, v) end
+  turned({ { 0, 15 }, { 5, 17 }, { 12, 17 }, { 16, 14 } }, 17, 10, 32, function(y) return 60 - y * 0.6 end)
+  turned({ { 16, 14 }, { 17, 10 }, { 26, 10 } }, 14, 14.5, 29.5, function(y) return 41 - (y - 16) * 0.5 end)
+  turned({ { 26, 10 }, { 28, 13 }, { 34, 13 } }, 13, 11, 34, function(y) return 28 - (y - 26) * 0.6 end)
+  turned({ { 34, 12 }, { 40, 9.5 }, { 43, 5 }, { 44, 0 } }, 13, 14, 29, function(y) return 19 - (y - 34) * 1.4 end)
+  for _, d in ipairs({ { -17, 9 }, { 17, 9 }, { -17, -9 }, { 17, -9 } }) do
+    box(m, cx + d[1] - 3, cx + d[1] + 3, 0, 9, cz + d[2] - 3, cz + d[2] + 3, { 2.5, 6, 59, 63 }, { 2.5, 6, 58, 61 }, { 2.5, 6, 59, 63 })
+  end
+  return m
+end
+placeholders.pccushion_blue, placeholders.pccushion_yellow, placeholders.pcbalcony, placeholders.pcstairs_slim = cushion(748), cushion(749), balcony, slimstairs
+-- A CAVE MOUTH (288 289 290 / 296 297 298): an arch of rock standing out of the cliff, a dark passage in it.  Its flanks carry on the
+-- two terraces of the cliff beside it (the banks' own profile, so nothing opens at the joins).
+placeholders.cavemouth = function()
+  local m = newModel('adventure red cave mouth', 3, 2, { { 288, 289, 290 }, { 296, 297, 298 } }); m.mid = { 24, 12 }
+  local prof = { { 0, 40 }, { 8, 40 }, { 16, 24 }, { 24, 24 }, { 32, 0 } }
+  for _, f in ipairs({ { 0, 11 }, { 37, 48 } }) do
+    for i = 1, #prof - 1 do
+      local a, b = prof[i], prof[i + 1]
+      sheet4(m, V(f[1], a[2], a[1], f[1], a[1]), V(f[2], a[2], a[1], f[2], a[1]), V(f[2], b[2], b[1], f[2], b[1]), V(f[1], b[2], b[1], f[1], b[1]))
+      local x = f[1] == 0 and 0 or 48; local u, w = x == 0 and 1 or 41, x == 0 and 6 or 46      -- the outer side, seen where the cave stands free
+      sheet4(m, V(x, a[2], a[1], u, 17), V(x, b[2], b[1], w, 17), V(x, 0, b[1], w, 27), V(x, 0, a[1], u, 27))
+    end
+  end
+  for x = 0, 32, 16 do sheet4(m, V(x, 40, 0, 1, 16), V(x + 16, 40, 0, 9, 16), V(x + 16, 0, 0, 9, 27), V(x, 0, 0, 1, 27)) end
+  local F, B, T = 27, 13, 36                         -- the front of the arch, the dark at its back, its crown
+  local function Y(v) return T * (31 - v) / 31 end
+  -- the crown runs back into the hill, its front edge rounded off
+  sheet4(m, V(11, 40, 6, 17, 1), V(37, 40, 6, 31, 1), V(37, T, F - 4, 31, 5), V(11, T, F - 4, 17, 5))
+  sheet4(m, V(11, T, F - 4, 11, 1), V(37, T, F - 4, 37, 1), V(35, Y(4), F, 35, 4), V(13, Y(4), F, 13, 4))
+  for _, s in ipairs({ { 11, 13, 16, 20 }, { 37, 35, 32, 28 } }) do
+    local o, e, i, c = s[1], s[2], s[3], s[4]
+    sheet4(m, V(e, Y(4), F, e, 4), V(i, Y(4), F, i, 4), V(i, 0, F, i, 30), V(e, 0, F, e, 30))
+    sheet4(m, V(o, T, F - 4, o, 1), V(e, Y(4), F, e, 4), V(e, 0, F, e, 30), V(o, 0, F - 4, o, 30))
+    sheet4(m, V(o, T, F - 4, e, 3), V(o, 40, 6, i, 3), V(o, 0, 6, i, 28), V(o, 0, F - 4, e, 28))
+    sheet3(m, V(i, Y(9), F, i, 8), V(c, Y(9), F, c, 8), V(i, Y(14), F, i, 8.9))
+    -- the passage: its walls in the dark of the drawing's own outline
+    local d = o == 11 and 14.2 or 33.2
+    for _, z in ipairs({ F }) do both(m, V(i, Y(9), z, d, 24), V(i, 0, z, d, 27), V(i, 0, B, d + 0.6, 27)); both(m, V(i, Y(9), z, d, 24), V(i, 0, B, d + 0.6, 27), V(i, Y(9), B, d + 0.6, 24)) end
+  end
+  sheet4(m, V(16, Y(4), F, 16, 4), V(32, Y(4), F, 32, 4), V(32, Y(9), F, 32, 8), V(16, Y(9), F, 16, 8))
+  sheet4(m, V(16, Y(9), B, 20, 13), V(32, Y(9), B, 28, 13), V(32, 0, B, 28, 22), V(16, 0, B, 20, 22))
+  both(m, V(16, Y(9), F, 20, 13), V(32, Y(9), F, 28, 13), V(32, Y(9), B, 28, 18)); both(m, V(16, Y(9), F, 20, 13), V(32, Y(9), B, 28, 18), V(16, Y(9), B, 20, 18))
+  sheet4(m, V(11, 0.4, B, 19, 25), V(37, 0.4, B, 29, 25), V(37, 0.4, 32, 29, 31), V(11, 0.4, 32, 19, 31))
+  return m
+end
+-- A SMALL CAVE DOOR one cell wide (718 in the volcano's black rock, beside it the cliff 721; Seafoam's 758 and 753): a frame of the cliff
+-- with the dark in it, its top running back into the hill
+local function cavehole(cliff, door, dark)
+  return function()
+    local m = newModel('adventure red cave door', 1, 1, { { cliff, door } }); m.mid = { 8, 6 }
+    local F, B, T, O = 15, 4, 21, 16
+    sheet4(m, V(-1, 17, -1, 0, 0), V(17, 17, -1, 15.9, 0), V(16, T, 8, 15.9, 5), V(0, T, 8, 0, 5))
+    sheet4(m, V(0, T, 8, 0, 1), V(16, T, 8, 15.9, 1), V(15, T - 2, F, 15.9, 4), V(1, T - 2, F, 0, 4))
+    for _, q in ipairs({ { 0, 1, 3.5, 0, 3.5 }, { 16, 15, 12.5, 15.9, 12.5 } }) do
+      local o, e, i, u, w = q[1], q[2], q[3], q[4], q[5]
+      sheet4(m, V(e, T - 2, F, u, 2), V(i, T - 2, F, w, 2), V(i, 0, F + 0.5, w, 14), V(e, 0, F + 0.5, u, 14))
+      sheet4(m, V(o, T, 8, u, 1), V(e, T - 2, F, w, 2), V(e, 0, F + 0.5, w, 14), V(o, 0, 8, u, 14))
+      sheet4(m, V(o, 17, -1, u, 1), V(o, T, 8, w, 1), V(o, 0, 8, w, 14), V(o, 0, -1, u, 14))
+      both(m, V(i, O, F, 20, dark), V(i, 0, F, 20, dark + 3), V(i, 0, B, 28, dark + 3)); both(m, V(i, O, F, 20, dark), V(i, 0, B, 28, dark + 3), V(i, O, B, 28, dark))
+    end
+    sheet4(m, V(3.5, T - 2, F, 3.5, 2), V(12.5, T - 2, F, 12.5, 2), V(12.5, O, F, 12.5, 6), V(3.5, O, F, 3.5, 6))
+    sheet4(m, V(3.5, O, B, 20, dark), V(12.5, O, B, 28, dark), V(12.5, 0, B, 28, dark + 3), V(3.5, 0, B, 20, dark + 3))
+    sheet4(m, V(0, 0.3, B, 18, dark), V(16, 0.3, B, 30, dark), V(16, 0.3, 16, 30, 15.5), V(0, 0.3, 16, 18, 15.5))
+    return m
+  end
+end
+placeholders.cavehole, placeholders.cavehole_snow = cavehole(721, 718, 3), cavehole(753, 758, 5)
+-- the one-off buildings of Kanto's towns
+for name, make in pairs(dofile('tools/adventure_red/voxel/buildings.lua').build({ newModel = newModel, V = V, sheet3 = sheet3, sheet4 = sheet4, band = band, lid = lid, box = box, both = both, lathe = lathe })) do placeholders[name] = make end
 -- models with no placeholder (Phase 7): the authored file or nothing
 for _, name in ipairs({ 'house', 'center', 'lab', 'boulder', 'ledge_w', 'ledge_m', 'ledge_e', 'mailbox', 'stairs', 'plaque',
                      'plant', 'tv', 'bed', 'stair_up', 'stairwell', 'pc', 'healer', 'pcdesk', 'pcstairs', 'pctable', 'pcterm' }) do
@@ -1075,7 +1341,7 @@ for _, name in ipairs({ 'house', 'center', 'lab', 'boulder', 'ledge_w', 'ledge_m
   end
 end
 for name, make in pairs(placeholders) do
-  local src = authored(name)
+  local src = name ~= 'tree' and authored(name)   -- (the tree of the drawing is a pointed fir: the older round one is left aside)
   if src then
     local f = assert(io.open(OUT .. '/models/' .. name .. '.setpiece.lua', 'wb'))
     f:write(src); f:close()
@@ -1118,7 +1384,7 @@ redress('searock_grey1', 'searock', { [486] = 317, [487] = 318, [494] = 325, [49
 redress('searock_grey2', 'searock', { [486] = 278, [487] = 279, [494] = 286, [495] = 287 })
 redress('house2_shut', 'house2', same({ [214] = 333 }))
 redress('house_shut', 'house', same({ [457] = 458 }))
-for name, id in pairs({ boulder_crystal = 656, boulder_fire = 670, boulder_tunnel = 663, boulder_moss = 671, boulder_snow = 704, boulder_ice = 802, boulder_teal = 846,
+for name, id in pairs({ boulder_dark = 696, boulder_crystal = 656, boulder_fire = 670, boulder_tunnel = 663, boulder_moss = 671, boulder_snow = 704, boulder_ice = 802, boulder_teal = 846,
                         boulder_wood = 679, boulder_a = 679, boulder_b = 747, boulder_c = 680, boulder_gym = 605 }) do
   redress(name, 'boulder', { [48] = id, [56] = id, [725] = id })
 end
