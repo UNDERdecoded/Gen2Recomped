@@ -18,7 +18,7 @@
 -- audit names it when they are off by more than a quarter), this table is only for the old entries.
 
 local M = {}
-M.ON = false
+M.ON = true
 
 local function box(w, d, x, z) return { "box", w = w, d = d, x = x, z = z } end
 
@@ -45,7 +45,7 @@ M.FIT = {
   -- Brightvein
   ["brightvein.ore_cart"] = box(10, 5.8), ["brightvein.ore_cart_empty"] = box(10, 5.8), ["brightvein.crystal_m"] = box(6.8, 6.8, -1, 0),
   ["brightvein.crystal_l"] = box(13.2, 12.2, -1.5, 0.5), ["brightvein.spire"] = box(10.8, 8.2, -1, -0.5), ["brightvein.rig"] = box(19.2, 6.2, -3.5, 0.5),
-  ["brightvein.shadow_m"] = box(6.8, 6.2, -1, -0.5), ["brightvein.press"] = box(28.8, 11.2, 0, 0.5), ["brightvein.conveyor"] = box(30.8, 9.8, 0, 4),
+  ["brightvein.shadow_m"] = box(6.8, 6.2, -1, -0.5), ["brightvein.press"] = box(28.8, 11.2, 0, 0.5), ["brightvein.conveyor"] = box(30.8, 9, 0, 3),
   ["brightvein.vat"] = box(9.2, 9.2), ["brightvein.cradle"] = box(7.2, 14.2, 0.5, -0.5), ["brightvein.emitter"] = box(8, 10.5, 1, -1.5),
   ["brightvein.heartstone"] = box(25.8, 20.2, -4, 1.5), ["brightvein.heartstone_gold"] = box(25.8, 20.2, -4, 1.5),
   -- Skyfall Camp
@@ -55,7 +55,7 @@ M.FIT = {
   ["salvage.winch"] = box(16.8, 8.8, 1, 0), ["salvage.stack"] = box(15.8, 10.8), ["salvage.shelter"] = box(18.8, 9.2, 0, 4.5), ["salvage.fin"] = box(18.2, 7.8, -4.5, 0),
   -- the other way round: the model stood out of its box and Wes walked through it
   ["legends.adobe_wall"] = box(30.2, 4.2, 6.5, -1.5), ["legends.headframe"] = { "boxes", { -13, -15, 14, 15 }, { -9, 15, 10, 40 } }, -- (+ its ore ramp)
-  ["mp_town2.stall"] = box(10.8, 8.2, 0, 2.5), ["beastlands.ruinwall_a"] = box(11.8, 10.2, 11, -4.5), ["beastlands.ruinwall_b"] = box(11.8, 12.2, 11, 1.5),
+  ["mp_town2.stall"] = box(10.8, 8.2, 0, 2.5), ["beastlands.standing_b"] = box(9.2, 5.8, 3.5, 2), ["beastlands.ruinwall_a"] = box(11.8, 10.2, 11, -4.5), ["beastlands.ruinwall_b"] = box(11.8, 12.2, 11, 1.5),
 }
 -- the statue pedestals: square 21, tiered 22, ruin 22 x 24 (the round ones were right)
 for _, m in ipairs({ "stone", "marble", "bronze", "steel", "gold", "sand", "ice", "crystal", "obsidian", "wood", "alloy" }) do
@@ -65,7 +65,11 @@ end
 for _, m in ipairs({ "stone", "marble", "sand", "crystal", "obsidian" }) do M.FIT["statues." .. m .. "_ruin"] = box(11.2, 12.2, 0.5, -1.5) end
 
 -- room id -> { [prop id] = true }: the piece closes something there that its model alone leaves open
-M.KEEP = {}
+M.KEEP = {
+  -- THE DROWNED SEAM: the mine cart stands in the mouth of the camp's siding. Past it the miners' camp and the stope reach the
+  -- crane's south bank without the pumps (THE DROWNED DRIFT, the floor's first puzzle)
+  ["plus:i9_seam"] = { sm_cart = true },
+}
 
 M.stats = { fitted = 0, kept = 0 }
 
@@ -91,19 +95,26 @@ function M.apply(byRef)
   end
 end
 
--- a room's record before its props are made: the props of KEEP get their typed box as their own (a prop's `coll` beats the catalog's)
-function M.room(rec)
-  local K = M.ON and type(rec) == "table" and M.KEEP[rec.id]
-  if not K or type(rec.props) ~= "table" then return 0 end
-  local Cat = require("src.colosseum.plus.assets.Catalog")
+-- the rooms' records (PlusContent, once per load): the props of KEEP get their typed box as their own (a prop's `coll` beats the
+-- catalog's). A prop's own box is scaled with the prop, our own models and their catalog boxes are not: divided out here
+function M.rooms(rooms)
   local n = 0
-  for _, p in ipairs(rec.props) do
-    if K[p.id] and p.coll == nil and p.piece then
-      local d = Cat.get(p.piece)
-      if d and d.coll0 then p.coll = K[p.id] == true and d.coll0 or K[p.id]; n = n + 1 end
+  if not M.ON then return n end
+  local Cat = require("src.colosseum.plus.assets.Catalog")
+  for id, K in pairs(M.KEEP) do
+    for _, p in ipairs(rooms and rooms[id] and rooms[id].props or {}) do
+      if K[p.id] and p.coll == nil and p.piece then
+        local d = Cat.get(p.piece)
+        local c = d and (d.coll0 or d.coll)
+        if type(c) == "table" and c[1] == "box" and c.w then
+          local s = tonumber(p.scale) or 1
+          p.coll = { "box", w = c.w / s, d = (c.d or 4) / s, x = (c.x or 0) / s, z = (c.z or 0) / s }
+          n = n + 1
+        end
+      end
     end
   end
-  M.stats.kept = M.stats.kept + n
+  M.stats.kept = n
   return n
 end
 

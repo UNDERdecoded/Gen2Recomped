@@ -392,9 +392,10 @@ local function flushFx(B, n, mode)
 end
 local SR, SU = { 0, 0, 0 }, { 0, 0, 0 }
 -- draw the pool's particles (two batches: alpha then additive), camera right / up given
-function M.drawPool(pool, vp, camR, camU)
+function M.drawPool(pool, vp, camR, camU, eye)
   local sh = M.fxShader()
   if not sh or #pool.list == 0 then return 0 end
+  if pool.field and eye and require("src.colosseum.plus.fx.FieldFx").pool(pool, vp, camR, camU, eye) then return #pool.list end -- cpfxp3: a scene that asks for the field's own dust and sparks (mine/MineCine8)
   local g = love.graphics
   local na, nb = 0, 0
   local A, Bb = FXV.a, FXV.b

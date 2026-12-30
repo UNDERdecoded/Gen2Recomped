@@ -24,6 +24,7 @@
 local M = {}
 
 M.PATH, M.AREAS = "/a/0/6/1", "/a/0/1/3"
+M.WEATHERS = "/a/0/6/2" -- bwlight2
 M.TEMPLATE, M.AREA = 52, 10
 M.PERIODS = 5
 
@@ -103,6 +104,15 @@ function M.build(rom)
   for a = 0, math.floor(#table_ / M.AREA) - 1 do
     local m = table_:byte(a * M.AREA + 8)
     if out.members[m] then out.areas[a] = m end
+  end
+  -- the weathers' own members, in the same shape: while one of them is on, its
+  -- program puts its member in the area's place (0x021A2108 -> 0x021A0590, over
+  -- 60 field frames) and the area's back after it (0x021A05D8) -- bwlight2
+  local sky = rom:read(M.WEATHERS)
+  local warc = sky and Narc.parse(sky)
+  if warc then
+    out.weather = {}
+    for i = 0, warc.count - 1 do out.weather[i] = M.member(warc:get(i)) end
   end
   local ok, arm9 = pcall(function()
     local raw = rom.arm9 and rom:arm9()

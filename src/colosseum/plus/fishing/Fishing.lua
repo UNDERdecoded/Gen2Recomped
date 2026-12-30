@@ -503,6 +503,15 @@ function M.draw3d(f, vp, view, light)
   if M.cur and M.cur.f == f then M.cur.drawn3d = love.timer.getTime() end
 end
 
+-- cpfxp2: a disc room's 3D pass (fx/FieldFx.flush, a canvas bound): the same rod, line, bobber, rings and drops as in our own rooms,
+-- behind what stands in front of them (the projected lines below stay for a pass without a canvas)
+function M.disc3d(f, vp, view)
+  local c = M.cur
+  if not (c and c.f == f and c.gear) or (c.drawn3d and not c.disc and love.timer.getTime() - c.drawn3d < 0.2) then return end
+  c.disc = true
+  if Gear.draw3d(c.gear, vp, view, nil) then c.drawn3d = love.timer.getTime() end
+end
+
 -- over a disc room (no 3D hook there): the projected gear
 function M.draw2d(s)
   local c = M.cur

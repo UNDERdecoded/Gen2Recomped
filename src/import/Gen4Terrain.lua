@@ -203,6 +203,7 @@ function Gen4Terrain.append(state, chunk)
       noFog = shape.noFog,
       -- the material's light mask (Gen4ModelPack `lights`)
       lights = shape.lights,
+      wrap = state.edges and shape.wrap or nil, -- the picture's edge mode (Gen4ModelPack.wrapOf), Black / White only -- bwlight2
       mat = shape.mat, -- the lit material's colours, Black / White only (Gen4ModelPack) -- bwlight1
     }
   end

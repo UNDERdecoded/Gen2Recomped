@@ -140,6 +140,31 @@ local function faintPhase(who, q)
   return a + (b - a) * q
 end
 M.faintPhase = faintPhase
+-- cpcmod3: a long body whose faint clip lays it down beside its mark: the tether's rings go round where it LIES (its posed box from
+-- the last frame, CpCredits.measure), and on the way up it is drawn in under the carrier's bay. Off: M.WIDE11 = false (env CPCMOD3OFF=1).
+-- cpcanim5: the capture devices ride up WITH what they hold (JIRACHI hung beside its pod, REGICE under its net); POD_FLOAT = how far
+-- a small one rises to its pod's middle (u). Off: env CPCANIM5=0
+M.RIDE5 = os.getenv("CPCANIM5") ~= "0"
+M.POD_FLOAT = { jirachi = 4.5 }
+M.POD_CLEAR = { jirachi = 0.5 } -- cpcanim5: x the glass (a small one could not be seen in it)
+M.WIDE = { rayquaza = true, kyogre = true, hooh = true } -- cpcanim5: + KYOGRE, HO-OH (their nets closed beside them)
+M.WIDE11 = os.getenv("CPCMOD3OFF") ~= "1"
+function M.wide11(S, who, spec, u, tF, lift)
+  local mem = S.mem
+  local b = mem.bnd and mem.bnd[who]
+  if not b or not spec or u < tF then return nil end
+  local w = mem.wide11
+  if not w then w = { ox = 0, oz = 0, at = { 0, 0, 0 } }; mem.wide11 = w end
+  local p = w.px and w or { px = spec.pos[1], py = spec.pos[2], pz = spec.pos[3] } -- (the box belongs to the last frame's place)
+  local pad = (spec.h or 17) * 0.18
+  local ox, oz = (b[1] + b[4]) / 2 - p.px, (b[3] + b[6]) / 2 - p.pz
+  local hh = (b[5] - b[2]) / 2 - pad
+  local r = max(b[4] - b[1], b[6] - b[3]) / 2 - pad
+  if lift <= 0 or not w.r then w.ox, w.oz, w.hh, w.r = ox, oz, hh, r end -- (held once it leaves the ground: the pose no longer changes)
+  spec.pos = { spec.pos[1] - w.ox * lift, spec.pos[2], spec.pos[3] - w.oz * lift }
+  w.px, w.py, w.pz = spec.pos[1], spec.pos[2], spec.pos[3]
+  return { at = { w.px + w.ox, w.py + w.hh, w.pz + w.oz }, r = max(10, w.r * 0.94), hh = max(11, w.hh * 0.75) }
+end
 -- set a spec's clip by role (nil role / unknown role = idle)
 local function pose(spec, role, once)
   local ix = role and M.clip(spec.who, role)
@@ -417,6 +442,7 @@ function M.build(b, env)
     -- the subjects: rest -> (flyers fall while fainting) -> lifted
     local subj = {}
     local c, H = { 0, 0, 0 }, 0
+    local cgY = 0 -- cpcanim5
     for i, s in ipairs(b.subjects) do
       local h = heightOf(s)
       local p = { s.at[1], s.at[2], s.at[3] }
@@ -428,6 +454,7 @@ function M.build(b, env)
       local hk = (u > tF) and 0.4 or 0.5
       local dh = s.devH or h -- (r3: JIRACHI's model box is far taller than the body: devices size to devH)
       c = Cam.add(c, { base[1], base[2] + dh * hk, base[3] }); H = max(H, dh)
+      cgY = cgY + p[2] + dh * hk -- cpcanim5: the same middle before the climb
     end
     c = Cam.scale(c, 1 / #subj)
     -- drones: a ring round the group (ambush: they burst out of cover); drone 1 is downed by the legendary's first attack
@@ -443,7 +470,7 @@ function M.build(b, env)
       if u >= tK and b.capture ~= "lattice" then -- the capture: the drones hold a tighter ring above
         local q = ramp(u, tK, tK + 0.08)
         pos = lerp3(pos, { c[1] + cos(a) * (H * 0.8 + spread + 18), c[2] + H * 0.9 + 8, c[3] + sin(a) * (H * 0.8 + spread + 18) }, q)
-        pos = Cam.add(pos, Cam.scale(Cam.sub(liftTo, c), lift))
+        if not M.RIDE5 then pos = Cam.add(pos, Cam.scale(Cam.sub(liftTo, c), lift)) end -- cpcanim5: (c is on its way up already)
       end
       local dn = { pos = pos, a = a, alive = true }
       if k == 1 and u >= downT then -- shot down: it spins, falls, smokes, lies burning
@@ -639,8 +666,19 @@ function M.build(b, env)
     -- ===== STAGE 3: CAPTURE =====
     local cap = b.capture or "lattice"
     local liftV = Cam.scale(Cam.sub(liftTo, c), lift)
+    local liftCam = liftV -- cpcanim5: the camera keeps its own rise
+    if M.RIDE5 then -- cpcanim5: c goes up with the body; the climb was added a second time, so every device left its catch behind
+      liftV = { 0, 0, 0 }
+      if cap == "freeze" then liftV[2] = c[2] - cgY / #subj end -- (its ice stands on the ground's height, not on c)
+      local up5 = cap == "pod" and M.POD_FLOAT[subj[1].s.name]
+      local sp5 = S.actors[1]
+      if up5 and sp5 then local q5 = smoother(ramp(u, tFl - 0.05, tFl + 0.05)); sp5.pos = { sp5.pos[1], sp5.pos[2] + up5 * q5, sp5.pos[3] } end -- (it floats up to the middle of its pod)
+    end
     local cc = Cam.add({ c[1], c[2] - H * 0.15, c[3] }, { 0, 0, 0 })
     local R0 = H * 0.75 + spread + 6
+    local liftC, stack = M.RIDE5 and { 0, 0, 0 } or liftV, R0 * 0.55 -- cpcanim5
+    local wd = (cap == "tether" or (cap == "net" and M.RIDE5)) --[[ cpcanim5: + net ]] and M.WIDE11 ~= false and M.WIDE[subj[1].s.name] and M.wide11(S, subj[1].s.name, S.actors[1], u, tF, lift) -- cpcmod3: RAYQUAZA fell beside its rings
+    if wd then cc, R0, liftC, stack = wd.at, wd.r, { 0, 0, 0 }, wd.hh end
     if u >= tK then
       local p = ramp(u, tK, tFl)
       if not mem.cap7 then mem.cap7 = true; if Fx5.on() then Fx5.emit("capture", cap, cc, H / 12) end end -- cptrail7: the capture device closes in
@@ -662,8 +700,11 @@ function M.build(b, env)
         if first and u > 0.62 and love.math.random() < dt * 20 then impact(S, Cam.add(cc, { rnd(-R0, R0), rnd(-R0, R0), rnd(-R0, R0) }), { 0.6, 1, 1 }, 30, dt) end
       elseif cap == "net" then
         local drop = smoother(ramp(u, tK, tFl - 0.06))
-        local k = Cam.lerp(R0 * 2.6, R0 * 1.05, drop)
-        local pos = Cam.add({ c[1], Cam.lerp(c[2] + H * 2.2, c[2] - H * 0.55, drop), c[3] }, liftV)
+        local Rn = wd and min(R0, H * 1.25 + 10) or R0 -- cpcanim5: round the body where it lies
+        local k = Cam.lerp(Rn * 2.6, Rn * 1.05, drop)
+        local nx, nz, ny = c[1], c[3], c[2] - H * 0.55
+        if wd then nx, nz, ny = cc[1], cc[3], cc[2] - stack * 1.25 end -- cpcanim5
+        local pos = Cam.add({ nx, Cam.lerp(c[2] + H * 2.2, ny, drop), nz }, liftV) -- cpcanim5
         glass[#glass + 1] = { K.net, Cam.mul4(scl(pos, k, k * 1.25, k), rotY(lt * 0.4, { 0, 0, 0 })), 0.9, 1.1 + 0.5 * sin(lt * 14) }
         for _, dn in ipairs(live) do ribbons[#ribbons + 1] = { pts = { Cam.add(dn.pos, { 0, -3, 0 }), lerp3(dn.pos, Cam.add(pos, { 0, k, 0 }), 0.5), Cam.add(pos, { 0, k * 1.2, 0 }) }, w = 0.5, col = { 0.5, 1, 1 }, a = 0.9 } end
       elseif cap == "tether" then
@@ -672,18 +713,18 @@ function M.build(b, env)
         for _, dn in ipairs(live) do anchors[#anchors + 1] = Cam.add(dn.pos, { 0, -3, 0 }) end
         if shipPos then anchors[#anchors + 1] = Cam.add(shipPos, { 0, -12, 0 }) end
         for ai, ap in ipairs(anchors) do
-          local tp = Cam.add(cc, Cam.add({ sin(ai * 2.1) * R0 * 0.4, 0, cos(ai * 2.1) * R0 * 0.4 }, liftV))
+          local tp = Cam.add(cc, Cam.add({ sin(ai * 2.1) * R0 * 0.4, 0, cos(ai * 2.1) * R0 * 0.4 }, liftC)) -- cpcmod3 (was liftV)
           ribbons[#ribbons + 1] = { pts = { ap, Cam.add(lerp3(ap, tp, 0.5), { sin(lt * 20 + ai) * 1.5, 0, 0 }), tp }, w = 1.4 + 0.5 * sin(lt * 25 + ai), col = { 0.45, 1.0, 1.0 }, a = on }
         end
         local rr = R0 * 1.1
-        for k = 0, 2 do glass[#glass + 1] = { K.ring, Cam.mul4(scl(Cam.add(cc, Cam.add({ 0, (k - 1) * R0 * 0.55, 0 }, liftV)), rr * (1 - abs(k - 1) * 0.25), rr, rr * (1 - abs(k - 1) * 0.25)), rotY(lt * (k + 1), { 0, 0, 0 })), 0.9 * ramp(u, tK + 0.04 * k, tK + 0.1 + 0.04 * k), 1.4 } end
+        for k = 0, 2 do glass[#glass + 1] = { K.ring, Cam.mul4(scl(Cam.add(cc, Cam.add({ 0, (k - 1) * stack, 0 }, liftC)), --[[ cpcmod3: stack, liftC ]] rr * (1 - abs(k - 1) * 0.25), rr, rr * (1 - abs(k - 1) * 0.25)), rotY(lt * (k + 1), { 0, 0, 0 })), 0.9 * ramp(u, tK + 0.04 * k, tK + 0.1 + 0.04 * k), 1.4 } end
       elseif cap == "pod" then
         local R = R0 * 1.12
         local close = smoother(ramp(u, tK, tFl - 0.04))
         local base = Cam.add(cc, liftV)
         local top = Cam.add(base, { 0, Cam.lerp(H * 2.6 + 40, 0, close), 0 })
         local bot = Cam.add(base, { 0, Cam.lerp(-R * 1.4, 0, close), 0 })
-        local a = 0.55 + 0.25 * close
+        local a = (0.55 + 0.25 * close) * (M.RIDE5 and M.POD_CLEAR[subj[1].s.name] or 1) -- cpcanim5
         glass[#glass + 1] = { K.pod.top, scl(top, R, R, R), a, 0.4 }
         glass[#glass + 1] = { K.pod.bottom, scl(bot, R, R, R), a, 0.4 }
         draws[#draws + 1] = { K.pod.topMetal, scl(top, R, R, R) }
@@ -703,20 +744,20 @@ function M.build(b, env)
           glass[#glass + 1] = { K.crystal, m, 0.85, 0.5 }
         end
         if love.math.random() < dt * 50 then Gfx.emit(S.pool, { pos = Cam.add(cc, { rnd(-R0, R0), rnd(-R0, R0) * 0.8, rnd(-R0, R0) }), vel = { 0, rnd(-2, 2), 0 }, life = 1.2, size = rnd(0.3, 0.8), col = { 0.85, 0.95, 1.0, 1 }, add = true }) end
-        ribbons[#ribbons + 1] = { pts = { Cam.add(gr, liftV), Cam.add(cc, liftV), Cam.add(cc, Cam.add(liftV, { 0, H * 2 + 40, 0 })) }, w = R0 * 1.4, col = { 0.6, 0.9, 1.0 }, a = 0.16 * grow }
+        ribbons[#ribbons + 1] = { pts = { Cam.add(gr, liftV), Cam.add(cc, liftC), Cam.add(cc, Cam.add(liftC, { 0, H * 2 + 40, 0 })) } --[[ cpcanim5: liftC ]], w = R0 * 1.4, col = { 0.6, 0.9, 1.0 }, a = 0.16 * grow }
       end
       if u > tFl - 0.02 and not mem.flashed then mem.flashed = true; if S.sound and SND.clank then S.sound(SND.clank) end; if Fx5.on() then Fx5.emit("lock", cap, cc, 1) end end -- cptrail7: + the lock sting
       if u > tFl and not mem.lift7 then mem.lift7 = true; if Fx5.on() then Fx5.emit("lift", cap, cc, 1) end end -- cptrail7: the winch column
       flash = max(flash, max(0, 1 - abs(u - tFl) * d * 4) * 0.8)
       shake = max(shake, max(0, 1 - abs(u - tFl) * d * 3) * 1.2)
       if u > tFl then -- the winch column up into the carrier / the shaft
-        ribbons[#ribbons + 1] = { pts = { Cam.add(cc, liftV), lerp3(Cam.add(cc, liftV), liftTo, 0.5), liftTo }, w = R0 * 0.8 + 4, col = { 0.55, 0.9, 1.0 }, a = 0.22 * ramp(u, tFl, tFl + 0.04) }
+        ribbons[#ribbons + 1] = { pts = { Cam.add(cc, liftC), lerp3(Cam.add(cc, liftC), liftTo, 0.5), liftTo }, --[[ cpcmod3: liftC ]] w = R0 * 0.8 + 4, col = { 0.55, 0.9, 1.0 }, a = 0.22 * ramp(u, tFl, tFl + 0.04) }
       end
     end
     -- ===== camera, sky, light, grade, card =====
     local ck = camAt(camKeys, u)
     local at = Cam.lerp3(c, Cam.add(c0, { 0, (b.atY or 0), 0 }), b.atHold or 0.35)
-    at = Cam.add(at, Cam.scale(liftV, 0.6))
+    at = Cam.add(at, Cam.scale(liftCam, 0.6)) -- cpcanim5 (was liftV)
     if b.aim then at = Cam.add(at, b.aim) end -- (r3: a hovering idle draws the body well above its origin)
     S.cam = { eye = Cam.add(c0, ck[2]), at = at, fov = ck[3], roll = ck[4] }
     if anSt then local okC, eC = pcall(An.camera, S, anCtx, anSt); if not okC then M.err = tostring(eC) end end -- cpwreck5: cuts / whip / crash zoom, before the framing guard

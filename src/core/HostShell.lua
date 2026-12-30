@@ -359,6 +359,12 @@ function HostShell.canFetch()
   return kind ~= nil and kind ~= "uwp"
 end
 
+-- coordfix news: the same question for a caller that fetches on a love.thread
+-- (src/net/AsyncGet.lua): there Xbox's bridge works too.
+function HostShell.canFetchInThread()
+  return HostShell.transport() ~= nil
+end
+
 -- Tests swap love.system between cases.
 function HostShell._resetTransportForTests()
   transportKind, transportWhy, transportResolved = nil, nil, nil
@@ -479,7 +485,13 @@ function HostShell.httpGet(url, userAgent, accept)
   if not dirOk or not saveDir or saveDir == "" then
     return nil, "no save directory"
   end
-  local name = "http_fetch.tmp"
+  -- coordfix news: A FILE OF ITS OWN FOR EVERY REQUEST. All of them used
+  -- "http_fetch.tmp": the launcher's news asks twice at once, and the bridge
+  -- deletes "<name>.part" when a request fails, so the 404 of the one threw
+  -- away the half-finished answer of the other (Android, PS5: old news for
+  -- ever). A live table's address is unique across the threads' Lua states.
+  local own = {}
+  local name = "http_fetch_" .. tostring(own):gsub("%W", "") .. ".tmp"
   pcall(love.filesystem.remove, name)
   local ok, err = HostShell.httpDownload(url, saveDir .. "/" .. name, userAgent, accept)
   if not ok then return nil, err end

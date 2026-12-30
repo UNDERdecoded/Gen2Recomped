@@ -415,8 +415,10 @@ function H.get(img, origW, kind, owner)
     pcall(m.map.release, m.map)
     t[img] = nil
     m = nil
+    H.gen607 = H.gen607 + 1 -- droid607
   end
   if type(m) == "table" then return m end
+  if m == false then return nil, true end -- droid607: + true = there will be none
   if m == nil and img then
     t[img] = "pending"
     H.queue[#H.queue + 1] = { img = img, origW = origW, kind = kind, owner = owner }
@@ -424,7 +426,9 @@ function H.get(img, origW, kind, owner)
   return nil
 end
 
+H.gen607 = 0 -- droid607 (GfxBind607: a kept answer may name a map that is gone)
 function H.release(img)
+  H.gen607 = H.gen607 + 1 -- droid607
   for _, t in ipairs({ H.maps, H.dmaps, H.smaps }) do
     local m = t[img]
     if type(m) == "table" and m.map then

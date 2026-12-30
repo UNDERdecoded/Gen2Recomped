@@ -414,6 +414,11 @@ function M.clean(d)
   for k, v in pairs(type(d.stats) == "table" and d.stats or {}) do if str(k, 24) then o.stats[k] = num(v, 0) end end
   o.xp = floor(num(d.xp, 0) or 0); o.level = M.levelOf(o.xp)
   if type(d.catches) == "table" then o.catches = {}; for k, v in pairs(d.catches) do if str(k, 8) and tonumber(k) then o.catches[k] = floor(num(v, 0, 9999) or 0) end end end
+  if type(d.ui) == "table" then -- opad2: the editor's favourites, last built pieces, hints switch (outpost/OutpostPad2; a save without them is fine)
+    local function keys(t, n) local out, seen = {}, {}; for _, k in ipairs(type(t) == "table" and t or {}) do if #out < n and str(k, 48) and not seen[k] then seen[k] = true; out[#out + 1] = k end end; return out end
+    o.ui = { fav = keys(d.ui.fav, 8), rec = keys(d.ui.rec, 10) }
+    if d.ui.hints == false then o.ui.hints = false end
+  end
   local nb = 0
   for room, b in pairs(type(d.bases) == "table" and d.bases or {}) do
     if str(room, 64) and type(b) == "table" and num(b.x) and num(b.z) and nb < D.RULES.maxBases then
@@ -427,6 +432,7 @@ function M.clean(d)
             y = num(p.y, -64, 256), rx = num(p.rx), ry = num(p.ry), rz = num(p.rz), sx = num(p.sx, 0.1, 20), sy = num(p.sy, 0.1, 20), sz = num(p.sz, 0.1, 20),
             mat = (p.mat and D.MATERIAL[p.mat]) and p.mat or nil, col = D.rgb(p.col) and p.col or nil, g = num(p.g),
             dy = num(p.dy, -200, 400), -- build3: the editor's datum height
+            seatY = (not p.dy) and num(p.seatY, -200, 400) or nil, -- obuild3: a snapped kit piece's level (OutpostPlace.SNAP2) survives a load (it was dropped here: the row stood on the bumpy land again)
             mx = (p.mx == true or p.mx == 1) or nil } -- build4: a mirrored piece
           if D.BUILD[p.b].statue then local sp = num(p.sp, 1, 999); q.sp = sp and floor(sp) or nil; q.sh = (q.sp and (p.sh == true or p.sh == 1)) or nil end -- cpstat2: a statue pedestal's POKeMON (disc species index) + purified flag
           base.pieces[#base.pieces + 1] = q

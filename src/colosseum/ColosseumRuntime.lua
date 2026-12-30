@@ -91,6 +91,8 @@ end
 
 function Host:update(dt)
   if self.quitting then return end
+  if not self._panelOff then self._panelOff = select(2, pcall(require, "src.ui.LauncherSecondScreen")); if type(self._panelOff) == "table" then pcall(self._panelOff.dark, true) end -- coordfix panelbg: a second display (AYN Thor) goes dark: Colosseum, Heart of Orre, XD
+  elseif type(self._panelOff) == "table" then pcall(self._panelOff.dark) end
   do local p = self:_pad41(); if p and not self.rawPadOwner then -- r41: sticks -> menu D-pad presses (another owner: skipped)
     local g = self.game
     local menu = not (g and g.mode == "viewer") and require("src.colosseum.PadInput41").menuUp(g and (g.screen or g))

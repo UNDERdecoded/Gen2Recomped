@@ -2571,6 +2571,26 @@ All addresses are Pokémon Black (US). The check `tools/gen4_arrival_exit_check.
 - **Existing imports** stay valid and look as they did; importing the ROM again brings the light. Against melonDS (Nuvema, Castelia; morning, noon, dusk, night): within about one step in 31.
 - **Open:** street lamps' halos and light cones, the weather's own light members.
 
+### Halos, soft shadows, the weathers' light and fog, the turning camera (2026-12-29) <!-- bwlight2 -->
+
+- **See-through pictures** (`src/render/Gen5Soft.lua`): half-clear texels are blended after everything solid and write no depth, as on the DS. Lamp halos, light cones, the shadows under houses, trees and rocks, snow edges, foam. A shape keeps its picture's edge mode (`edges`) and its polygon alpha; nodes with a billboard step face the camera.
+- **Buildings by the hour** (animation type 3): the period of the season's own hours (`Gen5Light.period`).
+- **A weather's light:** `/a/0/6/2` member (`gen5_area_light.weather`) takes the area's place over 60 field frames. Its fog needs the camera record's near plane, fx32 at +0x14 (far at +0x18).
+- **Rail maps:** `Gen4Ground:turnView` works the view out before `placeCamera` places the eye. `Gen4DistSurface.update` clears `surfaceAngles` every tick, so it must not wait for `draw`.
+- An older import keeps working; only a new one has the weathers' light, the chunks' edge modes and the exact near planes.
+
+### Steering, doors, skies and a material's own alpha (2026-12-29) <!-- bwlight3 -->
+
+- **Re-import, once:** the Black / White tag is now `gen5-field-parts-v12` (`RomImporter`, these two versions only). It brings the street lamps, ship, trains and doors of the chunks without a grid, the camera records' near / far, the weathers' light and terrain edge modes. Saves are not touched.
+- **Steering under a slanted view** (`Gen5RailCamera.pressed`): a key points between two of the grid's ways. If the first is a wall, the second is walked, except at a person, a door or a sign. Along a bend a player more than 28 units off the rail's middle keeps that lane.
+- **Doors on rails** (`OverworldController:gen5DoorKey`): a warp's `kind` (1 down, 2 up, 3 right, 4 left) is a key there, like the line's own. Only that key goes in; walking past along the shop fronts does not.
+- **The end of a rail:** camera kinds 5, 6 and 7 take the bearing from the foot on the rail plus the lane, so the view stands where the line ends.
+- **Chunks with billboard nodes** (635 Castelia, 573 Skyarrow): their haze, clouds and skyline turn with the view (`Gen4Ground.skyFaces`). Left standing, they hung across the city.
+- **The sky's colour** is the light template's clear colour (`Gen5Light.sky`); indoors it is black.
+- **Only what the view holds is drawn** (`Gen4Model:inView`, `Gen4Ground.PICK`): Black / White's 3D pass.
+- **Platinum, HeartGold, SoulSilver:** a material's stated polygon alpha was dropped by `Gen4Model.new`, so ponds, ice, glass, lamp pools and soft shades were solid. `Gen5Soft.of` now draws them after everything solid (`Gen5Soft.DS4`); materials named `kage` stay as they were.
+- **Open:** Skyarrow's distance haze over the sea; a character behind glass is drawn over it.
+
 ## Black/White items in battle: the bag, the capture, held items (2026-10-18)
 
 **The reported bug** ("using items like pokeballs in black and white they play a weird message and don't let you throw the balls"): a BW item record kept neither its battle pocket nor its party block, so the bag never knew a Poké Ball was a ball or a Potion was a medicine. Every item fell through to the engine's refusal. `Gen4ItemUse.rowanLine` then printed Platinum's common_strings bank 213 line 36, which in Black's bank 213 is Alder's Dragonspiral speech. That was the weird message.

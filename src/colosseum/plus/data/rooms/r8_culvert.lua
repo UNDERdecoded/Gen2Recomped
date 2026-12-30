@@ -26,11 +26,11 @@ local room = { -- (ROAD round 6: named so the round-6 block below can add to it)
   obstacles = {  },
   props = {
     { id = "r8_culvert_box1", piece = "outskirt.crate_weathered_b", x = -140, y = 0, z = -200, f = 0 },
-    { id = "r8_culvert_box2", piece = "outskirt.crate_weathered_b", x = 140, y = 0, z = 200, f = 20 },
+    { id = "r8_culvert_box2", piece = "outskirt.crate_weathered_b", x = 90, y = 0, z = 214, f = 20 }, -- cpmap5: was 140,200, inside the partition
   },
   finds = {
-    { id = "r8_culvert_f1", x = -140, z = -200, item = 24, n = 1 },
-    { id = "r8_culvert_f2", x = 140, z = 200, item = 3, n = 3 },
+    { id = "r8_culvert_f1", x = -140, z = -180, item = 24, n = 1 }, -- cpmap5: before its crate (was under it, boxed in by two more)
+    { id = "r8_culvert_f2", x = 86, z = 196, item = 3, n = 3 }, -- cpmap5: was in the wall
     { id = "r8_culvert_f3", x = 140, z = -200, item = 26, n = 3, hidden = true },
   },
   npcs = { { id = "culvert_tr", char = 41, x = 0, y = 0, z = -160, f = 180, sight = 60, name = "roads2.culvert_rat_name", trainer = "roads2.culvert_rat" } },

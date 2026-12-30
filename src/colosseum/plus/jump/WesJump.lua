@@ -170,7 +170,11 @@ local function turnTo(cur, want, maxStep) local d = angDiff(cur or 0, want); if 
 local function cylinders(f)
   local out = {}
   for _, n in ipairs(f.npcs or {}) do
-    if (n.radius or 0) > 0 and not n.hidden and n.x then out[#out + 1] = { n.x, n.z, n.radius, -1e6, 2e6 } end -- (nobody is jumped over: a person stops the body at any height)
+    if (n.radius or 0) > 0 and not n.hidden and n.x then -- (a person stops the body at any height; obuild3: unless the feet clear his head - `top`, JumpPhys.OVER3)
+      local okH, H = pcall(Pose.heightOf, n)
+      H = max((okH and tonumber(H)) or 0, n.height or 17)
+      out[#out + 1] = { n.x, n.z, n.radius, -1e6, 2e6, y = n.y, top = n.y and n.y + H or nil }
+    end
   end
   -- ROAD-HM's unbroken road cracks / drifts (their colliders do not reach the road's collision: RoadHm1.BLOCK_R)
   local HO = package.loaded["src.colosseum.plus.hm.HmObstacles"]

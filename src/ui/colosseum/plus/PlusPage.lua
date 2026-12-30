@@ -116,6 +116,12 @@ function M.play(imp)
   return PL.open(imp)
 end
 
+-- --play=heartoforre (main.lua serviceLaunchRequest): this page with its slot list open -- ach5
+function M.openFromArgs(imp)
+  if imp._sbOpenGame then imp:_sbOpenGame(M.ID) end
+  return M.play(imp)
+end
+
 -- IMPORT on this page: Colosseum's own import, unchanged
 function M.import(imp)
   if imp.workState == "working" then return false end

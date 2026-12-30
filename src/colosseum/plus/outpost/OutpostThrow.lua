@@ -227,6 +227,12 @@ function M.draw3d(f, vp, view, opts)
   local F = require("src.colosseum.follow.Follow")
   if o.phase == "fly" and o.bx then
     -- the ball: red over white (original billboards), its landing ring
+    local K9 = require("src.colosseum.plus.fx.FieldFx") -- cpfxp3: a shaded ball and a ring that closes on the landing spot (three soft dots)
+    if K9.on() then -- cpfxp3
+      K9.sprite("ball", o.bx, o.by - 2, o.bz, 2.2, 0.3, 0.96, 0.96, 0.94, 1, 3); K9.sprite("ball", o.bx, o.by - 0.35, o.bz, 1.62, 0.3, 0.92, 0.17, 0.13, 1, 3)
+      K9.sprite("ring", o.tx, o.ty + 0.8, o.tz, 7, 0.95 - (o.t * 1.6) % 0.8, 1, 0.88, 0.45, 1, 3); K9.sprite("glow", o.tx, o.ty + 1, o.tz, 5, 0.5, 1, 0.85, 0.4, 0.35, 3)
+      return
+    end
     F.billboard(vp, o.bx, o.by, o.bz, 4.2, 0.95, 0.95, 0.95, 1, false)
     F.billboard(vp, o.bx, o.by + 1.1, o.bz, 3.0, 0.9, 0.15, 0.12, 1, false)
     F.billboard(vp, o.tx, o.ty + 1, o.tz, 10, 1, 0.9, 0.4, 0.5 + 0.3 * sin(o.t * 20), true)

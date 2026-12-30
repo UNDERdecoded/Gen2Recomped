@@ -24,8 +24,7 @@
 -- READ FROM CODE: the transition (0x02187A10 / 0x02187A38) is fades only --
 -- BG3's brightness / alpha blend at 16 * t / T (G2_SetBlendBrightness /
 -- G2_SetBlendAlpha, 0x0207D658 / 0x0207D63C) and the sub screen's master
--- brightness -- no affine scale, so the picture is drawn as it is: the two
--- halves of each word sit at the art's own heights.
+-- brightness -- no affine scale, so the picture is drawn as it is.
 -- INFERRED: the timings (fade 16, hold 40, fade 16 field frames a season);
 -- the word sits across the 256-wide map's wrap, so it is drawn scrolled 128.
 -- The check runs on every map load, as the field's start-up does.
@@ -107,7 +106,11 @@ function Splash:draw()
     love.graphics.setColor(1, 1, 1, math.max(0, math.min(1, alpha)))
     local iw = img:getWidth()
     love.graphics.draw(img, -iw / 2, 0)
-    love.graphics.draw(img, iw / 2, 0)
+    -- MEASURED on the real game (its first letters start at row 83, the rest
+    -- at 85; drawn level with them the rest stood at 93, "Spr" above "ing"):
+    -- the screen is read 16 cells on in one run, so the half that wraps comes
+    -- out of the next row of cells -- bwlight2
+    love.graphics.draw(img, iw / 2, -8)
   end
   love.graphics.setColor(1, 1, 1, 1)
 end

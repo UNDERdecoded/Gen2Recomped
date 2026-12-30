@@ -23,6 +23,7 @@
 --     the merged buffers are written through FFI into ByteData (no per-vertex Lua tables).
 -- Nothing from the disc is stored: the merged meshes are built at run time from the pieces cut at run time.
 
+local Occ = require("src.colosseum.plus.road.RoadOcc") -- droid605
 local M = {}
 M.ENABLED = true
 M.CELL = 2048
@@ -179,9 +180,34 @@ local function valKey(v)
   end
   return tostring(v)
 end
+-- droid605: fields that are MEASURES of the part in its own model (centre, reach, box: Sky23, GfxPbr3) or notes of the last draw
+-- (GfxScene64, GfxMaterial), not what it looks like. With them in the key no two models ever shared a draw: a road's cell cost
+-- one call per model part (R4: 164 calls in 14 groups). M.JOIN605 = false = the old key.
+M.JOIN605 = true
+local MEASURE = { c23 = true, extent = true, near23 = true, reach3 = true, ext3 = true, bb60 = true, dome1 = true, sky23 = true, _p3 = true,
+  _and1Box = true, origLit = true, -- (CmdlMesh.clampBox's kept answer, a table per part; PiecesField's note of the first diffuseLit)
+  dt604 = true, dw604 = true, dh604 = true, _gxPlain = true, _gxR = true, _gxG = true, _gxB = true, _gxA = true }
+M._MEASURE = MEASURE
+-- a merged mesh's parts: their own boxes in world space (GfxDroid60 leaves out what lies outside the picture)
+local function boxes605(obj, parts, mesh, fp, ip)
+  for _, p in ipairs(parts) do
+    for k in pairs(MEASURE) do p[k] = nil end
+    local x0, y0, z0, x1, y1, z1 = math.huge, math.huge, math.huge, -math.huge, -math.huge, -math.huge
+    for k = p.first - 1, p.first - 2 + p.count do
+      local o = ip[k] * 7
+      local x, y, z = fp[o], fp[o + 1], fp[o + 2]
+      if x < x0 then x0 = x end; if x > x1 then x1 = x end
+      if y < y0 then y0 = y end; if y > y1 then y1 = y end
+      if z < z0 then z0 = z end; if z > z1 then z1 = z end
+    end
+    if x1 >= x0 then p.bb60 = { x0, y0, z0, x1, y1, z1, p.first, p.count } end
+  end
+  obj._bb60mesh = mesh
+end
 function M.partKey(p)
   local ks = {}
-  for k in pairs(p) do if type(k) == "string" and not SKIPKEY[k] then ks[#ks + 1] = k end end
+  local join = M.JOIN605 -- droid605
+  for k in pairs(p) do if type(k) == "string" and not SKIPKEY[k] and not (join and MEASURE[k]) then ks[#ks + 1] = k end end
   table.sort(ks)
   local o = {}
   for i, k in ipairs(ks) do o[i] = k .. "=" .. valKey(p[k]) end
@@ -195,8 +221,66 @@ function M.lightClass(a)
   return "disc"
 end
 
+-- droid605 (pure): sheets that lie in one plane (a plank and the trim painted on it) are won by the one drawn LAST, so a model's parts must
+-- reach the screen in the model's own order. The draw for this look that comes soonest without going back behind the model's last part (at),
+-- else a new one at the end (n draws so far) -> the draw's key, its place
+function M.inOrder(ways, key, at, n)
+  local w = ways[key]
+  if not w then w = {}; ways[key] = w end
+  for i = 1, #w do if w[i] >= at then return key .. "#" .. i, w[i] end end
+  w[#w + 1] = n + 1
+  return key .. "#" .. #w, n + 1
+end
+
+-- ... and the same between neighbours (a wall and the trim that is a piece of its own): a part also comes no sooner than whatever of the
+-- pieces before it its box touches. -> least(k, p) = the first place allowed for part p of member k; note(k, p, place)
+function M.touch(world)
+  local mem = {} -- per member: its box and { box, place } per part
+  local function boxOf(k, p)
+    local q, w = p.bb60, mem[k].w
+    if not (q and w) then return nil end
+    local cx, cy, cz, hx, hy, hz = (q[1] + q[4]) / 2, (q[2] + q[5]) / 2, (q[3] + q[6]) / 2, (q[4] - q[1]) / 2, (q[5] - q[2]) / 2, (q[6] - q[3]) / 2
+    local b = {}
+    for i = 0, 2 do
+      local a1, a2, a3 = w[i * 4 + 1], w[i * 4 + 2], w[i * 4 + 3]
+      local c = a1 * cx + a2 * cy + a3 * cz + w[i * 4 + 4]
+      local e = math.abs(a1) * hx + math.abs(a2) * hy + math.abs(a3) * hz + 0.05
+      b[i + 1], b[i + 4] = c - e, c + e
+    end
+    return b
+  end
+  local function meet(a, b) return a[1] <= b[4] and a[4] >= b[1] and a[3] <= b[6] and a[6] >= b[3] and a[2] <= b[5] and a[5] >= b[2] end
+  local cur
+  local T = {}
+  function T.least(k, p, at)
+    local m = mem[k]
+    if not m then m = { w = world(k), all = { math.huge, math.huge, math.huge, -math.huge, -math.huge, -math.huge }, top = 1 }; mem[k] = m end
+    local b = boxOf(k, p)
+    cur = b
+    for j = 1, k - 1 do
+      local o = mem[j]
+      if o and o.top > at then
+        if not b or o.open then at = math.max(at, o.top) -- (a part whose box is not known: after everything)
+        elseif meet(o.all, b) then
+          for i = 1, #o do local r = o[i]; if r.at > at and meet(r, b) then at = r.at end end
+        end
+      end
+    end
+    return at
+  end
+  function T.note(k, place)
+    local m, b = mem[k], cur
+    if place > m.top then m.top = place end
+    if not b then m.open = true; return end
+    b.at = place; m[#m + 1] = b
+    local a = m.all
+    for i = 1, 3 do if b[i] < a[i] then a[i] = b[i] end; if b[i + 3] > a[i + 3] then a[i + 3] = b[i + 3] end end
+  end
+  return T
+end
+
 -- bake members of ANY models into one mesh, parts merged by material key -> CmdlMesh-like object, box
-function M.bakeMulti(members)
+function M.bakeMulti(members, own605) -- droid605: own605 = members that all face one way: their normals stay their model's (see M.late)
   local ffi = require("ffi")
   local F2 = require("src.colosseum.plus.polish.FloorTex2") -- cpfloor2
   local srcs, nv, ni = {}, 0, 0
@@ -244,16 +328,20 @@ function M.bakeMulti(members)
       local l = math.sqrt(tx * tx + ty * ty + tz * tz)
       if l > 1e-6 then tx, ty, tz = tx / l, ty / l, tz / l end
       bp[ob + 4], bp[ob + 5], bp[ob + 6], bp[ob + 7] = b(tx * 0.5 + 0.5), b(ty * 0.5 + 0.5), b(tz * 0.5 + 0.5), b(s[13] or 1)
+      if own605 then bp[ob + 4], bp[ob + 5], bp[ob + 6] = b(s[10] or 0.5), b(s[11] or 1), b(s[12] or 0.5) end -- droid605
     end
     base = base + src.n
   end
   -- the material buckets: key -> { rep part, list of (member index, part) }
   local buckets, korder = {}, {}
   local keyOf = {}
+  local ways605, touch605 = {}, M.JOIN605 and M.touch(function(i) return worldOf(order[i]) end) -- droid605
   for k, a in ipairs(order) do
+    local at605 = 1 -- droid605
     for _, p in ipairs(a.m.mesh.parts) do
       local key = keyOf[p]
       if not key then key = M.partKey(p); keyOf[p] = key end
+      if touch605 then key, at605 = M.inOrder(ways605, key, touch605.least(k, p, at605), #korder); touch605.note(k, at605) end -- droid605: a model's parts, and touching neighbours, keep their order
       local bk = buckets[key]
       if not bk then bk = { rep = p, list = {} }; buckets[key] = bk; korder[#korder + 1] = key end
       bk.list[#bk.list + 1] = k
@@ -285,6 +373,8 @@ function M.bakeMulti(members)
   local mesh = love.graphics.newMesh(require("src.colosseum.render.CmdlMesh").FORMAT, nv, "triangles", "static")
   mesh:setVertices(vbd)
   mesh:setVertexMap(ibd, "uint32")
+  local meas605 = {} -- droid605
+  if M.JOIN605 then boxes605(meas605, parts, mesh, fp, ip) end -- droid605
   vbd:release(); ibd:release()
   table.sort(parts, function(x, y)
     if x.translucent ~= y.translucent then return not x.translucent end
@@ -293,7 +383,8 @@ function M.bakeMulti(members)
   local CM = require("src.colosseum.render.CmdlMesh")
   local cm0 = order[1].m.mesh
   local obj = setmetatable({ info = cm0.info, parts = parts, mesh = mesh, vertices = nv, triangles = ni / 3, merged = true,
-    cross = true, tevParts = cm0.tevParts }, CM)
+    cross = true, tevParts = cm0.tevParts, _bb60mesh = meas605._bb60mesh }, CM) -- droid605: + _bb60mesh
+  if own605 then local w = worldOf(order[1]); obj.rot605 = { w[1], w[2], w[3], 0, w[5], w[6], w[7], 0, w[9], w[10], w[11], 0, 0, 0, 0, 1 } end -- droid605
   obj.memberAt = setmetatable({}, { __mode = "k" }) -- cpres1: each member's vertex range (M.detach collapses one: a harvested decor node)
   for k, a in ipairs(order) do obj.memberAt[a] = { bases[k], srcs[a.m.mesh].n } end
   M.stats.crossParts = (M.stats.crossParts or 0) + #parts
@@ -326,7 +417,7 @@ function M.planCross(list, drawFar, cell)
   return order
 end
 -- bake a cross plan into draw groups (split at MAX_VERTS); marks members merged
-function M.bakeCross(order)
+function M.bakeCross(order, own605) -- droid605: own605 (M.late)
   local groups = {}
   for _, g in ipairs(order) do
     if #g.members >= M.MIN then
@@ -334,7 +425,7 @@ function M.bakeCross(order)
       local function flush()
         if #chunk >= M.MIN then
           do local RP = package.loaded["src.colosseum.plus.road.RoadPatch"]; if RP and RP._entering then RP.yieldPoint() end end -- road9: a staged enter gives the frame back between bakes
-          local ok, obj, box = pcall(M.bakeMulti, chunk)
+          local ok, obj, box = pcall(M.bakeMulti, chunk, own605)
           if ok and obj then
             groups[#groups + 1] = { obj = obj, box = box, m = chunk[1].m, far = g.far, n = #chunk, members = chunk }
             for _, a in ipairs(chunk) do a.merged = true end
@@ -420,9 +511,104 @@ function M.build(st)
   end
   for _, a in ipairs(st.decor) do if not a.merged then M.stats.kept = M.stats.kept + 1 end end
   M.stats.groups = M.stats.groups + #groups
-  st.merge = { groups = groups, ms = (love.timer.getTime() - t0) * 1000 }
+  st.merge = { groups = groups, ms = (love.timer.getTime() - t0) * 1000, n605 = #st.decor } -- droid605: n605
   M.stats.buildMs = st.merge.ms
   return #groups
+end
+
+-- droid605: LATE PIECES. What joins st.decor after the road's bake (the enemy camps: 45 palisades, tents, crates ... of R4) was drawn
+-- one piece at a time for the whole visit. Once the list has stood still for a moment those pieces are baked too, by the same rules.
+--   * out: a piece with a draw or a matrix of its own that may move (cloths), flames, cages (two states, one shown), noMerge;
+--   * every frame a late group is checked: a member moved, given its own draw, or hidden while in reach -> the group is taken apart
+--     (its pieces draw one by one again) and the others are baked again without that one;
+--   * at night a group in reach of a lamp draws its pieces one by one (NightLights lights them singly).
+-- SHIPS OFF. MEASURED (kit droid605, d1 / d3, R4): only pieces facing one way can share a draw, so it is 12 calls of ~ 400, about 0.1 ms, and the
+-- picture is not quite the same: the vertices stand in the world instead of round their own middle, edges fall one pixel over (15 - 329
+-- pixels of 1.15 million). Without it R4 is the same picture to 1 / 255.
+M.LATE605 = false
+local function reach605(st, a) local low = st.lowDecor; local D = require("src.colosseum.plus.road.RoadDecor"); return a.drawFar and (low and a.drawFar * 0.6 or a.drawFar) or (low and D.DRAW_FAR_LOW or D.DRAW_FAR) end
+function M.lateCandidate(a)
+  if a.merged or a._noLate605 or a.fade ~= nil or a.campPhase or a.outpost or a.summonAltar or a.cpDecor then return false end
+  if rawget(a, "draw") ~= nil or rawget(a, "world") ~= nil then return false end
+  if tostring(a.pieceRef or ""):find("cage", 1, true) then return false end
+  if a.m and a.m.anims and a.clip then return false end
+  local FF = package.loaded["src.colosseum.plus.fx.FlameFx"]
+  if FF and FF.kindOf and FF.kindOf(a) then return false end
+  return M.mergeable(a)
+end
+local function apart605(mg, i)
+  local g = table.remove(mg.groups, i)
+  for _, a in ipairs(g.members) do if a.merged == true then a.merged = nil end end
+  if g.obj and g.obj.mesh then pcall(g.obj.mesh.release, g.obj.mesh); g.obj.mesh = nil end
+end
+function M.late(st, f)
+  local mg = st and st.merge
+  if not (mg and mg.n605) then return end
+  if not (M.ENABLED and M.LATE605 and M.JOIN605) then
+    if mg.late605 then for i = #mg.groups, 1, -1 do if mg.groups[i].late then apart605(mg, i) end end; mg.late605, mg.done605 = nil, nil end
+    return
+  end
+  local d, n = st.decor, #st.decor
+  if mg.late605 then
+    local NL = package.loaded["src.colosseum.plus.lights.NightLights"]
+    local cur = NL and NL.cur; if cur and cur.f ~= f then cur = nil end
+    local c = f.camTarget or { st.x or 0, 0, st.z or 0 }
+    for i = #mg.groups, 1, -1 do
+      local g = mg.groups[i]
+      if g.late then
+        local bad = false
+        for k, a in ipairs(g.members) do
+          if a.merged ~= false and a.merged ~= "dn" then -- (false / "dn": already taken out of the bake, M.detach)
+            local s = g.snaps[k]
+            local gone = a.x ~= s[1] or a.y ~= s[2] or a.z ~= s[3] or a.facing ~= s[4] or a.m ~= s[5] or rawget(a, "draw") ~= nil or rawget(a, "world") ~= nil
+            if not gone and a.hidden then local r = reach605(st, a); gone = (a.x - c[1]) ^ 2 + (a.z - c[3]) ^ 2 <= r * r end
+            if gone then a._noLate605 = true; bad = true end
+          end
+        end
+        if bad then apart605(mg, i); mg.done605 = nil; M.stats.lateApart = (M.stats.lateApart or 0) + 1
+        else
+          local lamp = false
+          local b = g.box
+          for _, p in ipairs(cur and cur.pts or {}) do
+            local r = ((p.e and p.e.r) or 0) + 40
+            if p[1] > b[1] - r and p[1] < b[4] + r and p[3] > b[3] - r and p[3] < b[6] + r then lamp = true; break end
+          end
+          if (g.off605 or false) ~= lamp then
+            g.off605 = lamp
+            for _, a in ipairs(g.members) do if lamp then if a.merged == true then a.merged = nil end elseif a.merged == nil then a.merged = true end end
+          end
+        end
+      end
+    end
+  end
+  if mg.done605 == n then return end
+  if mg.seen605 ~= n then mg.seen605, mg.calm605 = n, 0; return end
+  mg.calm605 = (mg.calm605 or 0) + 1
+  if mg.calm605 < 3 then return end
+  mg.done605 = n
+  if n < mg.n605 then mg.n605 = n end
+  local list = {}
+  for i = mg.n605 + 1, n do local a = d[i]; if a.x and M.lateCandidate(a) and not (a.hidden and (a.x - (f.camTarget and f.camTarget[1] or 1e9)) ^ 2 + (a.z - (f.camTarget and f.camTarget[3] or 1e9)) ^ 2 <= reach605(st, a) ^ 2) then list[#list + 1] = a end end
+  if #list < M.MIN then return end
+  local t0 = love.timer.getTime()
+  -- (a piece drawn alone is lit by the clock's directions in its MODEL's space: baked with world normals the camp's palisade changed by up to
+  -- 72 / 255. So only pieces facing the same way are baked together, with their own normals and the view turned: the same numbers per pixel)
+  local ways, korder, got = {}, {}, {}
+  for _, a in ipairs(list) do
+    local w = ("%.3f"):format((a.facing or 0) % 360)
+    if not ways[w] then ways[w] = {}; korder[#korder + 1] = w end
+    table.insert(ways[w], a)
+  end
+  for _, w in ipairs(korder) do
+    for _, g in ipairs(M.bakeCross(M.planCross(ways[w], require("src.colosseum.plus.road.RoadDecor").DRAW_FAR), true)) do got[#got + 1] = g end
+  end
+  for _, g in ipairs(got) do
+    g.late, g.snaps = true, {}
+    for k, a in ipairs(g.members) do g.snaps[k] = { a.x, a.y, a.z, a.facing, a.m } end
+    mg.groups[#mg.groups + 1] = g
+    mg.late605 = true
+  end
+  M.stats.late, M.stats.lateMs = #list, (love.timer.getTime() - t0) * 1000
 end
 
 -- cpres1 (CPLUS-RES-1): take one actor out of the road's baked decor - its vertices in the merged mesh are collapsed to one
@@ -489,7 +675,9 @@ function M.draw(st, f, vp, view, opts, which)
     local dx = math.max(b[1] - c[1], 0, c[1] - b[4])
     local dz = math.max(b[3] - c[3], 0, c[3] - b[6])
     local reach = low and g.far * 0.6 or g.far
-    if dx * dx + dz * dz <= reach * reach and cullView and not M.visibleBox(cullView, b) then culled = culled + 1 -- road6: behind / beside the camera
+    if g.off605 then culled = culled + 1 -- droid605: (tonight its pieces draw one by one)
+    elseif dx * dx + dz * dz <= reach * reach and cullView and not M.visibleBox(cullView, b) then culled = culled + 1 -- road6: behind / beside the camera
+    elseif dx * dx + dz * dz <= reach * reach and cullView and Occ.box(cullView, b) then culled = culled + 1 -- droid605: wholly behind the land
     elseif dx * dx + dz * dz <= reach * reach then
       -- the per-frame fields of the source parts (RoadDecor.light's diffuseLit, a dark rock's lights)
       for _, p in ipairs(g.obj.parts) do
@@ -497,6 +685,12 @@ function M.draw(st, f, vp, view, opts, which)
         if s then p.diffuseLit, p.diffuse, p.image = s.diffuseLit, s.diffuse, s.image end
       end
       o.lights = g.m.rec and g.m.rec.lights
+      local r6 = g.obj.rot605 -- droid605: (M.late)
+      if r6 and view then
+        local v = g.v605 or {}; g.v605 = v
+        for r = 0, 12, 4 do local a1, a2, a3, a4 = view[r + 1], view[r + 2], view[r + 3], view[r + 4]; for q = 1, 4 do v[r + q] = a1 * r6[q] + a2 * r6[q + 4] + a3 * r6[q + 8] + a4 * r6[q + 12] end end
+        o.view = v
+      else o.view = view end
       calls = calls + (g.obj:draw(vp, o) or 0)
       drawn = drawn + 1
     end
@@ -577,6 +771,7 @@ function M.shadowCasters(pm)
 end
 
 function M.release(st)
+  pcall(function() require("src.colosseum.plus.road.RoadDecor").leave605(st) end) -- droid605
   local pm = st and st.mergeProps
   if pm then for _, g in ipairs(pm.groups) do for _, a in ipairs(g.members or {}) do if rawget(a, "_mergeDraw") then rawset(a, "draw", nil); rawset(a, "_mergeDraw", nil) end end end end -- road5
   if pm then for _, g in ipairs(pm.groups) do if g.obj and g.obj.mesh then pcall(g.obj.mesh.release, g.obj.mesh); g.obj.mesh = nil end end; st.mergeProps = nil end

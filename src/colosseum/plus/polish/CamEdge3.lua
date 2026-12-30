@@ -22,13 +22,13 @@ M.SHIFT = 0.44  -- of the ground between Wes and the picture's lower edge
 M.SIDE_SHIFT = 0.3
 M.stats = { held = 0 }
 -- rooms where the held camera drew more than before (kit cplus/maps3 out/ce1 + ce2, every + room measured off / on): left as they were
-M.SKIP = {}
+M.SKIP = {} -- (cpmap5: e9_shift is held again: its rock leans in over the side walks and filled the whole picture there)
 for w in ([[aerie2_deck aerie2_lab_hall aerie2_lab_main aerie_core aerie_hall aerie_lab aerie_quarters choir_cave cinder_core desert_ruin
-  e13_deck e13_engine e13_hold e13_keepers e13_vault e17_core e17_intake e4_flats e4_rim e6_camp e6_cave e8_basin e9_shift es_steppe gem_altar
+  e13_deck e13_engine e13_hold e13_keepers e13_vault e17_core e17_intake e4_flats e4_rim e6_camp e6_cave e8_basin es_steppe gem_altar
   gym5_ember i1_camp i4_echo i4_roots i5_vista i7_shed lq03_b4 lq04_core lq04_lab lq04_rig lq04_sluices lq05_ballast lq05_cage lq05_shelf
   lq05_spine lq05_trench lq09_dock lq09_gale lq09_root lq09_veil lq11_floor lq12_chamber lq12_lasers lq12_upper lq12_vault lq14_lab0
   mere_shrine oasis_r2 r3_rh_kiln r8_culvert relic_circle rl_ashen rl_stormplain sq56_wash tidewrack_atoll tidewrack_cave vr_exit vr_spring
-  vr_sunken whirl_grotto]]):gmatch("%S+") do M.SKIP["plus:" .. w] = true end
+  vr_sunken whirl_grotto e17_pumps]]):gmatch("%S+") do M.SKIP["plus:" .. w] = true end
 local sin, cos, tan, min, max, abs, rad = math.sin, math.cos, math.tan, math.min, math.max, math.abs, math.rad
 
 -- how far the ground runs from the followed point to the picture's lower edge (u)

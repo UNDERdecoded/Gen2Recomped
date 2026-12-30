@@ -289,6 +289,7 @@ function M.bind(room)
     local row = {}
     local z = z0 + j * G
     for i = 0, nx - 1 do row[i] = M.smoothH(R, x0 + i * G, z) end
+    if rl.stairs then local S6 = require("src.colosseum.plus.polish.SunkStair6"); for i = 0, nx - 1 do row[i] = row[i] + S6.dig(rl.stairs, x0 + i * G, z) end end -- cpmap6: a stair cut into the ground (after the flat pads)
     grid[j] = row
   end
   R.grid, R.gx0, R.gz0, R.gnx, R.gnz = grid, x0, z0, nx, nz

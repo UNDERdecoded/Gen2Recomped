@@ -613,6 +613,7 @@ function M.stepMon(S, session, f, rec, dt, frozen, steps, lead)
     local dx, dz = p.x - rec.x, p.z - rec.z
     local d = sqrt(dx * dx + dz * dz)
     local react
+    if not rec.dexSeen and d < 130 then rec.dexSeen = true; pcall(function() require("src.colosseum.field.Memo2").meet(rec.sp, false) end) end -- dexw1: a POKeMON met up close in the field counts as SEEN in the Strategy Memo
     if rec.kind == "wild" then
       rec.repelled = Rules.repelled(steps, rec.level, lead)
       -- a shy one runs FLEE_MAX s, then rests FLEE_REST s (looking back) before it runs again

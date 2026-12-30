@@ -44,6 +44,8 @@ M.LOOK = {
   fire = { cells = { C.flame1, C.flame2 }, k = 1.6, s0 = 0.8, s1 = 0.65, a = 0.72, add = 0.55, wear = 0.8, fi = 0.12, fo = 0.45, own = 0.8, sway = 0.25, gain = 1.12 },
   water = { cells = { C.drop }, k = 0.78, s0 = 1, s1 = 0.8, a = 1, add = 0.35, fo = 0.2, along = 1.25, own = 0.6, lit = true, lands = "crown" },
   spark = { cells = { C.spark }, k = 1.35, s0 = 1, s1 = 0.35, a = 1, add = 1, fo = 0.5, along = 1.05, thin = 0.7, own = 0.8 },
+  steam = { cells = { C.puff1, C.smoke, C.puff2, C.puff3 }, k = 1.15, s0 = 0.8, s1 = 1.35, a = 0.42, wear = 0.8, fi = 0.18, fo = 0.6, spin = 0.25, pull = 1, lit = true },
+  ember = { cells = { C.glow, C.star, C.glow }, k = 1.15, s0 = 1, s1 = 0.45, a = 1, add = 1, fi = 0.08, fo = 0.5 },
   hail = { cells = { C.pellet }, k = 1, s0 = 1, s1 = 0.55, a = 1, fo = 0.4, pull = 0.5, lit = true },
   spray = { cells = { C.puff1, C.puff2, C.puff3 }, k = 1, s0 = 0.6, s1 = 1.5, a = 0.10, fi = 0.35, fo = 0.6, pull = 1, lit = true },
   leaf = { cells = { C.leaf }, k = 0.95, s0 = 1, s1 = 1, a = 1, fo = 0.25, spin = 2.6, flutter = 5, lit = true },
@@ -60,6 +62,17 @@ M.LOOK = {
   ring = { cells = { C.ring }, k = 1, s0 = 0.2, s1 = 1.4, a = 0.5, add = 0.9, fi = 0.05, fo = 0.8, flat = true, pull = 0.05 },
   ripple = { cells = { C.ripple }, k = 1, s0 = 1, s1 = 1, a = 0.7, add = 0.25, fo = 0.85, flat = true, pull = 0.05, lit = true },
   crown = { cells = { C.crown }, k = 1, s0 = 0.55, s1 = 1.25, a = 0.85, add = 0.2, fi = 0.05, fo = 0.6, pull = 0.5, lit = true, foot = true },
+  -- cpfxp2: a flash of a spark, a line of light from A to B (an electric arc's piece), a flame that stands on its spot, a fire's light
+  blink = { cells = { C.star }, k = 1.5, s0 = 1, s1 = 0.6, a = 1, add = 1, fo = 0.6 }, -- cpfxp2
+  seg = { cells = { C.spark }, k = 1, s0 = 1, s1 = 1, a = 1, add = 1, seg = true }, -- cpfxp2
+  flame = { cells = { C.flame1, C.flame2 }, k = 1, s0 = 1, s1 = 0.45, a = 0.9, add = 0.6, wear = 0.75, fi = 0.18, fo = 0.5, own = 0.8, sway = 0.2, gain = 1.12 }, -- cpfxp2
+  glow = { cells = { C.glow }, k = 1, s0 = 1, s1 = 1, a = 1, add = 1 }, -- cpfxp2
+  ball = { cells = { C.pellet }, k = 1, s0 = 1, s1 = 1, a = 1, foot = true, lit = true }, -- cpfxp3: a thrown ball's two halves
+  mist = { cells = { C.puff1, C.puff2, C.puff3 }, k = 1.3, s0 = 0.7, s1 = 1.5, a = 0.5, add = 0.4, wear = 0.6, fi = 0.2, fo = 0.6, spin = 0.25, pull = 1, lit = true, gain = 1.4 }, -- cpfxp3: a fall's spray (steam was grey)
+  -- cpfxp3: a rocket's launch cloud, a film scene's dust / steam (their callers' own growth and fade)
+  billow = { cells = { C.puff1, C.smoke, C.puff3 }, k = 1.15, s0 = 1, s1 = 1.1, a = 0.95, wear = 0.75, fi = 0.06, fo = 0.6, spin = 0.22, pull = 1, lit = true }, -- cpfxp3
+  cine = { cells = { C.puff1, C.smoke, C.puff2, C.puff3 }, k = 1.3, s0 = 1, s1 = 1, a = 1, wear = 0.85, spin = 0.3, pull = 1, lit = true }, -- cpfxp3
+  bubble = { cells = { C.bubble }, k = 1.1, s0 = 1, s1 = 1, a = 1, add = 0.75, fi = 0.06, fo = 0.12, foot = true }, -- cpfxp2 (foot: never turned, its light stays at the top left)
 }
 -- the type puzzles' kinds that share a look; a stone kind also raises dust (every third one)
 M.KIND = { dirt = "stone", rock = "stone", impact = "stone", metal = "spark" }
@@ -96,16 +109,21 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
 ]]
 local FORMAT = { { "VertexPosition", "float", 3 }, { "VertexTexCoord", "float", 2 }, { "VertexColor", "byte", 4 }, { "VFx", "float", 3 } }
 local gpu, dead
+M.PMAX = 1400 -- cpfxp3: sprites a M.paint (a film scene's pool)
+local function newMesh(g, img, count) -- cpfxp3 (was inside M.kit)
+    local map = {}
+    for q = 0, count - 1 do local o, i = q * 4, q * 6; map[i + 1], map[i + 2], map[i + 3], map[i + 4], map[i + 5], map[i + 6] = o + 1, o + 2, o + 3, o + 1, o + 3, o + 4 end
+    local mesh = g.newMesh(FORMAT, count * 4, "triangles", "stream") -- cpfxp3 (was M.MAX)
+    mesh:setVertexMap(map); mesh:setTexture(img)
+    return mesh
+end
 function M.kit()
   if gpu or dead then return gpu end
   local ok, r = pcall(function()
     local g = love.graphics
     local img = g.newImage(M.FILE, { mipmaps = true })
     img:setFilter("linear", "linear")
-    local map = {}
-    for q = 0, M.MAX - 1 do local o, i = q * 4, q * 6; map[i + 1], map[i + 2], map[i + 3], map[i + 4], map[i + 5], map[i + 6] = o + 1, o + 2, o + 3, o + 1, o + 3, o + 4 end
-    local mesh = g.newMesh(FORMAT, M.MAX * 4, "triangles", "stream")
-    mesh:setVertexMap(map); mesh:setTexture(img)
+    local mesh = newMesh(g, img, M.MAX) -- cpfxp3
     return { sh = g.newShader(M.SHADER), mesh = mesh, img = img }
   end)
   if ok then gpu = r else dead = true; M.stats.err = tostring(r) end -- (no kit: the callers keep their old look)
@@ -149,15 +167,90 @@ end
 
 -- one-frame sprites asked for by a caller that keeps its own particles (pooled): drawn at the end of this 3D pass
 local Q, nQ = {}, 0
-function M.sprite(look, x, y, z, s, u, r, g, b, a, id, vx, vy, vz)
+function M.sprite(look, x, y, z, s, u, r, g, b, a, id, vx, vy, vz, age) -- cpfxp2: age (s) = its turning / swaying clock
   if nQ >= M.MAX then return end
   nQ = nQ + 1
   local e = Q[nQ]; if not e then e = {}; Q[nQ] = e end
   e.look, e.x, e.y, e.z, e.s, e.u, e.r, e.g, e.b, e.a, e.id, e.vx, e.vy, e.vz = look, x, y, z, s, u, r, g, b, a or 1, id or 0, vx or 0, vy or 0, vz or 0
+  e.age = age or u -- cpfxp2
+end
+
+-- cpfxp2: THE OLD LISTS of the outpost (machines, summoning) and the enemy camps: { x, y, z, vx, vy, vz, t, life, col, size, add, kind?,
+-- grow?, faint?, g? } with their own physics; each was a soft dot with a draw call of its own. lookOf reads what it is meant to be
+-- from its colour and motion, once per particle.
+M.NONE = {} -- (an empty list for a caller's old loop)
+function M.lookOf(e)
+  local c = e.col or { 1, 1, 1 }
+  local r, g, b = c[1], c[2], c[3]
+  local thrown = e.kind == "chip" or e.g
+  if e.add then
+    if thrown then return (b > r and b > 0.9 and g > r and g < 0.85) and "water" or "spark" end
+    if (e.life or 1) <= 0.25 then return "blink" end
+    if (e.size or 3) >= 2 and r > 0.9 and b < 0.36 and g > 0.4 then return "fire" end
+    return "mote"
+  end
+  if g > r * 1.15 and g > b * 1.15 then return "leaf" end
+  if thrown then return "chip" end
+  if max(r, g, b) - min(r, g, b) < 0.1 and r < 0.5 then return "smoke" end
+  if b >= r then return "steam" end
+  return "dust"
+end
+function M.list(fx)
+  for i = 1, #fx do
+    local e = fx[i]
+    if e.col and e.x and e.kind ~= "text" and e.t < e.life then
+      local k = e.fxLook
+      if not k then k = M.lookOf(e); e.fxLook, e.fxId = k, M.id() end
+      local c = e.col
+      local soft = k == "dust" or k == "steam" -- (thin enough to see Wes through it, and paler than the ground)
+      local w = soft and 0.12 or 0
+      M.sprite(k, e.x, e.y, e.z, (e.size or 3) * (soft and 0.62 or e.add and 1 or 0.85), e.t / e.life, min(1, c[1] + w), min(1, c[2] + w), min(1, c[3] + w), (e.faint and min(1, e.faint * 2) or 1) * (soft and 0.7 or 1), e.fxId, e.vx, e.vy, e.vz, e.t)
+    end
+  end
+end
+-- an electric arc: jagged points -> a wide soft light and a white core, inside the picture (it was drawn over everything)
+function M.arc(pts, col, k)
+  for i = 1, #pts - 1 do
+    local p, q = pts[i], pts[i + 1]
+    local x, y, z = (p[1] + q[1]) / 2, (p[2] + q[2]) / 2, (p[3] + q[3]) / 2
+    local dx, dy, dz = (q[1] - p[1]) / 2, (q[2] - p[2]) / 2, (q[3] - p[3]) / 2
+    M.sprite("seg", x, y, z, 3.2, 0.3, col[1], col[2], col[3], 0.6 * k, i, dx, dy, dz)
+    M.sprite("seg", x, y, z, 1, 0.3, 1, 1, 1, k, i + 0.5, dx, dy, dz)
+  end
+end
+-- a campfire at its foot: tongues that rise and tear off, the light on the ground, a few sparks, a thread of smoke (all from the
+-- clock: nothing kept, nothing made per frame)
+local function frac(v) return v - floor(v) end -- cpfxp2
+function M.campfire(x, y, z, t, s)
+  local fl = 0.86 + 0.09 * sin(t * 11.3) + 0.05 * sin(t * 23.7 + 1)
+  M.sprite("glow", x, y + 5 * s, z, 15 * s, 0.5, 1, 0.5, 0.16, 0.34 * fl, 1)
+  M.sprite("glow", x, y + 3 * s, z, 5.5 * s, 0.5, 1, 0.78, 0.4, 0.5 * fl, 2)
+  for i = 1, 4 do -- (round the body of flame the model has: fx/FlameFx)
+    local c = t * (1.25 + 0.12 * (i % 3)) + i / 4
+    local n = floor(c); local u = c - n
+    local h = frac(sin((n + i * 7.3) * 12.9898) * 43758.5453)
+    local a = (h + i / 6) * 6.2832
+    local r = (1.9 - 1.5 * u) * s
+    M.sprite("flame", x + cos(a) * r, y + (2.6 + 5.6 * u) * s, z + sin(a) * r, (3.1 + 1.5 * h) * s, u, 1, 0.62 + 0.2 * h, 0.24, 1, n * 6 + i, 0, 0, 0, t)
+  end
+  for i = 1, 5 do
+    local c = t * (0.62 + 0.09 * i) + i * 0.37
+    local n = floor(c); local u = c - n
+    local h = frac(sin((n + i * 3.1) * 78.233) * 24634.6345)
+    local a = h * 6.2832
+    M.sprite("spark", x + (cos(a) * 5 * u + sin(t * 3 + i) * 1.2) * s, y + (5 + (20 + 14 * h) * u) * s, z + sin(a) * 5 * u * s, 0.42 * s, u, 1, 0.66, 0.26, 1, n * 5 + i + 0.3, cos(a) * 6, 22, sin(a) * 6)
+  end
+  for i = 1, 4 do
+    local c = t * 0.3 + i / 4
+    local n = floor(c); local u = c - n
+    local h = frac(sin((n + i * 5.7) * 12.9898) * 43758.5453)
+    M.sprite("smoke", x + (7 * u + (h - 0.5) * 3) * s, y + (11 + 34 * u) * s, z + (h - 0.5) * 5 * u * s, (2.8 + 4.6 * u) * s, 0.12 + 0.88 * u, 0.44, 0.42, 0.4, 0.42 * (1 - u), n * 4 + i + 0.7, 0, 0, 0, u * 3)
+  end
 end
 
 -- ---- one sprite -> four corners --------------------------------------------------------------------------------------------
 local V, n = {}, 0
+local most = M.MAX -- cpfxp3: the mesh's own limit (M.paint's is larger)
 local vp1, vw                       -- this frame's view-projection / view
 local rx, ry, rz, ux, uy, uz        -- camera right / up
 local bx, by, bz                    -- toward the eye
@@ -172,7 +265,7 @@ local function frac(v) return v - floor(v) end
 -- s = half size at rest, u = 0..1 of its life; capK widens the size cap for a soft light (FLASH's glow)
 function M.emit(look, x, y, z, s, u, cr, cg, cb, ca, id, vx, vy, vz, age, still, capK)
   local L = M.LOOK[look] or M.LOOK.dust
-  if n >= M.MAX or u >= 1 then return end
+  if n >= most or u >= 1 then return end -- cpfxp3 (was M.MAX)
   local w = vp1[13] * x + vp1[14] * y + vp1[15] * z + vp1[16]
   local N0, N1 = M.NEAR[1], M.NEAR[2]
   if w <= N0 then M.stats.near = M.stats.near + 1; return end
@@ -196,7 +289,12 @@ function M.emit(look, x, y, z, s, u, cr, cg, cb, ca, id, vx, vy, vz, age, still,
   local u1, v1 = u0 + 0.125, v0 + 1 / 3
   -- the two half axes A (across) and B (up the picture)
   local ax, ay, az, bx2, by2, bz2
-  if L.flat then
+  if L.seg then -- cpfxp2: v = half the way from A to B
+    local px, py, pz = x - ex, y - ey, z - ez
+    local cx, cy, cz = vy * pz - vz * py, vz * px - vx * pz, vx * py - vy * px
+    local cl = max(1e-4, sqrt(cx * cx + cy * cy + cz * cz))
+    ax, ay, az, bx2, by2, bz2 = cx / cl * size, cy / cl * size, cz / cl * size, vx * 1.12, vy * 1.12, vz * 1.12
+  elseif L.flat then
     local r = h1 * 6.2832
     local c, q = cos(r) * size, sin(r) * size
     ax, ay, az, bx2, by2, bz2 = c, 0, q, -q, 0, c
@@ -283,8 +381,22 @@ function M.lightOf(owner)
   return max(0.3, min(1, 0.22 + (amb[1] + amb[2] + amb[3]) / 3 * 0.75 + (low and (low[1] + low[2] + low[3]) / 3 or 0.6) * 0.35))
 end
 
+-- THE NEAR GUARD for the other effects' camera-facing glows (the LEAGUE PLAZA's "yellow flash", FlameFx, was one): the share of a
+-- sprite of half size s at a point that is still drawn - full from ~1.3 sizes away, gone where it would cover the picture. The
+-- view is the last 3D pass's (one frame old: nothing at these distances).
+local v9, v10, v11, v12
+function M.nearK(x, y, z, s)
+  if not v9 or M.OFF then return 1 end
+  local d = -(v9 * x + v10 * y + v11 * z + v12)
+  local d0, d1 = 8 + s * 0.35, 26 + s * 1.3
+  if d >= d1 then return 1 elseif d <= d0 then return 0 end
+  local t = (d - d0) / (d1 - d0)
+  return t * t * (3 - 2 * t)
+end
+
 -- ---- the draw (inside the 3D pass, before the post chain) --------------------------------------------------------------------
 function M.flush(owner, vp, view)
+  if view then v9, v10, v11, v12 = view[9], view[10], view[11], view[12] end
   local A = package.loaded["src.colosseum.plus.hm.HmAnim"]
   local J = package.loaded["src.colosseum.plus.jump.WesJump"]
   local a = A and A.cur
@@ -292,6 +404,11 @@ function M.flush(owner, vp, view)
   local room = owner and owner.rec
   if room ~= M._room then M._room = room; M.clear() end -- (nothing carried into the next room)
   local jp = J and J.parts
+  do -- cpfxp2: fishing in a disc room, the bubbles under water
+    local FI, UW = package.loaded["src.colosseum.plus.fishing.Fishing"], package.loaded["src.colosseum.plus.hm.HmUnderwater"]
+    if FI and FI.cur and vp and view and love.graphics.getCanvas() and M.on() then FI.disc3d(owner, vp, view) end
+    if UW and UW.isUnder(owner) and M.on() then UW.bubbles3d(owner, M) end
+  end
   if not a and nOwn == 0 and nQ == 0 and not (jp and #jp > 0) then return end
   if not (vp and view) or not M.on() then nQ = 0; return end
   n = 0
@@ -316,7 +433,7 @@ function M.flush(owner, vp, view)
     M.jumpFrame = true
   end
   for i = 1, nOwn do local p = own[i]; M.emit(p.look, p.x, p.y, p.z, p.s, 1 - p.life / p.l0, p.r, p.g, p.b, 1, p.id, p.vx, p.vy, p.vz, p.l0 - p.life) end
-  for i = 1, nQ do local e = Q[i]; M.emit(e.look, e.x, e.y, e.z, e.s, e.u, e.r, e.g, e.b, e.a, e.id, e.vx, e.vy, e.vz, e.u) end
+  for i = 1, nQ do local e = Q[i]; M.emit(e.look, e.x, e.y, e.z, e.s, e.u, e.r, e.g, e.b, e.a, e.id, e.vx, e.vy, e.vz, e.age) end -- cpfxp2: (e.age, was e.u)
   nQ = 0
   M.stats.frames, M.stats.quads = M.stats.frames + 1, n
   if n == 0 then return end
@@ -337,6 +454,69 @@ function M.flush(owner, vp, view)
   g.pop()
   M.stats.draws = M.stats.draws + 1
 end
+
+-- cpfxp3: sprites that must lie UNDER something the same pass still draws (a launch's smoke under its fire), or in a picture that is not
+-- the field's (a film scene): fn(arg) calls M.emit, all of it is drawn at once, here and now. view = nil: right / up / eye are given.
+local FR = {} -- cpfxp3
+function M.paint(vp, view, light, fn, arg, r, u, eye) -- cpfxp3
+  if not M.on() then return false end
+  if not gpu.mesh2 then gpu.mesh2 = newMesh(love.graphics, gpu.img, M.PMAX) end
+  vp1, vw = vp, view
+  if view then
+    rx, ry, rz, ux, uy, uz, bx, by, bz = view[1], view[2], view[3], view[5], view[6], view[7], view[9], view[10], view[11]
+    local tx, ty, tz = view[4], view[8], view[12]
+    ex, ey, ez = -(rx * tx + ux * ty + bx * tz), -(ry * tx + uy * ty + by * tz), -(rz * tx + uz * ty + bz * tz)
+  else
+    rx, ry, rz, ux, uy, uz = r[1], r[2], r[3], u[1], u[2], u[3]
+    bx, by, bz = ry * uz - rz * uy, rz * ux - rx * uz, rx * uy - ry * ux
+    ex, ey, ez = eye[1], eye[2], eye[3]
+  end
+  focal = max(0.2, sqrt(vp[5] * vp[5] + vp[6] * vp[6] + vp[7] * vp[7]))
+  bright, n, most = light or 1, 0, M.PMAX -- (light = a number)
+  local ok, e = pcall(fn, arg)
+  most = M.MAX
+  if not ok then M.stats.err = tostring(e) end
+  if n > 0 then
+    local g = love.graphics
+    gpu.mesh2:setVertices(V, 1, n * 4)
+    gpu.mesh2:setDrawRange(1, n * 6)
+    g.push("all")
+    g.setShader(gpu.sh)
+    gpu.sh:send("viewProj", vp)
+    FR[1], FR[2], FR[3] = bx, by, bz
+    gpu.sh:send("toEye", FR)
+    gpu.sh:send("flipY", g.getCanvas() and -1 or 1)
+    g.setDepthMode("lequal", false)
+    g.setMeshCullMode("none")
+    g.setBlendMode("alpha", "premultiplied")
+    g.setColor(1, 1, 1, 1)
+    g.draw(gpu.mesh2)
+    g.pop()
+    M.stats.painted = n
+  end
+  n = 0
+  return true
+end
+-- cpfxp3: a film scene's pool (plus/intro/CpiGfx: { pos, vel, life, age, size, grow, col, add, stretch, fadeIn }): dust and steam that break
+-- up, sparks drawn out along their flight, embers - they were round white balls. pool.field = { r, g, b }: the light on the dust.
+local function poolSprites(pool) -- cpfxp3
+  local list, l = pool.list, pool.field
+  local lr, lg, lb = l[1], l[2], l[3]
+  for pass = 1, 2 do
+    for i = 1, #list do
+      local p = list[i]
+      if (p.add and 2 or 1) == pass then
+        local k, q, v, c = p.age / p.life, p.pos, p.vel, p.col
+        local a = (c[4] or 1) * (p.fadeIn and min(1, p.age / p.fadeIn) or 1)
+        if not p.fxId then p.fxId = M.id() end
+        if p.stretch then M.emit("spark", q[1], q[2], q[3], p.size * 1.5, k, c[1], c[2], c[3], a, p.fxId, v[1], v[2], v[3], p.age, nil, 2)
+        elseif p.add then M.emit("ember", q[1], q[2], q[3], p.size * 1.7, k, c[1], c[2], c[3], a, p.fxId, 0, 0, 0, p.age, nil, 2)
+        else M.emit("cine", q[1], q[2], q[3], p.size * (1 + (p.grow or 0) * k), k, c[1] * lr, c[2] * lg, c[3] * lb, min(1, a * 1.9) * (1 - k * k), p.fxId, 0, 0, 0, p.age, nil, 1.7) end
+      end
+    end
+  end
+end
+function M.pool(pool, vp, r, u, eye) return M.paint(vp, nil, 1, poolSprites, pool, r, u, eye) end -- cpfxp3
 
 function M.install()
   if M._installed then return end

@@ -552,7 +552,7 @@ function P:draw(x, y, w, h)
     end
     if pts then Gfx.drawRibbon(pts, eye, vp, rb.w, rb.col, rb.a) end
   end
-  Gfx.drawPool(self.pool, vp, r, u)
+  Gfx.drawPool(self.pool, vp, r, u, eye) -- cpfxp3 (eye: the field's particle painter)
   -- 5. the red eye flares (screen space, additive: XD's Shadow Lugia eye)
   g.setDepthMode("always", false)
   g.setShader()

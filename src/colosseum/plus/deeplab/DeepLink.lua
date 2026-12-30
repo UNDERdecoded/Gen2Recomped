@@ -59,7 +59,8 @@ function M.apply(c)
   -- the freight stair's head: a chained grate in a steel frame, a work lamp
   add(mine, "props", { id = "lq12_stair_frame", piece = "cipher_lab.pipe_post_b", x = S.x + 6, y = 0, z = S.z - 16, f = 90 })
   add(mine, "props", { id = "lq12_stair_frame2", piece = "cipher_lab.pipe_post_b", x = S.x + 6, y = 0, z = S.z + 16, f = 90 })
-  add(mine, "props", { id = "lq12_stair_vent", piece = "cipher_lab.floor_vent", x = S.x, y = 0.3, z = S.z, f = 90, solid = false, scale = 1.1 })
+  local S6 = require("src.colosseum.plus.polish.SunkStair6") -- cpmap6: real steps down stand there now (the grate stays only without them)
+  if not (S6.ON and S6.ROOMS[M.MINE]) then add(mine, "props", { id = "lq12_stair_vent", piece = "cipher_lab.floor_vent", x = S.x, y = 0.3, z = S.z, f = 90, solid = false, scale = 1.1 }) end
   add(mine, "props", { id = "lq12_stair_lamp", piece = "lights.red_light_bar", x = S.x + 6, y = 34, z = S.z, f = 90, solid = false })
   -- the upper floor's west stair lands on the new entry
   local up = c.rooms[M.UPPER]

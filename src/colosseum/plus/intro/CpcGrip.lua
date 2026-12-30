@@ -15,6 +15,7 @@
 
 local M = {}
 M.ON = not (os and os.getenv and os.getenv("CPCANIM3") == "0")
+M.ON5 = not (os and os.getenv and os.getenv("CPCANIM5") == "0") -- cpcanim5: paws kept near their own places (home), soles laid flat (flat), named feet (feet)
 M.stats = { locks = 0, steps = 0, solves = 0 }
 local sin, cos, abs, max, min, pi, sqrt, exp, acos = math.sin, math.cos, math.abs, math.max, math.min, math.pi, math.sqrt, math.exp, math.acos
 local atan2 = math.atan2 or math.atan
@@ -34,12 +35,26 @@ function M.new(A)
       G.L = max(G.L, q.reach or 0)
     end
   end
+  -- cpcanim5: feet the followers' rig takes for stubs (REGICE: a spike on a hip), named by hand: one stiff piece from hip to point
+  local own = A.own or {}
+  if M.ON5 and #G == 0 and own.feet then
+    for i, p in ipairs(own.feet) do
+      local l = v.legs[i]
+      if l and l.hip and A.rig.ends[p[1]] and p[2] <= A.rig.ends[p[1]] then
+        local q = { hip = p[1], foot = p[2], last = A.rig.ends[p[1]], sole = 0, reach = max(1, l.hy or 0), part = {} }
+        for j = q.hip, q.last do q.part[j] = 1 end
+        G[#G + 1] = { q = q, on = false, x = 0, z = 0, ox = 0, oz = 0, ax = 0, az = 0, lift = 0, st = nil, px = nil, pz = nil, mx = 0, my = 0, mz = 0 }
+        G.L = max(G.L, q.reach)
+      end
+    end
+  end
+  if M.ON5 then G.home, G.flat, G.far, G.up = own.home, own.flat, own.far, own.lift end -- cpcanim5
   if #G < 2 or G.L <= 0 then return nil end
   return G
 end
 function M.reset(G)
   if not G then return end
-  for i = 1, #G do local f = G[i]; f.on, f.st, f.px, f.ox, f.oz, f.lift, f.mx, f.my, f.mz = false, nil, nil, 0, 0, 0, 0, 0, 0 end
+  for i = 1, #G do local f = G[i]; f.on, f.st, f.px, f.ox, f.oz, f.lift, f.mx, f.my, f.mz = false, nil, nil, 0, 0, 0, 0, 0, 0; f.fl = 0 end -- cpcanim5: + fl
 end
 
 local C = {} -- the drawn matrix, less its height
@@ -63,6 +78,18 @@ function M.step(sk, G, m, m2, s, dt, H, k, fall, px, pz)
     if f.h < lo then lo = f.h end
     if f.st then busy = busy + 1 end
   end
+  local hm = not fall and G.home or 0 -- cpcanim5: a clip that bunches the paws under the body (RAIKOU's attack) keeps them nearer their own places
+  for i = 1, n do
+    local f = G[i]
+    f.jx, f.jz = 0, 0
+    if hm > 0 then
+      local kh = hm * max(0, 1 - (f.h - lo) / (0.45 * L)) -- (a raised paw is the clip's)
+      local x, z = f.q.ix + (px or 0), f.q.iz + (pz or 0)
+      f.jx, f.jz = (C[1] * x + C[3] * z + C[4] - f.wx) * kh, (C[9] * x + C[11] * z + C[12] - f.wz) * kh
+      f.wx, f.wz = f.wx + f.jx, f.wz + f.jz
+    end
+  end
+  local FAR = G.far or M.FAR -- cpcanim5
   local cap = max(1, math.floor(n / 2))
   local T = M.STEP * max(0.8, min(1.7, sqrt(H / 16)))
   for i = 1, n do
@@ -77,7 +104,7 @@ function M.step(sk, G, m, m2, s, dt, H, k, fall, px, pz)
       else
         local e = 1 - f.st * f.st * (3 - 2 * f.st)
         f.ox, f.oz = f.ax * e, f.az * e
-        f.lift = M.LIFT * L * sin(pi * f.st) * min(1, sqrt(f.ax * f.ax + f.az * f.az) / (0.25 * L))
+        f.lift = (G.up or M.LIFT) * L * --[[ cpcanim5: up ]] sin(pi * f.st) * min(1, sqrt(f.ax * f.ax + f.az * f.az) / (0.25 * L))
       end
     end
     if not f.st then
@@ -86,11 +113,11 @@ function M.step(sk, G, m, m2, s, dt, H, k, fall, px, pz)
       if f.on then
         f.ox, f.oz = f.x - f.wx, f.z - f.wz
         local d = sqrt(f.ox * f.ox + f.oz * f.oz)
-        if d > M.FAR * L then
+        if d > FAR * L then -- cpcanim5
           if not fall and busy < cap then
             f.st, f.ax, f.az = 0, f.ox, f.oz; busy = busy + 1; M.stats.steps = M.stats.steps + 1
           else -- (the others drag)
-            local c = M.FAR * L / d
+            local c = FAR * L / d -- cpcanim5
             f.ox, f.oz = f.ox * c, f.oz * c
             f.x, f.z = f.wx + f.ox, f.wz + f.oz
           end
@@ -102,9 +129,15 @@ function M.step(sk, G, m, m2, s, dt, H, k, fall, px, pz)
     end
     -- into the model
     local kk = 1 / (k * k)
-    f.mx = (C[1] * f.ox + C[5] * f.lift + C[9] * f.oz) * kk
-    f.my = (C[2] * f.ox + C[6] * f.lift + C[10] * f.oz) * kk
-    f.mz = (C[3] * f.ox + C[7] * f.lift + C[11] * f.oz) * kk
+    if G.flat then -- cpcanim5: a planted paw lies on its sole, at the level of the lowest one (the clip leaves it on its toes)
+      local on = (f.on and not f.st and not fall) and G.flat or 0
+      f.fl = (f.fl or 0) + (on - (f.fl or 0)) * (1 - exp(-16 * dt))
+      f.lift = f.lift - h * f.fl
+    end
+    local ox, oz = f.ox + f.jx, f.oz + f.jz -- cpcanim5
+    f.mx = (C[1] * ox + C[5] * f.lift + C[9] * oz) * kk
+    f.my = (C[2] * ox + C[6] * f.lift + C[10] * oz) * kk
+    f.mz = (C[3] * ox + C[7] * f.lift + C[11] * oz) * kk
   end
 end
 
@@ -122,6 +155,35 @@ local function rot(o, x, y, z, a, px, py, pz)
   return o
 end
 local function cl(x) return x < -1 and -1 or (x > 1 and 1 or x) end
+-- cpcanim5: the foot (part 3) turned about its ankle toward the way it lies while the body stands still (F, CpcAct.setup), by the share s
+local function flatten(W, q, F, s, mul)
+  local w = W[q.foot]
+  local a1, a2, a3 = sqrt(w[1] ^ 2 + w[5] ^ 2 + w[9] ^ 2), sqrt(w[2] ^ 2 + w[6] ^ 2 + w[10] ^ 2), sqrt(w[3] ^ 2 + w[7] ^ 2 + w[11] ^ 2)
+  local b1, b2, b3 = sqrt(F[1] ^ 2 + F[5] ^ 2 + F[9] ^ 2), sqrt(F[2] ^ 2 + F[6] ^ 2 + F[10] ^ 2), sqrt(F[3] ^ 2 + F[7] ^ 2 + F[11] ^ 2)
+  local k1, k2, k3 = a1 * b1, a2 * b2, a3 * b3
+  if min(k1, k2, k3) < 1e-9 then return end
+  k1, k2, k3 = 1 / k1, 1 / k2, 1 / k3
+  local r11 = F[1] * w[1] * k1 + F[2] * w[2] * k2 + F[3] * w[3] * k3
+  local r22 = F[5] * w[5] * k1 + F[6] * w[6] * k2 + F[7] * w[7] * k3
+  local r33 = F[9] * w[9] * k1 + F[10] * w[10] * k2 + F[11] * w[11] * k3
+  local r32 = F[9] * w[5] * k1 + F[10] * w[6] * k2 + F[11] * w[7] * k3
+  local r23 = F[5] * w[9] * k1 + F[6] * w[10] * k2 + F[7] * w[11] * k3
+  local r13 = F[1] * w[9] * k1 + F[2] * w[10] * k2 + F[3] * w[11] * k3
+  local r31 = F[9] * w[1] * k1 + F[10] * w[2] * k2 + F[11] * w[3] * k3
+  local r21 = F[5] * w[1] * k1 + F[6] * w[2] * k2 + F[7] * w[3] * k3
+  local r12 = F[1] * w[5] * k1 + F[2] * w[6] * k2 + F[3] * w[7] * k3
+  local an = acos(cl((r11 + r22 + r33 - 1) / 2))
+  local sn = 2 * sin(an)
+  if an < 0.01 or sn < 1e-3 then return end
+  rot(R1, (r32 - r23) / sn, (r13 - r31) / sn, (r21 - r12) / sn, min(an, 1.1) * s, w[4], w[8], w[12])
+  for j = q.foot, q.last do
+    local m = W[j]
+    if m and q.part[j] == 3 then
+      mul(TMP, R1, m)
+      for c = 1, 12 do m[c] = TMP[c] end
+    end
+  end
+end
 function M.apply(sk, G)
   local W = sk.world
   local mul = sk.mul34 or require("src.colosseum.Skeleton").mul34
@@ -179,6 +241,7 @@ function M.apply(sk, G)
       any = true
       M.stats.solves = M.stats.solves + 1
     end
+    if (f.fl or 0) > 0.02 and f.F then flatten(W, q, f.F, f.fl, mul); any = true end -- cpcanim5
   end
   return any
 end

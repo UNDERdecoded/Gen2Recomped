@@ -305,6 +305,13 @@ for _, room in ipairs(rooms()) do
         local grade = "OK"
         if strip < STRIP_OK or pc == "blind" or (type(pc) == "number" and pc >= 0 and pc < SEEN_OK) then grade = "MED" end
         if dpc < 97 or hollow or sunk > BANK or cut.l >= END_U or cut.r >= END_U or reach == "no" then grade = "HIGH" end
+        -- cpmap5: a door behind the room's own story lock (the deep's hatches: shut, or reached by its lifts, until the story opens them)
+        -- is LOCKED, to read, not a fault of its front
+        if grade == "HIGH" and not hollow and sunk <= BANK then
+          for _, l in ipairs(type((f.rec.plusRoom or {}).ocean) == "table" and f.rec.plusRoom.ocean.locks or {}) do
+            if o.x > l.x0 - 16 and o.x < l.x1 + 16 and o.z > l.z0 - 16 and o.z < l.z1 + 16 then grade = "LOCKED" end
+          end
+        end
         local w = {}
         for k, c in pairs(why) do w[#w + 1] = { k, c } end
         table.sort(w, function(a, b) return a[2] > b[2] end)

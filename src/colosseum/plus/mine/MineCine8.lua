@@ -427,14 +427,25 @@ local function c3Shots()
     local k = smooth(lt / 5.6)
     S.cam = { eye = { mp[1] + 46 - 10 * k, 20 - 2 * k, mp[3] + 20 - 4 * k }, at = { mp[1] - 4, mp[2] + 7, mp[3] }, fov = 38 - 5 * k } -- cpmine8: framed on the POKeMON, not the crystal
     local sh = ramp(lt, 0.8, 4.6)
-    base(S, lt, 0, { { who = "mon", pos = mp, fwd = { 1, 0, 0 }, h = S.sets.mine.h.mon or 12, rate = 0.6 - 0.4 * sh,
+    -- cpcanim5: CHIMECHO was a speck under the violet: half as big again (its middle where the camera looks), it swings like the chime it
+    -- is, twists away from the violet as it climbs, and hangs limp at the end; the ring closes round it instead of under it
+    local on5 = require("src.colosseum.plus.intro.CpcFlight5").ON
+    local hm = (S.sets.mine.h.mon or 12) * (on5 and 1.5 or 1)
+    local up5
+    if on5 then
+      local fear = bump(lt, 0.7, 4.7)
+      mp[2] = C.cradleY + 1 + 0.5 * sin(lt * 2.3) * (1 - 0.7 * sh)
+      up5 = { 0.10 * sin(lt * 2.1) * (1 - 0.6 * sh) - 0.16 * fear, 1, (0.16 - 0.08 * sh) * sin(lt * 1.7 + 0.6) + 0.07 * fear * sin(lt * 17) }
+    end
+    base(S, lt, 0, { { who = "mon", pos = mp, fwd = { 1, 0, 0 }, up = up5, h = hm, rate = 0.6 - 0.4 * sh, --[[ cpcanim5: up, hm ]]
       light = lerp3({ 1.0, 0.95, 0.95 }, { 0.5, 0.22, 0.8 }, sh), eye = ramp(lt, 4.7, 5.1) } })
     S.set = function(R) R:lit(S.sets.mine.static); drawC3Dynamic(R, S, 0) end
     -- the violet climbing it from the feet: a ring of motes rising with the dose
-    local yTop = C.cradleY + (S.sets.mine.h.mon or 12) * sh
+    local yLow, rR = on5 and C.cradleY + 2 or C.cradleY, on5 and 7.5 or 6 -- cpcanim5
+    local yTop = yLow + hm * sh -- cpcanim5 (hm)
     for _ = 1, (S.low and 1 or 2) do
       local a = math.random() * 2 * pi
-      emit(S, { pos = { mp[1] + cos(a) * 6, C.cradleY + math.random() * max(1, yTop - C.cradleY), mp[3] + sin(a) * 6 }, vel = { -cos(a) * 3, 5, -sin(a) * 3 }, life = 0.9, size = 0.9,
+      emit(S, { pos = { mp[1] + cos(a) * rR, yLow + math.random() * max(1, yTop - yLow), mp[3] + sin(a) * rR }, --[[ cpcanim5 ]] vel = { -cos(a) * 3, 5, -sin(a) * 3 }, life = 0.9, size = 0.9,
         col = { 0.6, 0.15, 0.95, 0.85 }, add = true })
     end
     if sh > 0 and math.random() < 0.15 then sparks(S, { mp[1], yTop, mp[3] }, 2, { 0.8, 0.3, 1.0, 1 }, 18) end
@@ -735,6 +746,7 @@ function M.new(f, id, opts, text)
   pl.scale = low and 0.6 or 1.0
   pl.list = list
   pl.pool = Gfx.pool(low and 500 or 1400)
+  pl.pool.field = id == "c3" and { 0.62, 0.5, 0.6 } or { 0.74, 0.56, 0.36 } -- cpfxp3: dust, steam and sparks through fx/FieldFx, in the light of the cave (they were white balls)
   local okS, set = pcall(id == "c3" and buildC3 or buildC5, low)
   if not okS then return nil, "set: " .. tostring(set) end
   set.h, set.clips = {}, {}

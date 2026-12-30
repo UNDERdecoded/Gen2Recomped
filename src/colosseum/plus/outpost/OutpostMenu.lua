@@ -335,6 +335,7 @@ function M.turntable(f, ref, scale, x, y, w, h)
   local g = love.graphics
   M.tt = M.tt or {}
   local okP, m = true, M.tt[ref]
+  if m == nil then local okW, w = pcall(function() return require("src.colosseum.plus.assets.PieceStore3").want(f, ref, scale or 1) end); if okW and w == "pending" then return end end -- obuild3: the worker is cutting it
   if m == nil then okP, m = pcall(require("src.colosseum.plus.assets.Pieces").fieldModel, f, ref, scale or 1, OP().session().watcher.content); m = (okP and m and m.mesh) and m or false; M.tt[ref] = m end
   if not m then return end
   local cw, ch = math.floor(w), math.floor(h)
@@ -903,7 +904,8 @@ function M.drawCards(f, L, sc)
   dev = okD and dev or "key"
   local legend = dev == "pad" and "LT RT tabs   LB RB categories   D-PAD / STICK pick   A do   B back   L3 search" -- cpopux1: the triggers page the tabs (was Y)
     or (dev == "touch" and "TAP a card, again (or its button) to do   DRAG to scroll   tap a tab / category")
-    or "ARROWS / WASD pick   Q E categories   TAB next tab (1-7 a tab)   / search   ENTER do   ESC back   WHEEL scroll"
+    or "ARROWS / WASD pick   Q E categories   TAB next tab (1-" .. #M.TABS .. " a tab)   / search   ENTER do   ESC back   WHEEL scroll" -- ocraft1: the tabs counted
+  if tab == "CRAFT" or tab == "SUPPLIES" then legend = legend .. (dev == "pad" and "   Y how many" or (dev ~= "touch" and "   R how many" or "")) end -- ocraft1: x1 / x5 / MAX
   if not phone then Sk.text(f, legend, x0 + 14 * sc, y0 + H0 - legendH - 4 * sc, { scale = sc * 0.72, color = Sk.COL.dim, w = W0 - 28 * sc, fit = true }) end
   G.pop()
   do local K = package.loaded["src.colosseum.plus.outpost.OutpostOsk"]; if K and K.active() then pcall(K.draw, f, L, sc) end end -- build5: the on-screen keyboard over the grid

@@ -259,7 +259,7 @@ end
 
 -- ------------------------------------------------------------------- news --
 
-Sidebar.NEWS_TTL = 6 * 60 * 60
+Sidebar.NEWS_TTL = 30 * 60 -- coordfix news: (was six hours; several releases can come in one day)
 Sidebar.NEWS_CACHE = "launcher_news.lua"
 
 local function newsUrls()
@@ -344,7 +344,7 @@ end
 local function writeNewsCache(t)
   local ok, Ser = pcall(require, "src.core.SaveSerializer")
   if ok and love and love.filesystem then
-    pcall(love.filesystem.write, Sidebar.NEWS_CACHE, "return " .. Ser.encode(t))
+    pcall(love.filesystem.write, Sidebar.NEWS_CACHE, Ser.encode(t)) -- coordfix news: (encode writes the "return" itself; a second one made the file unreadable)
   end
 end
 
@@ -356,16 +356,47 @@ end
 -- Sidebar.newsPoll(job) finishes the job once both have answered.
 -- Sidebar.fetchNews(force) is kept as the blocking form (tools / tests).
 
+-- coordfix news: leftovers of a fetch the app was closed in the middle of
+local function sweepFetchFiles()
+  local fs = love and love.filesystem
+  if not (fs and fs.getDirectoryItems and fs.getInfo and fs.remove) then return end
+  local ok, list = pcall(fs.getDirectoryItems, "")
+  for _, name in ipairs(ok and type(list) == "table" and list or {}) do
+    if name:find("^http_fetch") then
+      local okI, info = pcall(fs.getInfo, name)
+      if okI and info and info.type == "file" and os.time() - (tonumber(info.modtime) or 0) > 3600 then pcall(fs.remove, name) end
+    end
+  end
+end
+
+-- coordfix news: true when the saved news does not know the version that is
+-- running (just updated): it is out of date however young it is
+local function cacheIsBehind(cache)
+  local okV, V = pcall(require, "src.core.Version")
+  local okS, Semver = pcall(require, "src.update.Semver")
+  local mine = okV and type(V) == "table" and V.engine or nil
+  if not (okS and type(mine) == "string" and mine:find("^v?%d+%.%d+%.%d+$")) then return false end
+  local newest
+  for _, it in ipairs(cache.items or {}) do if it.kind == "release" and it.tag then newest = it.tag break end end
+  if not newest then return true end
+  local ok, cmp = pcall(Semver.compare, mine, newest)
+  return ok and type(cmp) == "number" and cmp > 0
+end
+Sidebar.newsCacheIsBehind = cacheIsBehind
+
 -- -> news (done) | nil, job (fetching)
 function Sidebar.newsStart(force)
   local cache = readNewsCache()
-  if not force and cache and (os.time() - (tonumber(cache.at) or 0)) < Sidebar.NEWS_TTL then
+  if not force and cache and (os.time() - (tonumber(cache.at) or 0)) < Sidebar.NEWS_TTL and not cacheIsBehind(cache) then -- coordfix news
     return cache
   end
   local HostShell = require("src.core.HostShell")
-  if not (HostShell.canFetch and HostShell.canFetch()) then
+  -- coordfix news: asked for a love.thread, which is where AsyncGet fetches;
+  -- canFetch() is about the main thread and says no on Xbox
+  if not (HostShell.canFetchInThread and HostShell.canFetchInThread()) then
     return cache or { items = {}, at = 0, offline = true }
   end
+  sweepFetchFiles()
   local AsyncGet = require("src.net.AsyncGet")
   local urls = newsUrls()
   return nil, { cache = cache, feed = AsyncGet.start(urls.feed, "gen2recomp-news"),
@@ -378,6 +409,12 @@ function Sidebar.newsPoll(job)
   local doneR, rel = job.releases:poll()
   if not (doneF and doneR) then return nil end
   local items = {}
+  -- coordfix news: no answer about the releases: the saved ones stay, and the
+  -- next visit asks again
+  if type(rel) ~= "string" then
+    pcall(function() require("src.core.Logger").warn("launcher news: releases not fetched: %s", tostring(job.releases.why)) end)
+    if job.cache and #(job.cache.items or {}) > 0 then job.cache.stale = true; return job.cache end
+  end
   if type(feed) == "string" then
     for _, it in ipairs(Sidebar.parseFeed(feed)) do items[#items + 1] = it end
   end
@@ -1420,14 +1457,21 @@ function Sidebar.install(RI)
       g.print(Strings("Nothing new yet."), x, y)
       return y - top + self.hintFont:getHeight() + 10 * s
     end
+    self._newsLongShown = nil -- coordfix news
     for i, it in ipairs(items) do
       if i > 8 then break end
       local body = tostring(it.body or ""):gsub("\r", "")
       if it.kind == "release" then body = Sidebar.trimReleaseBody(body) end
-      if #body > 700 then body = body:sub(1, 700) .. " ..." end
+      -- coordfix news: the newest release shows its detailed notes, older ones a few lines
+      local long = it.kind == "release" and not self._newsLongShown
+      if it.kind == "release" then self._newsLongShown = true end
+      local maxChars, maxLines = long and 4000 or 700, long and 60 or 8
+      if #body > maxChars then
+        body = body:sub(1, maxChars):gsub("[\128-\191]*$", ""):gsub("[\192-\255]$", "") .. " ..."
+      end
       local lines = {}
       if body:find("%S") then _, lines = self.hintFont:getWrap(body, w - 36 * s) end
-      local nLines = math.min(#lines, 8)
+      local nLines = math.min(#lines, maxLines)
       local ch = 20 * s + (self.stateFont or self.detailFont):getHeight() + 8 * s
                  + nLines * self.hintFont:getHeight() + 18 * s
       local r = { x = x, y = y, width = w, height = ch, url = it.url }

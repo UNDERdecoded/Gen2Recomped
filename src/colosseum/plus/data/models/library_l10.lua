@@ -7,7 +7,7 @@ return {
   kind = "models",
   list = {
     { id = "lib_crag_wall", file = "models/lib_crag_wall_cpm2.glb", title = "LIB-L10: Mountain cliff segment (granite)" }, -- cpmodel2
-    { id = "lib_crag_spur", file = "models/lib_crag_spur.glb", title = "LIB-L10: Mountain buttress (granite)" },
+    { id = "lib_crag_spur", file = "models/lib_crag_spur_cpm5.glb", title = "LIB-L10: Mountain buttress (granite)" }, -- cpmodel5
     { id = "lib_mesa_wall", file = "models/lib_mesa_wall_cpm2.glb", title = "LIB-L10: Sandstone cliff segment" }, -- cpmodel2: re-made (make_library_models_cpmodel2.py)
     { id = "lib_mesa_spur", file = "models/lib_mesa_spur_cpm4.glb", title = "LIB-L10: Sandstone buttress" }, -- cpmodel4
     { id = "lib_trail_box", file = "models/lib_trail_box_mp1.glb", title = "LIB-L10: Rangers' trail box" }, -- legends13: MODELS+ r1's rebuild

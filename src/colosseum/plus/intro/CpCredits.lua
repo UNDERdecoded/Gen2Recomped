@@ -143,7 +143,7 @@ function M.new(pf, opts)
       self.agateWarm7 = (not okA) or dA
     end
     pcall(function() require("src.colosseum.plus.intro.CpcSound").tick(dt) end) -- cpworld5: the waterfall loop fades when the falls leave the picture
-    return oUpd(self, dt)
+    return require("src.colosseum.plus.intro.CpcStillsAhead").update(self, dt, oUpd) -- cpcanim4: + the delivery record's pictures, a slice a frame
   end
   M.stats.plays = M.stats.plays + 1
   return pl

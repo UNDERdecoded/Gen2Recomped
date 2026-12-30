@@ -31,23 +31,25 @@ M.TIP = "bagup.tip"
 M.stats = { overflow = 0, refused = 0, upgrades = 0, titles = 0, installs = 0 }
 
 -- pockets (the item table's pocket byte)
-M.POCKET_NAME = { [1] = "POKe BALLS", [2] = "ITEMS", [3] = "TMs", [4] = "BERRIES", [5] = "KEY ITEMS", [6] = "COLOGNES" }
+-- ocraft1: 3 = BERRIES, 4 = TMs, as the item table has them (they were swapped here: TMs were held to the berries' 46 kinds
+-- and a full TM pocket was called BERRIES). A limit only ever refuses a NEW kind, so a bag past a limit keeps everything.
+M.POCKET_NAME = { [1] = "POKe BALLS", [2] = "ITEMS", [3] = "BERRIES", [4] = "TMs", [5] = "KEY ITEMS", [6] = "COLOGNES" }
 M.TAB_POCKET = { 2, 1, 4, 3 }            -- bag tab k -> its capped pocket (tab 5 = key items + colognes: never capped)
-M.BASE = { [2] = 20, [1] = 16, [3] = 64, [4] = 46 } -- the disc save's pocket sizes (GC save layout)
+M.BASE = { [2] = 20, [1] = 16, [3] = 46, [4] = 64 } -- the disc save's pocket sizes (GC save layout) -- ocraft1
 M.SHOW = { 2, 1, 4, 3 }                   -- the order pockets are listed in
 
 -- the tiers: cap = the new pocket sizes (missing = unchanged), need = materials, lvl = BUILDER LEVEL, colour = the bag's look
 M.TIERS = {
   { id = "bag1", name = "BAG UPGRADE I", look = "CANVAS PACK", lvl = 3, colour = "#c8a46a",
-    cap = { [2] = 30, [1] = 20, [4] = 50 }, need = { fibre = 12, rope = 4, wood = 6 } },
+    cap = { [2] = 30, [1] = 20, [3] = 50 }, need = { fibre = 12, rope = 4, wood = 6 } }, -- ocraft1: [3] = berries (I-V)
   { id = "bag2", name = "BAG UPGRADE II", look = "FIELD PACK", lvl = 7, colour = "#5f8f4e",
-    cap = { [2] = 40, [1] = 24, [4] = 55 }, need = { plank = 12, rope = 8, metal = 6 } },
+    cap = { [2] = 40, [1] = 24, [3] = 55 }, need = { plank = 12, rope = 8, metal = 6 } },
   { id = "bag3", name = "BAG UPGRADE III", look = "EXPLORER PACK", lvl = 12, colour = "#4f6f9a",
-    cap = { [2] = 55, [1] = 28, [4] = 60 }, need = { metal = 10, rope = 10, glass = 4, plank = 8 } },
+    cap = { [2] = 55, [1] = 28, [3] = 60 }, need = { metal = 10, rope = 10, glass = 4, plank = 8 } },
   { id = "bag4", name = "BAG UPGRADE IV", look = "RANGER PACK", lvl = 20, colour = "#a8323a",
-    cap = { [2] = 75, [1] = 34, [4] = 65 }, need = { steel = 12, rope = 12, diamond = 4, glass = 6 } },
+    cap = { [2] = 75, [1] = 34, [3] = 65 }, need = { steel = 12, rope = 12, diamond = 4, glass = 6 } },
   { id = "bag5", name = "BAG UPGRADE V", look = "MASTER PACK", lvl = 28, colour = "#d8b03a",
-    cap = { [2] = 100, [1] = 40, [4] = 70 }, need = { steel = 16, rope = 12, emerald = 6, starshard = 3 } },
+    cap = { [2] = 100, [1] = 40, [3] = 70 }, need = { steel = 16, rope = 12, emerald = 6, starshard = 3 } },
 }
 M.BY_ID = {}
 for i, t in ipairs(M.TIERS) do t.n = i; M.BY_ID[t.id] = t end

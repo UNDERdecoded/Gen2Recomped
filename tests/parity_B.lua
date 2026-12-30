@@ -141,7 +141,9 @@ check(champQueued[2] and champQueued[2].extra
 champQueued = {}
 champGame.save.flags.EVENT_BEAT_CHAMPION_RIVAL_THIS_RUN = true
 champ.onEnter(champGame, champOw)
-eq(#champQueued, 0, "CHAMPIONS_ROOM.onEnter idle after champion beaten this run")
+-- coordfix hofstuck: in from Lance with the flag set = left over from another run;
+-- an idle room there shut the player in (tests/gen1_hofstuck_test.lua)
+eq(#champQueued, 2, "CHAMPIONS_ROOM.onEnter runs the fight again on a leftover flag")
 
 -- Hall of Fame return (y=0) must not re-trigger even if the run flag is clear
 champQueued = {}

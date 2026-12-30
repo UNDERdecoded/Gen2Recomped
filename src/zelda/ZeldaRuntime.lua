@@ -376,6 +376,8 @@ end
 
 function Host:update(dt)
   if self.quitting then return end
+  if not self._panelOff then self._panelOff = select(2, pcall(require, "src.ui.LauncherSecondScreen")); if type(self._panelOff) == "table" then pcall(self._panelOff.dark, true) end -- coordfix panelbg: a second display (AYN Thor) goes dark, as in Colosseum
+  elseif type(self._panelOff) == "table" then pcall(self._panelOff.dark) end
   if self.touch then pcall(self.touch.pollTouches, self.touch) end
   if self.noticeT > 0 then self.noticeT = self.noticeT - dt end
   -- the session runs even while paused, so a room does not time us out

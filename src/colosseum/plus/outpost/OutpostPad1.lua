@@ -25,6 +25,9 @@
 --     steps, build it, the panel.
 --   PROMPTS: a row of the pad's own glyphs (Xbox letters, or the PlayStation shapes when the pad says so) for what each
 --     button does right now, in place of the hint text.
+-- opad2: OutpostPad2 sits on top and changes / adds: hold A (box select / lay a row), X = the SAME PIECE into the hand (hold X =
+--   the PICK UP above), LT + LB / RB tilt, RT + LB / RB roll, trigger + A / X / Y, X on a palette card = favourite, the
+--   radial's FAVS page, HELP, its own per-mode prompts with the player's button mapping. The final map: OutpostPad2.HELP.
 -- M.ON = false: the cpopux1 layout (OutpostEditor.padPress) exactly as before. Keyboard / mouse / touch are not touched.
 
 local M = {}

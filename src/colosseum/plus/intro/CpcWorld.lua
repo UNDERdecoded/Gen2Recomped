@@ -249,6 +249,7 @@ function W.rock(g, cx, cy, cz, r, sy, col, sd, seg) -- cpworld2: a sculpted boul
   if W.LIB and INST and r >= 1.5 and (abs(cx) > 30 or abs(cz) > 30) then
     local mossy = CUR == "grove" or CUR == "steppe" or CUR == "mirrorlake"
     local hv = hash2(cx, cz, 3)
+    if CUR == "rockvault" and W.CUT11 and require("src.colosseum.plus.intro.CpcPlaces11").put(g, nil, hv == 1 and "lib_rubble_b" or "lib_rubble_a", cx, cy - 0.3, cz, (sd or 0) * 1.3 + cx * 0.01, r * 1.05, r * (sy or 1) * 1.15, { col[1] * 1.75, col[2] * 1.75, col[3] * 1.75 }, r < 11.5) then return end -- cpcmod3: split blocks (the small ones by their light model)
     local id = (mossy and hv ~= 1) and "lib_rock_moss_cpw2" or ((r >= 18 and (seg or 7) >= 9) and "lib_rock_hero_cpw2" or ({ "lib_rock_a_cpw2", "lib_rock_b_cpw2", "lib_rock_c_cpw2" })[hv + 1])
     local tint = (id ~= "lib_rock_moss_cpw2") and { col[1] * 1.5, col[2] * 1.5, col[3] * 1.5 } or nil
     local syk = sy or 1
@@ -285,7 +286,13 @@ W.CUT10 = os.getenv("CPCMOD2OFF") ~= "1"
 W.NEW10 = { lib_perch_cpw3 = "lib_perch_cpw8", lib_perch_snow_cpw3 = "lib_perch_snow_cpw8", lib_wreck_stern_cpw3 = "lib_freighter_stern_cpw8", lib_wreck_bow_cpw3 = "lib_freighter_bow_cpw8",
   lib_container_a_cpw3 = "lib_seacan_a_cpw8", lib_container_b_cpw3 = "lib_seacan_b_cpw8", lib_smoke_cpw3 = "lib_ventplume_cpw8" }
 function W.set10(g, e, id, x, y, z, yaw, k, ky, tint, low, em) return W.CUT10 and W.set3(g, e, id, x, y, z, yaw, k, ky, tint, low, em) or false end
-function W.new10(id) local n = W.CUT10 and W.NEW10[id]; if n and libParts(n) then return n end end
+-- cpcmod3: THE CUTSCENE KIT, PASS 11 (library_cpcmod3.lua, make_library_models_cpcmod3.py, lib_*_cpw7.glb, intro/CpcPlaces11.lua):
+-- GROUDON's lava, basalt and mountain, KYOGRE's sea bed, LATIOS' containers, RAIKOU's stones, the observatory's annex, the REGI
+-- vaults' walls, pillars and rockfall. Same spots, sizes and seeded layout. W.CUT11 = false (env CPCMOD3OFF=1) or a missing file -> the older ones.
+W.CUT11 = os.getenv("CPCMOD3OFF") ~= "1"
+W.NEW11 = { lib_container_a_cpw3 = "lib_seacan_c_cpw7", lib_container_b_cpw3 = "lib_seacan_d_cpw7", lib_standing_a_cpw3 = "lib_henge_a_cpw7", lib_standing_b_cpw3 = "lib_henge_b_cpw7" }
+local function P11() return require("src.colosseum.plus.intro.CpcPlaces11") end
+function W.new10(id) local n1 = W.CUT11 and W.NEW11[id]; if n1 and (CUR == "steppe" or not n1:find("henge")) --[[ (the hewn stones are RAIKOU's: the grove is at its vertex limit) ]] and libParts(n1) then return n1 end --[[ cpcmod3 ]] local n = W.CUT10 and W.NEW10[id]; if n and libParts(n) then return n end end
 local function raw10(g, p, n, c, em) g.v[#g.v + 1] = { p[1], p[2], p[3], n[1], n[2], n[3], c[1], c[2], c[3], em or 0 } end
 local UP10 = { 0, 1, 0 }
 -- a tapered stroke lying on the ground: pts = { x, y, z, half width, colour }; drawn as a strip with pointed ends
@@ -551,31 +558,37 @@ local function keptK(x, z, k) for _, q in ipairs(KEEP or {}) do if (x - q[1]) ^ 
 
 function D.caldera(g, e, T, low) -- basalt columns, lava rivers + pools, boulders
   ringAt(low and 10 or 22, 110, 320, function(x, z) local h = rnd(16, 60); local r0, r1 = rnd(5, 9), rnd(4, 7) -- cpworld1: tall columns keep clear of the eyes (GROUDON's first frame had a dark pillar at the edge)
-    if not keptK(x, z, 2.2) then W.prism(g, { x, ground(T, x, z) - 2, z }, { x, ground(T, x, z) + h, z }, r0, r1, 6, { 0.1, 0.07, 0.07 }, 0) end end)
+    if not keptK(x, z, 2.2) and not P11().put(g, nil, hash2(x, z, 2) == 0 and "lib_basalt_a" or "lib_basalt_b", x, ground(T, x, z) - 2, z, yawOf(x, z), r0 * 1.7, h + 2, { 0.62, 0.55, 0.55 }, low or x * x + z * z > 145 * 145) --[[ cpcmod3: jointed columns ]] then W.prism(g, { x, ground(T, x, z) - 2, z }, { x, ground(T, x, z) + h, z }, r0, r1, 6, { 0.1, 0.07, 0.07 }, 0) end end)
   for k = 1, (low and 2 or 3) do -- lava rivers: emissive ribbons on the ground, winding out from the stage
     local a = k / 3 * 2 * pi + 0.4
     local px, pz = cos(a) * 50, sin(a) * 50
+    local line11 = { { px, pz, 3.4 } } -- cpcmod3: the same line, drawn as a crusted river below
     for s = 1, (low and 8 or 14) do
       local na = a + sin(s * 0.7 + k) * 0.35
       local nx, nz = px + cos(na) * 26, pz + sin(na) * 26
       local w = 3.4 + s * 0.25
       local ox, oz = -sin(na) * w, cos(na) * w
+      if not W.CUT11 then -- cpcmod3
       e:quad({ px - ox, ground(T, px, pz) + 0.4, pz - oz }, { px + ox, ground(T, px, pz) + 0.4, pz + oz }, { nx + ox, ground(T, nx, nz) + 0.4, nz + oz }, { nx - ox, ground(T, nx, nz) + 0.4, nz - oz }, { 1.0, 0.42, 0.08 }, 1)
+      end
       px, pz = nx, nz
+      line11[s + 1] = { px, pz, w } -- cpcmod3
     end
+    P11().river(g, e, function(x, z) return ground(T, x, z) end, line11, low) -- cpcmod3
   end
-  ringAt(low and 3 or 5, 70, 140, function(x, z) e:cyl(x, z, rnd(6, 12), rnd(6, 12), 0, 0.6, 12, { 1.0, 0.5, 0.1 }, 1, true, ground(T, x, z)) end)
+  ringAt(low and 3 or 5, 70, 140, function(x, z) local r0, r1 = rnd(6, 12), rnd(6, 12); if P11().pool(g, e, function(ax, az) return ground(T, ax, az) end, x, z, r0, r1, low) then return end --[[ cpcmod3 ]] e:cyl(x, z, r0, r1, 0, 0.6, 12, { 1.0, 0.5, 0.1 }, 1, true, ground(T, x, z)) end)
   ringAt(low and 6 or 14, 60, 260, function(x, z) W.rock(g, x, ground(T, x, z), z, rnd(4, 12), 0.7, { 0.2, 0.13, 0.11 }, rnd(0, 50), low and 6 or 8) end)
 end
 function D.deep(g, e, T, low) -- the drowned cove: rock arches, kelp, coral, glowing anemones, a ceiling of rock
   ringAt(low and 12 or 26, 60, 240, function(x, z) local y = ground(T, x, z); local h = rnd(30, 70); local bx, bz = x, z
-    for s = 1, (low and 3 or 5) do local nx, nz = bx + rnd(-3, 3), bz + rnd(-3, 3); W.prism(g, { bx, y + (s - 1) * h / 5, bz }, { nx, y + s * h / 5, nz }, 1.2, 0.9, 4, { 0.12, 0.3, 0.14 }, 0); bx, bz = nx, nz end end)
+    local kelp11 = P11().put(g, nil, hash2(x, z, 2) == 0 and "lib_kelp_a" or "lib_kelp_b", x, y - 0.5, z, yawOf(x, z), h * 0.9, h, { 1.3, 1.6, 1.4 }, low or x * x + z * z > 150 * 150) -- cpcmod3: leafed kelp (the draws below keep the layout)
+    for s = 1, (low and 3 or 5) do local nx, nz = bx + rnd(-3, 3), bz + rnd(-3, 3); if not kelp11 then W.prism(g, { bx, y + (s - 1) * h / 5, bz }, { nx, y + s * h / 5, nz }, 1.2, 0.9, 4, { 0.12, 0.3, 0.14 }, 0) end; bx, bz = nx, nz end end)
   ringAt(low and 8 or 18, 50, 200, function(x, z) local r = rnd(3, 8); local col = ({ { 0.6, 0.25, 0.3 }, { 0.7, 0.45, 0.2 }, { 0.35, 0.25, 0.55 } })[floor(rnd(1, 3.99))] -- cpworld3: coral heads from the kit
     if not W.set3(g, nil, ({ "lib_coral_brain_cpw3", "lib_coral_table_cpw3", "lib_coral_branch_cpw3" })[hash2(x, z, 3) + 1], x, ground(T, x, z) - 0.3, z, yawOf(x, z), r, r * 0.95, { col[1] * 1.3, col[2] * 1.3, col[3] * 1.3 }) then
       g:sphere(x, ground(T, x, z), z, r, 7, 4, col, 0, 0, pi / 2, 0.7) end end)
   ringAt(low and 6 or 12, 40, 160, function(x, z) e:sphere(x, ground(T, x, z) + 1, z, rnd(1, 2), 6, 3, { 0.3, 0.9, 1.0 }, 0.8) end)
   for k = 1, (low and 2 or 3) do local a = k * 2.1; local cx, cz = cos(a) * 150, sin(a) * 150
-    g:torus(cx, ground(T, cx, cz) - 6, cz, 40, 9, low and 10 or 16, 6, { 0.1, 0.16, 0.2 }, 0, function(p, n) return { p[1], cx * 0 + (p[3] - cz) + ground(T, cx, cz) - 6, cz + (p[2] - ground(T, cx, cz) + 6) }, { n[1], n[3], n[2] } end) end
+    if not P11().put(g, nil, "lib_seaarch", cx, ground(T, cx, cz) - 6, cz, 0, 1, 1, { 0.95, 1.0, 1.0 }, low) then --[[ cpcmod3: the bedded arch ]] g:torus(cx, ground(T, cx, cz) - 6, cz, 40, 9, low and 10 or 16, 6, { 0.1, 0.16, 0.2 }, 0, function(p, n) return { p[1], cx * 0 + (p[3] - cz) + ground(T, cx, cz) - 6, cz + (p[2] - ground(T, cx, cz) + 6) }, { n[1], n[3], n[2] } end) end end
   g:sphere(0, 40, 0, 520, low and 14 or 22, 4, { 0.05, 0.09, 0.12 }, 0, pi * 0.12, pi / 2, 0.45) -- the cave roof
 end
 function D.isles(g, e, T, low) -- islets, the lighthouse isle, the wreck on the reef
@@ -685,9 +698,12 @@ function D.observatory(g, e, T, low) -- the dome on its drum, telescopes, a rail
   do -- cpwreck6 r2: the reverse side (CpcAnime's hero-angle cuts look back across the stage toward -z, which was empty sky):
     -- the observatory's annex - a lit block with a small dome, a lattice antenna, a lamp-lined fence
     local ax, az = -30, -170
+    local annex11 = P11().put(g, e, "lib_obsannex", ax, 0, az, 0, 1, 1, nil, low, 0.85) -- cpcmod3: the moulded annex, its ribbed dome and windows
+    if not annex11 then -- cpcmod3
     g:box(ax - 40, 0, az - 26, ax + 40, 30, az + 26, { 0.44, 0.44, 0.48 }, 0)
     g:sphere(ax + 14, 30, az, 20, low and 10 or 16, low and 3 or 5, { 0.6, 0.6, 0.66 }, 0, 0, pi / 2)
-    for k = -2, 2 do e:box(ax + k * 14 - 4, 12, az + 26, ax + k * 14 + 4, 20, az + 26.6, { 1.0, 0.82, 0.5 }, 0.85) end
+    end -- cpcmod3
+    if not annex11 then for k = -2, 2 do e:box(ax + k * 14 - 4, 12, az + 26, ax + k * 14 + 4, 20, az + 26.6, { 1.0, 0.82, 0.5 }, 0.85) end end
     for k = 0, 3 do local a = k / 4 * 2 * pi + 0.4; W.prism(g, { ax - 24 + cos(a) * 5, 30, az + sin(a) * 5 }, { ax - 24, 96, az }, 0.5, 0.3, 4, { 0.36, 0.36, 0.4 }, 0) end
     e:sphere(ax - 24, 98, az, 1.8, 6, 4, { 1.0, 0.25, 0.2 }, 1)
     if rail10 then for k = 0, 7 do W.set3(g, nil, "lib_obsrail_cpw8", -112 + k * 28, 0, -99, 0, 1, 0.9, nil, true) end else -- cpcmod2
@@ -909,7 +925,7 @@ local function vaultRoom(g, e, T, low, glow, door)
   g:box(-26, 0, -84, 26, 70, -74, door, 0); g:box(-20, 0, -75, 20, 56, -73, { 0.14, 0.13, 0.12 }, 0)
   end
   for r = 0, 3 do for c = 0, 4 do if (r * 3 + c) % 4 ~= 1 then e:sphere(-12 + c * 6, 14 + r * 10, -72.6, 1.4, 6, 3, glow, 1) end end end
-  ringAt(low and 8 or 14, 170, 260, function(x, z) W.prism(g, { x, 0, z }, { x, 260, z }, rnd(10, 16), rnd(8, 12), 7, { 0.16, 0.14, 0.12 }, 0) end)
+  ringAt(low and 8 or 14, 170, 260, function(x, z) local r0, r1 = rnd(10, 16), rnd(8, 12); if P11().put(g, nil, hash2(x, z, 2) == 0 and "lib_cavecol_a" or "lib_cavecol_b", x, -1, z, yawOf(x, z), r0 * 1.2, 262, { 0.34 + door[1] * 0.1, 0.34 + door[2] * 0.1, 0.34 + door[3] * 0.1 }, low or CUR ~= "rockvault" or hash2(x, z, 2) == 0) then return end --[[ cpcmod3: flowstone pillars ]] W.prism(g, { x, 0, z }, { x, 260, z }, r0, r1, 7, { 0.16, 0.14, 0.12 }, 0) end)
   ringAt(low and 10 or 24, 50, 240, function(x, z) W.prism(g, { x, 250, z }, { x, 250 - rnd(20, 70), z }, rnd(3, 7), 0, 5, { 0.18, 0.16, 0.14 }, 0) end)
   for k = 1, (low and 4 or 8) do local a = k / 8 * 2 * pi; e:cyl(cos(a) * 120, sin(a) * 120, 2, 2, 0, 3, 8, glow, 0.8, true); W.prism(g, { cos(a) * 120, 0, sin(a) * 120 }, { cos(a) * 120, 18, sin(a) * 120 }, 3, 2.4, 6, { 0.2, 0.18, 0.16 }, 0) end
   g:sphere(0, 0, 0, 560, low and 14 or 22, 4, { 0.15, 0.13, 0.11 }, 0, pi * 0.2, pi / 2, 0.45) -- cpworld1: lighter roof (the capture's end frames look up into it)
@@ -929,11 +945,11 @@ function D.icevault(g, e, T, low) -- ice crust, crystal columns, frost on the fl
   ringAt(low and 10 or 22, 50, 220, function(x, z) local p1 = { x + rnd(-6, 6), rnd(16, 50), z + rnd(-6, 6) }; local r0 = rnd(3, 7) -- cpworld3: kit crystal clusters (a faint glow kept)
     if not W.spike3(g, "icespire", { x, -1, z }, p1, r0 * 1.25, { 1.1, 1.1, 1.12 }) then W.prism(g, { x, -1, z }, p1, r0, 0, 6, { 0.6, 0.8, 0.95 }, 0.2, { 0.85, 0.95, 1.0 }) end end)
   ringAt(low and 6 or 12, 40, 160, function(x, z) local r = rnd(10, 22) -- cpworld3: frost drifts from the kit
-    if not W.set3(g, nil, "lib_drift_b_cpw3", x, -1, z, yawOf(x, z), r, r * 0.55, { 1.05, 1.08, 1.1 }) then g:sphere(x, -1, z, r, low and 8 or 12, 3, { 0.75, 0.85, 0.95 }, 0, 0, pi / 2, 0.15) end end)
+    if not P11().put(g, nil, "lib_frostdrift", x, -0.1, z, yawOf(x, z), r, r * 0.8, { 0.95, 0.98, 1.0 }, low) --[[ cpcmod3: ribbed frost (a third of the old one's vertices) ]] and not W.set3(g, nil, "lib_drift_b_cpw3", x, -1, z, yawOf(x, z), r, r * 0.55, { 1.05, 1.08, 1.1 }) then g:sphere(x, -1, z, r, low and 8 or 12, 3, { 0.75, 0.85, 0.95 }, 0, 0, pi / 2, 0.15) end end)
 end
 function D.steelvault(g, e, T, low) -- the deep lab: steel panels, pipes, consoles, warning lamps
   vaultRoom(g, e, T, low, { 1.0, 0.55, 0.25 }, { 0.42, 0.42, 0.46 })
-  for k = -3, 3 do g:box(k * 30 - 13, 0, -100, k * 30 + 13, 90, -96, { 0.32, 0.33, 0.36 }, 0) end
+  for k = -3, 3 do if not P11().put(g, nil, "lib_steelpanel", k * 30, 0, -100, 0, 1, 1, { 0.62, 0.62, 0.64 }, low or abs(k) < 2) --[[ (the middle ones are behind the door) ]] --[[ cpcmod3: framed, ribbed bays ]] then g:box(k * 30 - 13, 0, -100, k * 30 + 13, 90, -96, { 0.32, 0.33, 0.36 }, 0) end end
   for k = 1, (low and 3 or 6) do local y = 20 + k * 10; W.prism(g, { -130, y, -90 }, { 130, y, -90 }, 1.6, 1.6, 6, { 0.5, 0.36, 0.26 }, 0) end
   ringAt(low and 4 or 8, 70, 140, function(x, z) if not W.set3(g, e, "lib_desk_cpw3", x, 0, z, math.atan2(x, z) + pi, 0.43, 0.62, nil, low, 0.75) then g:box(x - 6, 0, z - 4, x + 6, 10, z + 4, { 0.26, 0.27, 0.3 }, 0); e:box(x - 5, 10, z - 3, x + 5, 10.4, z + 3, { 0.4, 1.0, 0.6 }, 0.7) end end) -- cpworld3: kit consoles facing the plinth
   for k = -1, 1, 2 do e:sphere(k * 34, 74, -78, 2.2, 8, 4, { 1, 0.3, 0.15 }, 1) end
@@ -989,11 +1005,13 @@ function X.caldera(g, e, T, low) -- cpworld1: the volcano on the skyline, scorch
     local vx, vz, R, H = 560, -640, 300, 430
     local y = ground(T, vx, vz) - 30
     local seg = low and 12 or 18
+    if not P11().put(g, e, "lib_firecone", vx, y, vz, 0, 1, 1, { 0.55, 0.5, 0.5 }, low, 0.85) then -- cpcmod3: the gullied mountain, its crater and runnels
     g:cyl(vx, vz, R, R * 0.2, 0, H, seg, { 0.14, 0.08, 0.07 }, 0, false, y)
     g:cyl(vx, vz, R * 0.2, R * 0.15, H, H + 8, seg, { 0.09, 0.05, 0.05 }, 0, false, y)
     e:cyl(vx, vz, R * 0.16, R * 0.14, H + 3, H + 5, seg, { 1.0, 0.45, 0.1 }, 1, true, y)
     for k = 1, (low and 2 or 4) do local a = k * 1.9 + 0.5 -- lava down the flank
       W.prism(e, { vx + cos(a) * R * 0.17, y + H, vz + sin(a) * R * 0.17 }, { vx + cos(a + 0.12) * R * 0.8, y + H * 0.2, vz + sin(a + 0.12) * R * 0.8 }, 4, 10, 3, { 1.0, 0.38, 0.08 }, 0.85) end
+    end -- cpcmod3
     if not W.set3(g, nil, "lib_plume_cpw3", vx - 10, y + H + 10, vz + 6, 0, 340, 340, { 0.3, 0.19, 0.17 }, low) then -- cpworld3: a soft layered kit plume
       for s = 1, (low and 3 or 6) do g:sphere(vx - s * 22, y + H + 20 + s * 46, vz + s * 12, 30 + s * 16, low and 6 or 9, 4, shade({ 0.2, 0.12, 0.11 }, 1 - s * 0.07), 0, -pi / 2, pi / 2, 0.6) end -- the ash plume
     end
@@ -1019,15 +1037,20 @@ function X.deep(g, e, T, low) -- cpworld1: drowned columns, crystal clusters, se
   ringAt(low and 4 or 8, 170, 250, function(x, z, i) local y = ground(T, x, z) -- the drowned colonnade (broken tops, fallen drums)
     if not keptK(x, z, 1.5) then
       local h = rnd(30, 70)
+      local col11 = P11().put(g, nil, i % 2 == 0 and "lib_drowncol_a" or "lib_drowncol_b", x, y - 1, z, yawOf(x, z), 0.75 + h * 0.005, h / 50, { 0.42, 0.5, 0.52 }, low or x * x + z * z > 200 * 200) -- cpcmod3: fluted, broken or with its capital
+      if not col11 then -- cpcmod3
       W.prism(g, { x, y - 2, z }, { x, y + h, z }, 7, 6.2, low and 8 or 12, { 0.2, 0.26, 0.28 }, 0)
       g:cyl(x, z, 9, 9, h, h + 4, low and 8 or 12, { 0.22, 0.28, 0.3 }, 0, true, y)
-      if i % 2 == 0 then local a = rnd(0, 2 * pi); W.prism(g, { x + cos(a) * 12, y + 5, z + sin(a) * 12 }, { x + cos(a) * 30, y + 5, z + sin(a) * 30 }, 6.5, 6.5, low and 8 or 10, { 0.18, 0.24, 0.26 }, 0) end
+      end -- cpcmod3
+      if i % 2 == 0 then local a = rnd(0, 2 * pi); if not (col11 and P11().put(g, nil, "lib_drowncol_c", x + cos(a) * 11, y - 1, z + sin(a) * 11, -a, 0.9, 0.9, { 0.42, 0.5, 0.52 }, low or x * x + z * z > 200 * 200)) then W.prism(g, { x + cos(a) * 12, y + 5, z + sin(a) * 12 }, { x + cos(a) * 30, y + 5, z + sin(a) * 30 }, 6.5, 6.5, low and 8 or 10, { 0.18, 0.24, 0.26 }, 0) end end
       for k = 1, (low and 2 or 4) do W.prism(g, { x + rnd(-6, 6), y + h * rnd(0.3, 0.9), z + rnd(-6, 6) }, { x + rnd(-9, 9), y + h * rnd(0.3, 0.9) - rnd(6, 14), z + rnd(-9, 9) }, 0.6, 0.3, 4, { 0.14, 0.34, 0.16 }, 0) end -- weed trailing off
     end end)
   ringAt(low and 4 or 8, 110, 210, function(x, z) local y = ground(T, x, z) -- glowing crystal clusters (light the bed)
-    for k = 1, (low and 3 or 5) do W.prism(e, { x + rnd(-3, 3), y - 1, z + rnd(-3, 3) }, { x + rnd(-7, 7), y + rnd(6, 16), z + rnd(-7, 7) }, rnd(1.2, 2.4), 0, 5, { 0.35, 0.85, 1.0 }, 0.75) end end)
+    local cr11 = P11().put(e, nil, "lib_seacrystal", x, y - 0.6, z, yawOf(x, z), 18, 14 + hash2(x, z, 5), { 1.7, 1.9, 1.7 }, low, 1) -- cpcmod3: one cut cluster (the draws below keep the layout)
+    for k = 1, (low and 3 or 5) do local p0, p1, r = { x + rnd(-3, 3), y - 1, z + rnd(-3, 3) }, { x + rnd(-7, 7), y + rnd(6, 16), z + rnd(-7, 7) }, rnd(1.2, 2.4); if not cr11 then W.prism(e, p0, p1, r, 0, 5, { 0.35, 0.85, 1.0 }, 0.75) end end end)
   ringAt(low and 5 or 12, 60, 190, function(x, z) local y = ground(T, x, z); local a = rnd(0, pi); local hgt, w = rnd(6, 12), rnd(5, 9) -- sea fans
     local col = ({ { 0.7, 0.3, 0.4 }, { 0.8, 0.55, 0.25 }, { 0.5, 0.35, 0.7 } })[floor(rnd(1, 3.99))]
+    if P11().put(g, nil, "lib_seafan", x, y - 0.3, z, -a, w * 1.25, hgt * 1.1, { col[1] * 1.3, col[2] * 1.3, col[3] * 1.3 }, low) then return end -- cpcmod3: ribbed and scalloped
     g:quad({ x - cos(a) * w * 0.2, y, z - sin(a) * w * 0.2 }, { x + cos(a) * w * 0.2, y, z + sin(a) * w * 0.2 }, { x + cos(a) * w, y + hgt, z + sin(a) * w }, { x - cos(a) * w, y + hgt, z - sin(a) * w }, col, 0)
     g:quad({ x - cos(a) * w, y + hgt, z - sin(a) * w }, { x + cos(a) * w, y + hgt, z + sin(a) * w }, { x + cos(a) * w * 0.2, y, z + sin(a) * w * 0.2 }, { x - cos(a) * w * 0.2, y, z - sin(a) * w * 0.2 }, shade(col, 0.8), 0) end)
   if not keptK(120, -150, 1.4) then -- the hunters' submersible, nose-down on the bed: hull, fin, a dead searchlight, torn net
@@ -1176,8 +1199,8 @@ function X.rockvault(g, e, T, low) -- cpworld1: + the rockfall ramp, a carved st
 end
 function X.icevault(g, e, T, low) -- cpworld1: + ice sheets on the walls, a hunter crate frozen in, icicles off the glyph door
   vaultKit(g, e, T, low, { 0.5, 0.85, 1.0 })
-  for k = -2, 2 do if k ~= 0 then g:box(k * 40 - 16, 0, -96 + abs(k) * 6, k * 40 + 16, rnd(40, 70), -92 + abs(k) * 6, { 0.5, 0.64, 0.78 }, 0.04) end end
-  if not keptK(-70, -20, 1) then g:box(-80, 0, -30, -60, 16, -10, { 0.62, 0.78, 0.92 }, 0.05); g:box(-76, 1, -26, -64, 10, -14, { 0.4, 0.3, 0.2 }, 0) end -- crate in its ice block
+  for k = -2, 2 do if k ~= 0 then local h = rnd(40, 70); if not P11().put(g, nil, k % 2 == 0 and "lib_icefall_c" or "lib_icefall_d", k * 40, -0.5, -96 + abs(k) * 6, 0, 1, h, { 0.8, 0.88, 0.95 }, low) --[[ cpcmod3: frozen falls ]] then g:box(k * 40 - 16, 0, -96 + abs(k) * 6, k * 40 + 16, h, -92 + abs(k) * 6, { 0.5, 0.64, 0.78 }, 0.04) end end end
+  if not keptK(-70, -20, 1) and not P11().put(g, nil, "lib_icecrate", -70, 0, -20, 0, 1, 1, nil, low) --[[ cpcmod3 ]] then g:box(-80, 0, -30, -60, 16, -10, { 0.62, 0.78, 0.92 }, 0.05); g:box(-76, 1, -26, -64, 10, -14, { 0.4, 0.3, 0.2 }, 0) end -- crate in its ice block
   for k = 0, (low and 5 or 10) do local x = -24 + k * (48 / (low and 5 or 10)); W.prism(g, { x, 70, -73 }, { x + rnd(-1, 1), 70 - rnd(6, 18), -72 }, rnd(1, 2), 0, 5, { 0.7, 0.85, 0.96 }, 0.05) end
 end
 function X.steelvault(g, e, T, low) -- cpworld1: + an overhead gantry with hanging chains, hazard stripes, a lit control desk

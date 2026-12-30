@@ -543,6 +543,7 @@ function M.load(opts)
     end
   end
   do local okTf, TF = pcall(require, "src.colosseum.plus.town.TownFit3"); if okTf then local okA, eA = pcall(TF.apply, c); if not okA then c.errors[#c.errors + 1] = "town fit: " .. tostring(eA) end end end -- townfit3: our people / props off the disc towns' ways (town/TownFit3)
+  pcall(function() require("src.colosseum.plus.assets.TrueColl").rooms(c.rooms) end) -- cpcoll1: a prop whose typed box closes a way on purpose keeps it
   -- the room editor's saved overlays (development): data only, they replace the repo's for that room
   if opts.devDir then
     for _, name in ipairs(fs.list(opts.devDir) or {}) do

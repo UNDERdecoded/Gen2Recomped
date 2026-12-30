@@ -309,6 +309,7 @@ require("src.colosseum.plus.outpost.OutpostData17").extend(M) -- build17: nine n
 require("src.colosseum.plus.outpost.OutpostData14").extend(M) -- build14: OPEN / WARP doors, the rooms behind doors (shell rows), the collision audit's fixes (outpost/OutpostData14)
 pcall(function() require("src.colosseum.plus.statue.StatueDecor").extend(M) end) -- cpstat2: the POKeMON STATUE pedestals as DECOR (one per family x shape, unlocked through play; plus/statue/StatueDecor)
 pcall(function() require("src.colosseum.plus.bag.BagUpgrade").registerOutpost(M) end) -- cpbag1: the BAG UPGRADE I-V recipes (WORKBENCH; out "u:bag1".."u:bag5", plus/bag/BagUpgrade)
+pcall(function() require("src.colosseum.plus.outpost.OutpostGoods1").registerOutpost(M) end) -- ocraft1: SUPPLIES - POKe BALLS, medicine, field / battle items, the BLANK DISC, our KEY ITEMS (out "i:<item>" / "k:<key>"; outpost/OutpostGoods1)
 require("src.colosseum.plus.outpost.OutpostXp1").extend(M) -- obxp1: LAST - the slower BUILDER LEVEL (pay, curve, unlock spread, save conversion; outpost/OutpostXp1)
 
 return M

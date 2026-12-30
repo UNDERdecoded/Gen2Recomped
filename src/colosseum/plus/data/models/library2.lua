@@ -7,7 +7,7 @@ return {
   list = {
     { id = "lib_gym_emblem", file = "models/lib_gym_emblem_cpm1.glb", title = "LIB2: Gym emblem (facade)" }, -- cpmodel1: re-made (make_library_models_cpmodel1.py; old file = PlusModelImport.CPMODEL1_OLD)
     { id = "lib_stone_bench", file = "models/lib_stone_bench_cpm1.glb", title = "LIB2: Stone bench" }, -- cpmodel1
-    { id = "lib_market_stall", file = "models/lib_market_stall.glb", title = "LIB2: Market stall" },
+    { id = "lib_market_stall", file = "models/lib_market_stall_cpm6b.glb", title = "LIB2: Market stall" }, -- cpmodel6
     { id = "lib_scrap_pile", file = "models/lib_scrap_pile_mp3.glb", title = "LIB2: Scrap pile" }, -- modelsplus3: the rebuilt scrap heap (library_mp3.lua)
     { id = "lib_scrap_fence", file = "models/lib_scrap_fence.glb", title = "LIB2: Scrap fence run" },
     { id = "lib_lamp_post", file = "models/lib_lamp_post_mp3.glb", title = "LIB2: Lamp post" }, -- modelsplus3: the rebuilt lamp post (library_mp3.lua)
@@ -25,8 +25,8 @@ return {
     { id = "lib_mailbox_post", file = "models/lib_mailbox_post_cpm2.glb", title = "LIB2: Mailbox signpost" }, -- cpmodel2: re-made (make_library_models_cpmodel2.py)
     { id = "lib_climb_face_v2", file = "models/lib_climb_face_v2.glb", title = "LIB2: Climb face v2 (ROCK CLIMB, calmer strata)" },
     { id = "lib_palm_short_v2", file = "models/lib_palm_short_v2_mp3.glb", title = "LIB2: Short palm v2 (lighter)" }, -- modelsplus3: the rebuilt palm, v2 colours
-    { id = "lib_coast_cliff", file = "models/lib_coast_cliff.glb", title = "LIB2: coastal cliff segment" },
-    { id = "lib_dune_skirt", file = "models/lib_dune_skirt.glb", title = "LIB2: dune skirt (edge of the world)" },
+    { id = "lib_coast_cliff", file = "models/lib_coast_cliff_cpm5.glb", title = "LIB2: coastal cliff segment" }, -- cpmodel5
+    { id = "lib_dune_skirt", file = "models/lib_dune_skirt_cpm5.glb", title = "LIB2: dune skirt (edge of the world)" }, -- cpmodel5
     { id = "lib_pier", file = "models/lib_pier.glb", title = "LIB2: wooden pier" },
   },
 }

@@ -1274,7 +1274,10 @@ function M.drawShaft(s, sh, vp, rx, ry, rz, ux, uy, uz)
 end
 
 -- ---- drawing ----------------------------------------------------------------------------------------------------------
+local NG9 = require("src.colosseum.plus.fx.FieldFx") -- cpfxp3
 local function bill(v, x, y, z, rx, ry, rz, ux, uy, uz, s, r, g, b, a)
+  a = (a or 1) * NG9.nearK(x, y, z, s) -- cpfxp3: never over the whole picture when the camera is close
+  if a <= 0 then return end -- cpfxp3
   quad(v, { x - rx * s - ux * s, y - ry * s - uy * s, z - rz * s - uz * s, 0, 1, r, g, b, a },
     { x + rx * s - ux * s, y + ry * s - uy * s, z + rz * s - uz * s, 1, 1, r, g, b, a },
     { x + rx * s + ux * s, y + ry * s + uy * s, z + rz * s + uz * s, 1, 0, r, g, b, a },
@@ -1375,6 +1378,18 @@ function M.drawBack(st, f, view, vw, vh)
   g.pop()
 end
 
+function M.launchSmoke(list) -- cpfxp3
+  local K8 = require("src.colosseum.plus.fx.FieldFx")
+  for i = 1, #list do
+    local q = list[i]
+    local k = q.age / q.life
+    local sz = q.s * (1 + k * 2.2)
+    q.fxId = q.fxId or K8.id()
+    local hot = max(0, 1 - q.age * 1.7)
+    local gr = 0.88 - k * 0.2 - (q.fxId % 5) * 0.025
+    K8.emit("billow", q.x, q.y + sz * 0.42, q.z, sz, k, min(1, gr + 0.2 * hot), gr * 0.98 - 0.1 * hot, gr * 0.95 - 0.42 * hot, 0.8, q.fxId, 0, 0, 0, q.age, nil, 3)
+  end
+end
 function M.draw3d(st, f, vp, view, vw, vh)
   local s = M.state
   if M.OFF or not s or s.rec ~= (f and f.rec) then return end
@@ -1482,7 +1497,12 @@ function M.draw3d(st, f, vp, view, vw, vh)
           for k = 1, 10 do
             local a = k / 10 * 2 * pi + s.t
             local rr = 20 + (60 - fl.y) * 1.4
-            bill(v, d.x + sin(a) * rr, 4 + (k % 3) * 3, d.z + cos(a) * rr, rx, ry, rz, ux, uy, uz, 14 + (60 - fl.y) * 0.3, 0.72, 0.71, 0.7, 0.35 * (1 - fl.y / 60))
+            local K9 = require("src.colosseum.plus.fx.FieldFx") -- cpfxp2: regolith thrown flat along the ground in sheets
+            if K9.on() then -- cpfxp2
+              local c = s.t * 1.6 + k / 10; local n9 = floor(c); local u = c - n9 -- cpfxp2
+              local a2 = (k + (n9 * 0.618) % 1) / 10 * 2 * pi -- cpfxp2
+              K9.sprite("dust", d.x + sin(a2) * (12 + 70 * u), 3 + 3 * u, d.z + cos(a2) * (12 + 70 * u), 7, u, 0.76, 0.75, 0.74, 1 - fl.y / 60, k + n9 * 10, 0, 0, 0, u) -- cpfxp2
+            else bill(v, d.x + sin(a) * rr, 4 + (k % 3) * 3, d.z + cos(a) * rr, rx, ry, rz, ux, uy, uz, 14 + (60 - fl.y) * 0.3, 0.72, 0.71, 0.7, 0.35 * (1 - fl.y / 60)) end -- cpfxp2 (the guard)
           end
         end
       end
@@ -1490,9 +1510,13 @@ function M.draw3d(st, f, vp, view, vw, vh)
     for _, q in ipairs(s.steamP or {}) do
       local k = q.age / q.life
       local c = q.c or { 0.9, 0.92, 0.96 }
-      bill(v, q.x, q.y, q.z, rx, ry, rz, ux, uy, uz, 3 + k * 9, c[1], c[2], c[3], 0.32 * (1 - k) * min(1, q.age * 5))
+      local K9 = require("src.colosseum.plus.fx.FieldFx") -- cpfxp2: steam that billows and breaks up (soft balls)
+      if K9.on() then q.fxId = q.fxId or K9.id(); K9.sprite("steam", q.x, q.y, q.z, 4.2 + k * 4.5, k, c[1], c[2], c[3], 0.95, q.fxId, 0, 0, 0, q.age) -- cpfxp2
+      else bill(v, q.x, q.y, q.z, rx, ry, rz, ux, uy, uz, 3 + k * 9, c[1], c[2], c[3], 0.32 * (1 - k) * min(1, q.age * 5)) end -- cpfxp2 (the guard)
     end
-    for _, q in ipairs(s.smoke) do
+    local K8 = require("src.colosseum.plus.fx.FieldFx") -- cpfxp3: the launch cloud billows, breaks up, and is lit by the fire it comes from (soft balls); under the flames
+    if #s.smoke > 0 and K8.on() then K8.paint(vp, view, 1, M.launchSmoke, s.smoke) end -- cpfxp3
+    for _, q in ipairs(K8.on() and K8.NONE or s.smoke) do -- cpfxp3 (was s.smoke)
       local k = q.age / q.life
       local sz = q.s * (1 + k * 2.2)
       local a = min(1, q.age * 3) * (1 - k) * 0.7

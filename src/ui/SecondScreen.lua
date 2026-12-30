@@ -377,7 +377,10 @@ end
 function SecondScreen.panelSize()
   local T = transport()
   if T and T.readHost then
-    local ok, host = pcall(T.readHost)
+    -- launcherpower2: the probe's cached answer (half a second old at most);
+    -- this used to read host.txt again on every call
+    local ok, host = pcall(T.hostInfo or T.readHost)
+    if not (ok and host) and T.hostInfo then ok, host = pcall(T.readHost) end
     if ok and host then
       local w, h = tonumber(host.width), tonumber(host.height)
       if w and h and w > 0 and h > 0 then
@@ -569,7 +572,7 @@ function SecondScreen.flush(game)
       pushW, pushH = dw, dh
     end
   end
-  local okPush, pushed = pcall(T.push, data, pushW, pushH)
+  local okPush, pushed = pcall(T.push, data, pushW, pushH, true) -- launcherpower2: not the picture the host already has
   local sent = okPush and pushed and true or false
   if data.release then pcall(data.release, data) end
 

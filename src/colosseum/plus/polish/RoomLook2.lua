@@ -163,4 +163,14 @@ function M.apply(rec)
   return true
 end
 
+local apply2 = M.apply -- cpmap4: the third table (polish/RoomLook4) has the last word
+function M.apply(rec)
+  local done = apply2(rec)
+  if M.ON then pcall(function() require("src.colosseum.plus.polish.RoomLook4").apply(rec) end) end
+  if M.ON then pcall(function() require("src.colosseum.plus.polish.RoomLook5").apply(rec) end) end -- cpmap5: the fourth table
+  if M.ON then pcall(function() require("src.colosseum.plus.polish.RoomLook6").apply(rec) end) end -- cpmap6: the few pieces added
+  pcall(function() require("src.colosseum.plus.polish.SunkStair6").apply(rec) end) -- cpmap6: stairs down that sink into the ground
+  return done
+end
+
 return M

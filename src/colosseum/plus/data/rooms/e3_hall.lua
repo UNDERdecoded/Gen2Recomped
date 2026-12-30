@@ -12,21 +12,22 @@ return {
   id = "plus:e3_hall",
   base = "S2_building_1F_2",
   visual = "S2_hallway_1",
-  discColl = { ceiling = 20, translucentFloors = true },
+  discColl = { ceiling = 20, translucentFloors = true, flight = "up" }, -- cpstair1: the north pit closed by a flight UP, as p1_hall (prologue/P1Stairs)
   -- the dark ground and rock ring round the building past its walls (prologue/P1Backdrop: no void for a free / zoomed-out camera)
-  backdrop = { kind = "dark", x0 = -70, z0 = -140, x1 = 70, z1 = 46 },
-  hide = { boxes = { { 17, -2, -43, 47, 18, -20 } } },
+  backdrop = { kind = "none", flight = "up", around = { kind = "dark", x0 = -70, z0 = -140, x1 = 70, z1 = 46 } }, -- cpstair1: + the flight (the dark ground is now its `around`)
+  hide = { boxes = { { 17, -2, -43, 47, 18, -20 },
+    { -21.5, -1, -131, 1.2, 12, -102.2 }, { -12.7, -1, -138.95, 5.4, 16, -136 } } }, -- cpstair1: the pit's railing, the wall box behind the steps
   title = "SNAGEM HIDEOUT",
-  entries = { { 2, 0, 30, 180 }, { -2, 0, -100, 0 }, { 50, 0, -58, 270 }, { -56, 0, -58, 90 } },
+  entries = { { 2, 0, 30, 180 }, { -7, 0, -96, 0 }, { 50, 0, -58, 270 }, { -56, 0, -58, 90 } }, -- cpstair1: 2 = the foot of the flight (was -2, -100)
   doors = {
     { id = "out_s", x = 2, y = 0, z = 41, r = 9, to = { room = "S2_out_2", entry = 1, at = { 0, 82, 0 } } },
-    { id = "up_n", x = -7, y = -4, z = -122, r = 9, h = 16, to = { room = "plus:e3_office", entry = 1 }, when = { flag = "e3.crates" } },
+    { id = "up_n", x = -10.3, y = 14, z = -127, r = 11, h = 12, to = { room = "plus:e3_office", entry = 1 }, when = { flag = "e3.crates" } }, -- cpstair1: some five steps up (was the pit's edge)
     { id = "to_vault", x = 62, y = 0, z = -58, r = 6, to = { room = "plus:e3_vault", entry = 1 }, when = { flag = "e3.vault_open" } },
     { id = "to_dig", x = -66, y = 0, z = -58, r = 6, to = { room = "plus:e3_dig", entry = 1 }, when = { flag = "e3.dig_open" } },
   },
   obstacles = {
-    -- P1: crates of new plate nailed shut across the north corridor below the stair (FIGHTING; the RANGERS' loan)
-    { id = "e3_crates", kind = "type", thing = "heavy_crate", x = -2, y = 0, z = -110, f = 0, w = 34, d = 10, flag = "e3.crates",
+    -- P1: crates of new plate nailed shut across the foot of the stair (FIGHTING; the RANGERS' loan)
+    { id = "e3_crates", kind = "type", thing = "heavy_crate", x = -10, y = 0, z = -99, f = 0, w = 20, d = 9, flag = "e3.crates", -- cpstair1 (was -2, -110, 34 x 10: inside the new flight)
       look = "e3.crates_look", hint = "e3.crates_hint", solvedLine = "e3.crates_solved", doneLook = "e3.crates_done" },
   },
   npcs = {

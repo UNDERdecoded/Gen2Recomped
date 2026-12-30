@@ -73,7 +73,8 @@ local function mix3(a, b, t) return { lerp(a[1], b[1], t), lerp(a[2], b[2], t), 
 
 function M.blend(a, b, t)
   if t >= 1 or a == b then return b end
-  local out = { lights = {} }
+  local out = { lights = {}, fog = a.fog and b.fog and mix3(a.fog, b.fog, t) or b.fog, -- (fog: bwlight2)
+    clear = a.clear and b.clear and mix3(a.clear, b.clear, t) or b.clear } -- bwlight3
   for i = 1, 4 do
     local p, q = a.lights[i], b.lights[i]
     -- (which lights are on changes at once, 0x021A09F6)
@@ -92,7 +93,11 @@ end
 
 -- at(D, area, season, seconds) -> the light then: a template, or two mixed
 function M.at(D, area, season, now)
-  local member = M.memberOf(D, area, season)
+  return M.from(M.memberOf(D, area, season), D, season, now)
+end
+
+-- from(member, D, season, seconds): the same of a member in hand -- bwlight2
+function M.from(member, D, season, now)
   if not member or #member == 0 then return nil end
   local i, since = M.pick(member, D.hours, season, now)
   local t = member[i]
@@ -114,6 +119,19 @@ local function seconds()
   return s
 end
 
+-- A WEATHER BRINGS ITS OWN LIGHT: the member of /a/0/6/2 that its program
+-- loads (Gen5WeatherFx.LIGHT), whole, in the place of the area's: rain and mist
+-- take the sun away, a storm's sky is as dark at noon as at night. nil without
+-- weather, or in an import from before they were read. -- bwlight2
+function M.weatherMember(D, ow)
+  local id = ow and ow.gen5WeatherFx and ow.gen5WeatherFx.id
+  if not (id and D and D.weather) then return nil end
+  local Fx = require("src.world.Gen5WeatherFx")
+  if not Fx.active(ow) then return nil end
+  local member = D.weather[Fx.LIGHT[id] or -1]
+  return member and #member > 0 and member or nil
+end
+
 -- the light of the player's zone now; nil = none known, drawn as before
 local kept = {}
 function M.now()
@@ -129,12 +147,50 @@ function M.now()
   if not area then return nil end
   local season = require("src.render.Gen5Seasons").current()
   local now = seconds()
-  if kept.area == area and kept.season == season and kept.D == D and math.abs(now - kept.at) < 1 / 60 then return kept.light end
-  local light, index = M.at(D, area, season, now)
+  local sky = M.weatherMember(D, ow) -- bwlight2
+  if kept.area == area and kept.season == season and kept.D == D and kept.sky == sky and math.abs(now - kept.at) < 1 / 60 then return kept.light end
+  local light, index
+  if sky then light, index = M.from(sky, D, season, now) else light, index = M.at(D, area, season, now) end
+  -- the weather's light comes, and goes, in 60 field frames (0x021A0590 / 0x021A05D8) -- bwlight2
+  local turn = kept.turn
+  if kept.area ~= area or kept.D ~= D then turn = nil
+  elseif kept.sky ~= sky and kept.light then turn = { from = kept.light, at = now } end
+  if turn and light then
+    local t = (now - turn.at) / M.FADE
+    if t >= 0 and t < 1 then light = M.blend(turn.from, light, t) else turn = nil end
+  end
   -- a template that stands is one and the same table, so what was worked out
   -- from it is still good
-  kept = { area = area, season = season, D = D, at = now, light = light, index = index }
+  kept = { area = area, season = season, D = D, at = now, light = light, index = index, sky = sky, turn = turn }
   return light
+end
+
+-- sky() -> r, g, b (0..1): what stands behind everything, the template's clear
+-- colour: light blue by day, orange, violet at night, black indoors. The port
+-- left it black, seen from Skyarrow Bridge wherever the view rises above the
+-- sea. nil without the table. -- bwlight3
+function M.sky()
+  local l = M.now()
+  local c = l and l.clear
+  if not (c and c[1] and c[2] and c[3]) then return nil end
+  return c[1] / 31, c[2] / 31, c[3] / 31
+end
+
+-- period() -> 0 morning, 1 day, 2 evening, 3 night, 4 the small hours: the one
+-- the clock is in, by the season's hours; nil without the table. What a lamp's
+-- or a lighthouse's animation goes by (0x0218C08C: 0 1 2 3 3).  -- bwlight2
+local held = {}
+function M.period()
+  local D = M.data()
+  if not (D and D.hours) then return nil end
+  local season = require("src.render.Gen5Seasons").current()
+  local now = seconds()
+  if held.D == D and held.season == season and math.abs(now - held.at) < 0.5 then return held.period end
+  local h = D.hours[season] or D.hours[0]
+  local hour, p = now / 3600, 4
+  for k = 0, 3 do if hour >= h[k] then p = k end end
+  held = { D = D, season = season, at = now, period = p }
+  return p
 end
 
 -- whether the ground of `def` is lit this way at all (asked as a mesh is built)

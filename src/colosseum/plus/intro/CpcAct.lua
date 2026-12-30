@@ -33,11 +33,13 @@ local function smooth(a, b, x) local t = clamp((x - a) / (b - a), 0, 1); return 
 -- run = the placed walk's own numbers here (FollowStride: cad, swing, lift x the shared ones, gal = gallops from a lower pace)
 local BEAST = { gal = 4, swing = 1.2, cad = 0.85, lift = 1.2 }
 M.SPECIES = {
-  [243] = { run = BEAST }, [244] = { run = BEAST }, [245] = { run = BEAST }, -- RAIKOU, ENTEI, SUICUNE
+  [243] = { run = BEAST, home = 0.62, flat = 0.85 }, [244] = { run = BEAST }, [245] = { run = BEAST }, -- RAIKOU, ENTEI, SUICUNE -- cpcanim5: home, flat = CpcGrip's (paws near their own places, soles down)
   [229] = { run = { gal = 4, swing = 1.2, cad = 0.9, lift = 1.15 } }, -- HOUNDOOM
   -- head: the joint the head hangs on, where the followers' rig names none (a flyer's, a floater's)
   [145] = { head = 7 }, [380] = { head = 36 }, [384] = { head = 4, look = 0.6 }, [382] = { head = 56, look = 0.4 }, [251] = { head = 53 }, [385] = { head = 60, look = 0.8 },
-  [377] = { run = { swing = 1.25 } }, [378] = { run = { swing = 1.25 } }, -- REGIROCK, REGICE: short legs, long strides rather than a patter
+  [95] = { head = 12, look = 0.8 }, -- cpcanim5: ONIX (it only swayed)
+  [358] = { hang = { 18, 20, 21, 22, 23, 24 } }, -- cpcanim5: CHIMECHO's tail hangs straight down: it swings (M.apply), a turn about the vertical showed nothing
+  [377] = { run = { swing = 1.25 } }, [378] = { run = { swing = 1.25 }, feet = { { 9, 12 }, { 20, 23 } }, far = 0.55, lift = 0.36 }, -- REGIROCK, REGICE: short legs, long strides rather than a patter -- cpcanim5: feet = REGICE's two spikes, hip and point (the followers' rig finds only stubs), far = CpcGrip's
   [379] = { run = { swing = 1.35 }, arm = 0.45 }, -- REGISTEEL: + its long arms, held out ahead, swing less
 }
 M.BREATH = { hz = 0.42, amp = 0.022 }
@@ -88,6 +90,14 @@ function M.setup(a)
   if not A.head and A.own.head and A.own.head <= sk.n then A.head = A.own.head end
   A.grip = require("src.colosseum.plus.intro.CpcGrip").new(A) -- cpcanim3: feet that hold the ground under the battle clips
   A.wing = require("src.colosseum.plus.intro.CpcWing").new(A, sk) -- cpcanim3: a flyer's own wing beat, a swimmer's stroke
+  local Sp = require("src.colosseum.plus.intro.CpcSerpent") -- cpcanim4: RAYQUAZA's body, laid on a curve of its own
+  if Sp.ON and idle then A.serp = Sp.new(A, sk, function() mesh:setPose(idle, 0) end) end
+  if A.grip and A.grip.flat and idle then -- cpcanim5: how each paw lies while it stands (its idle's first frame), for the flat soles
+    mesh:setPose(idle, 0)
+    for i = 1, #A.grip do local q = A.grip[i].q; local w = sk.world[q.foot]; A.grip[i].F = { w[1], w[2], w[3], 0, w[5], w[6], w[7], 0, w[9], w[10], w[11], 0 } end
+  end
+  local Fl = require("src.colosseum.plus.intro.CpcFlight5") -- cpcanim5: MEW, MEWTWO, LATIAS, LATIOS lie into their flight
+  if Fl.ON then A.fly5 = Fl.new(A, sk) end -- cpcanim5
   M.stats.rigs = M.stats.rigs + 1
   return A
 end
@@ -114,6 +124,8 @@ local function reset(A)
   A.ly, A.lp, A.idleW = 0, 0, 1
   if A.wing then require("src.colosseum.plus.intro.CpcWing").reset(A.wing) end -- cpcanim3
   if A.grip then require("src.colosseum.plus.intro.CpcGrip").reset(A.grip) end -- cpcanim3
+  if A.serp then require("src.colosseum.plus.intro.CpcSerpent").reset(A.serp) end -- cpcanim4
+  if A.fly5 then require("src.colosseum.plus.intro.CpcFlight5").reset(A.fly5) end -- cpcanim5
   local v = A.g.v2
   if A.legged and v then
     v.tx, v.w, v.amp, v.rest, v.turn, v.acc, v.slope, v.drop, v.mx, v.my = nil, 0, 0, true, 0, 0, 0, 0, nil, nil
@@ -160,8 +172,8 @@ end
 
 local function matrixOf(A, x, y, z, face, k)
   local B = A.g.v2.B
-  local w = Follow.matrix(x, y, z, face * 180 / pi, B[4], B[2], B[3], k, B[5], B[6], B[1] - (A.g.ground or A.rig.ground or 0), B[7], B[8], B[9])
-  return w
+  A.wBuf = A.wBuf or {} -- cpcanim4: one table a POKeMON (was a new one every frame)
+  return Follow.matrix(x, y, z, face * 180 / pi, B[4], B[2], B[3], k, B[5], B[6], B[1] - (A.g.ground or A.rig.ground or 0), B[7], B[8], B[9], A.wBuf) -- cpcanim4
 end
 
 -- before the pose is drawn: step the state. spec.step (a runner: the shot's track) = { x, y, z, face (rad), v (u/s), jy (leap
@@ -252,6 +264,11 @@ function M.before(pl, a, spec, k, w0)
       if A.wing.w > 0.02 then A.rateK = 1 - 0.7 * A.wing.w end -- (the hover's own flap rests under it)
     end
   end
+  if A.serp then -- cpcanim4 (its pod and the rooms keep the coil)
+    local sh = pl.shot and pl:shot()
+    require("src.colosseum.plus.intro.CpcSerpent").step(A.serp, x, y, z, dt, om, role, not sh or sh.id == "manifest", spec.hold ~= nil, sh and tostring(sh.id):find("_chase", 1, true) ~= nil)
+  end
+  if A.fly5 then require("src.colosseum.plus.intro.CpcFlight5").step(A.fly5, x, y, z, H, dt, om, role, spec.hold ~= nil or spec.ground and A.legged and spec.pos[2] < 1) end -- cpcanim5
   if not r and A.stream then A.stream = A.stream * exp(-3 * dt) end
   local v = A.g.v2
   if A.legged and (spec.ground or r) and v then
@@ -381,6 +398,8 @@ function M.apply(sk, A)
     if A.gripped then Gp.apply(sk, A.grip) end
   end
   if A.wing and A.wing.w > 0.01 then require("src.colosseum.plus.intro.CpcWing").apply(sk, rig, A.wing, Stride.G, turnAt, A.H) end -- cpcanim3
+  if A.serp and A.serp.w > 0.01 then require("src.colosseum.plus.intro.CpcSerpent").apply(sk, rig, A.serp, Stride.G) end -- cpcanim4
+  if A.fly5 and A.fly5.w > 0.01 then require("src.colosseum.plus.intro.CpcFlight5").apply(sk, rig, A.fly5, Stride.G, turnAt) end -- cpcanim5
   local br = -cos(TAU * A.br) -- (-1 out .. 1 in)
   local amp = M.BREATH.amp * (1 + 1.6 * A.effort) * (own.breath or 1) * (A.limp and 2.2 or 1) -- (held in a pod, a cage, on the ground: the breath is all that moves)
   if A.limp and A.low then turnAt(sk, rig, A.chest or A.head, 1, -amp * br); return A.gripped or A.chest ~= nil or A.head ~= nil end -- (phones: the sixteen in their pods only breathe)
@@ -393,7 +412,15 @@ function M.apply(sk, A)
     turnAt(sk, rig, A.head, 1, 0.7 * amp * br - (A.chest and 0.75 or 1) * A.lp + A.hp)
     turnAt(sk, rig, A.head, 2, cy * A.ly + A.hy)
   end
-  local tl = A.tail
+  local hg = own.hang -- cpcanim5: a tail that hangs down swings from its root, each piece a little later
+  if hg and require("src.colosseum.plus.intro.CpcFlight5").ON then
+    for i = 1, #hg do
+      local p = TAU * A.sw * 2 - 0.5 * i
+      turnAt(sk, rig, hg[i], 3, 0.045 * (1 + 0.35 * i) * sin(p) * (own.tail or 1))
+      turnAt(sk, rig, hg[i], 1, 0.030 * (1 + 0.35 * i) * sin(p * 0.7 + 1.1) * (own.tail or 1) + 0.12 * A.tp)
+    end
+  end
+  local tl = not hg and A.tail -- cpcanim5
   if tl and tl[1] and A.code ~= "s" and A.code ~= "f" then
     local n = #tl
     local an = Stride._angs
@@ -413,7 +440,8 @@ function M.matrix(A, spec, w0)
   if s < 0.002 then return w0 end
   if spec.reflection then m = { -m[1], m[2], m[3], m[4], m[5], -m[6], -m[7], -m[8], -m[9], m[10], m[11], m[12], 0, 0, 0, 1 } end -- (upside down under y = 0, turned as the shot's own reflection)
   if s > 0.998 then return m end
-  local o = {}
+  A.oBuf = A.oBuf or {} -- cpcanim4
+  local o = spec.reflection and {} or A.oBuf -- cpcanim4 (was: {})
   for i = 1, 12 do o[i] = w0[i] + (m[i] - w0[i]) * s end
   o[13], o[14], o[15], o[16] = 0, 0, 0, 1
   return o

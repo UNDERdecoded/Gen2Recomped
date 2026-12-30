@@ -44,6 +44,12 @@ local Surf = {}
 Surf.status = {}
 Surf.stats = { binds = 0, env = 0, store = 0, runtime = 0, te = 0, wrapFix = 0, frame = 0 }
 Surf.lastStats = {}
+-- cpmodel6: the relief's depth is counted in texels, so a face with few texels on it (a small patch of picture stretched wide, a sheet of paper
+-- on a floor, a lamp shade whose corners all read one spot) was pushed whole units back and vanished behind whatever stands or lies behind it.
+-- What is WRITTEN to the depth buffer goes no deeper than this many units (the picture's own shift is as before); 60000 = the old way.
+-- MEASURED (1146 library pieces, 22 disc rooms): 1, 0.25 and even 0.1 still ate signs' stripes, windows, boards and papers laid 0.01 - 0.2 over a surface
+Surf.SINK_MAX = 0.005
+Surf.DEPTHW4 = true -- hitch1: write that depth at all (false: a shader that leaves the depth alone lets the GPU skip hidden pixels by itself)
 Surf.DEPTH_TEXELS = 2.0 -- full height = this many ORIGINAL texels deep at SURFACE DEPTH 100 %
 
 -- ---- the shader text ---------------------------------------------------------------------------
@@ -73,6 +79,16 @@ uniform vec4 ngRelSun;
 uniform vec4 ngProjZ;
 uniform vec4 ngProjW;
 uniform float ngSurfZK;
+uniform float ngPomQuick; // droid604 (droid606: 2 = + steps that cannot change anything are left out)
+uniform float ngCut606; // droid606: a cut-out part: a texel under this alpha is thrown away in the end (-1 = no such part)
+//HOLES606-DECL
+float ngHit606 = -1.0; // droid606: ngSurfPrep's results for ngSurfPrep2
+float ngTpw606 = 1.0;
+vec3 ngNf606 = vec3(0.0, 0.0, 1.0);
+vec3 ngGu606 = vec3(0.0);
+vec3 ngGv606 = vec3(0.0);
+// droid606: does any pixel of the 2 x 2 block say 1? (the block's pixels take their slopes from each other)
+bool ngAny606(float v) { v += abs(dFdx(v)); v += abs(dFdy(v)); return v > 0.5; }
 float ngSurfDz = 0.0;
 vec2 ngSurfUV = vec2(0.0);
 vec3 ngSurfGU = vec3(1.0, 0.0, 0.0);
@@ -144,7 +160,8 @@ vec2 ngSurfPrep(vec2 uv, vec3 P, vec3 dp1, vec3 dp2, vec2 du1, vec2 du2)
     vec3 gu = (r1 * du1.x + r2 * du2.x) / det;
     vec3 gv = (r1 * du1.y + r2 * du2.y) / det;
     float tpw = 0.5 * (length(gu) * ngSurfSize.x + length(gv) * ngSurfSize.y);
-    if (tpw < 1e-8) { return uv; }
+    // cpmodel6: a face whose corners all read one spot of the picture has no directions u and v: what is left is rounding noise. No relief there
+    if (tpw < 0.005) { ngSurfGU = vec3(0.0); ngSurfGV = vec3(0.0); return uv; }
     ngSurfGU = gu * ngSurfSize.x / tpw;
     ngSurfGV = gv * ngSurfSize.y / tpw;
     // level of detail: screen pixels per map texel, and the distance
@@ -152,7 +169,12 @@ vec2 ngSurfPrep(vec2 uv, vec3 P, vec3 dp1, vec3 dp2, vec2 du1, vec2 du2)
     ngSurfFade = smoothstep(0.12, 0.45, ppt) * (1.0 - smoothstep(1200.0, 2200.0, -P.z));
     vec2 huv = uv;
     float hitT = 0.0;
-    if (ngPomOn > 0.5 && ngSurfGate.x > 0.5) {
+    ngTpw606 = tpw; ngNf606 = Nf; ngGu606 = gu; ngGv606 = gv; ngHit606 = 0.0; // droid606
+    // droid606: far away and at grazing angles the depth has faded to nothing: no march (it moved the picture by 0)
+    bool flat606 = false;
+    if (ngPomQuick > 1.5 && ngPomOn > 0.5 && ngSurfGate.x > 0.5) { flat606 = !ngAny606(ngSurfFade * smoothstep(0.05, 0.3, max(dot(Nf, V), 0.0)) > 0.0 ? 1.0 : 0.0); }
+//HOLES606
+    if (ngPomOn > 0.5 && ngSurfGate.x > 0.5 && !flat606) {
         float NdV = max(dot(Nf, V), 0.0);
         // uv at the full depth along the view ray; faded at grazing angles
         float Dw = ngSurfDt * ngSurfFade * smoothstep(0.05, 0.3, NdV) / tpw;
@@ -173,6 +195,14 @@ vec2 ngSurfPrep(vec2 uv, vec3 P, vec3 dp1, vec3 dp2, vec2 du1, vec2 du2)
                 found = 1.0;
             }
             if (found < 0.5) { prevD = d; }
+            // droid604: the steps after the hit changed nothing. Left only when the whole 2 x 2 block has its hit: the
+            // neighbours' texture detail is worked out from each other
+            if (ngPomQuick > 0.5) {
+                float left = 1.0 - found;
+                left += abs(dFdx(left));
+                left += abs(dFdy(left));
+                if (left < 0.5) { break; }
+            }
         }
         if (found < 0.5) { hitT = 1.0; }
         huv = uv + dUV * hitT;
@@ -180,15 +210,36 @@ vec2 ngSurfPrep(vec2 uv, vec3 P, vec3 dp1, vec3 dp2, vec2 du1, vec2 du2)
 #ifdef NG_POMZ
         // round 6: the depth of the hit point (along the view ray) into the depth buffer
         {
-            float dv = hitT * Dw * cf;
+            float dv = min(hitT * Dw * cf, ngSurfZK); // cpmodel6: ngSurfZK = the deepest push in units (Surf.SINK_MAX), 0 = none
             vec3 P2 = P - V * (dv / max(NdV, 0.2));
             float z0 = dot(ngProjZ, vec4(P, 1.0)) / dot(ngProjW, vec4(P, 1.0));
             float z1 = dot(ngProjZ, vec4(P2, 1.0)) / dot(ngProjW, vec4(P2, 1.0));
-            ngSurfDz = 0.5 * (z1 - z0) * ngSurfZK;
+            ngSurfDz = 0.5 * (z1 - z0); // cpmodel6 (was x ngSurfZK)
         }
 #endif
+        ngHit606 = hitT; // droid606
+    }
+    return huv;
+}
+// droid606: the rest, once the texel under the displaced point is known to stay (was the end of ngSurfPrep)
+void ngSurfPrep2(vec2 huv)
+{
+    if (ngHit606 < 0.0) { return; } // (no surface frame: ngSurfPrep gave up)
+    float hitT = ngHit606;
+    float tpw = ngTpw606;
+    vec3 Nf = ngNf606;
+    vec3 V = ngSurfV;
+    vec3 gu = ngGu606;
+    vec3 gv = ngGv606;
+    if (ngPomOn > 0.5 && ngSurfGate.x > 0.5) {
         // self-shadow: from the hit point up towards the key light
-        if (ngPomOn > 1.5) {
+        // (droid606: nothing stands above a pixel that did not sink; a face turned away from the light has none either)
+        bool need606 = true;
+        if (ngPomQuick > 1.5 && ngPomOn > 1.5) {
+            vec3 L6 = ngRelMode.x < 0.99 ? ngRelLight(Nf, V) : (ngRelSun.w > 0.5 ? ngRelSun.xyz : ngKeyDir);
+            need606 = ngAny606((hitT > 0.0 && dot(Nf, L6) > 0.0) ? 1.0 : 0.0);
+        }
+        if (ngPomOn > 1.5 && need606) {
             vec3 L = ngRelMode.x < 0.99 ? ngRelLight(Nf, V) : (ngRelSun.w > 0.5 ? ngRelSun.xyz : ngKeyDir);
             float NdL = dot(Nf, L);
             vec2 lUV = vec2(dot(gu, L), dot(gv, L)) / max(NdL, 0.2) * (ngSurfDt * ngSurfFade / tpw);
@@ -210,7 +261,6 @@ vec2 ngSurfPrep(vec2 uv, vec3 P, vec3 dp1, vec3 dp2, vec2 du1, vec2 du2)
     float hb = Texel(ngSurfMap, huv, 3.0).a;
     float hh = Texel(ngSurfMap, huv).a;
     ngSurfCav = clamp(1.0 - max(hb - hh, 0.0) * 2.2 * ngSurfCavK * ngSurfGate.w, 0.4, 1.0);
-    return huv;
 }
 
 // baked (vertex-lit) surfaces: the game's colour re-lit by the normal map
@@ -256,6 +306,30 @@ vec3 ngSurfDebugCol(vec3 N, vec3 col)
 }
 ]]
 
+-- droid606: the hole map (GfxHoles606), asked before the march: how far can the march carry this pixel (L6, texels), how many texels a
+-- pixel can the picture then be read at (S6), so how far from here (D6) - and nothing there: gone with its block. The map sits in the
+-- first extra layer's place (gxlTex0): a part with layers never asks, and a phone has no picture slot to spare.
+Surf.HOLES_DECL = "uniform vec2 ngHole606; // droid606: 1 = the part's picture has a hole map (GfxHoles606), its width\n"
+Surf.HOLES = [[
+    if (ngHole606.x > 0.5) {
+        float L6 = 0.0;
+        if (ngPomOn > 0.5 && ngSurfGate.x > 0.5 && !flat606) {
+            float N6 = max(dot(Nf, V), 0.0);
+            vec2 o6 = vec2(dot(gu, V), dot(gv, V)) / max(N6, 0.2) * (ngSurfDt * ngSurfFade * smoothstep(0.05, 0.3, N6) / tpw);
+            L6 = min(length(o6 * ngSurfSize), 3.0 * ngSurfDt) * ngHole606.y / min(ngSurfSize.x, ngSurfSize.y);
+        }
+        float S6 = max(length(du1), length(du2)) * ngHole606.y + 1.25 * L6 + 0.1;
+        float D6 = 1.05 * L6 + 0.71 * S6 + 0.1;
+        vec4 h6 = Texel(gxlTex0, uv);
+        float some6 = 1.0;
+        if (S6 <= 2.0 && D6 <= 3.0) { some6 = h6.r; }
+        else if (S6 <= 4.0 && D6 <= 6.0) { some6 = h6.g; }
+        else if (S6 <= 8.0 && D6 <= 10.0) { some6 = h6.b; }
+        else if (S6 <= 16.0 && D6 <= 17.0) { some6 = h6.a; }
+        if (!ngAny606(some6)) { discard; }
+    }
+]]
+
 -- in baseEffect, before the albedo is read: the parallax displaces buv
 Surf.PARALLAX = [[
     {
@@ -268,6 +342,9 @@ Surf.PARALLAX = [[
         ngSurfDet = sign(dot(sdp1, cross(sdp2, normalize(-sP))));
         if (ngSurfOn > 0.5 && ngOn > 0.5 && sphereBase < 0.5) {
             buv = ngSurfPrep(buv, sP, sdp1, sdp2, sdu1, sdu2);
+            // droid606: a hole in a cut-out card (the roads' grass: 19 of 20 runs) goes before the shadows and lights, with its block
+            if (ngCut606 > 0.0) { if (!ngAny606(step(ngCut606, Texel(tex, buv).a))) { discard; } }
+            ngSurfPrep2(buv);
         }
     }
     ngSurfUV = buv;
@@ -324,7 +401,10 @@ function Surf.patch(src)
   end
   if not src:find("vec4 ngAux", 1, true) then status.core = "no ngAux (GfxShaders older than round 5)"; return src, status end
   local hasTe = p:find("uniform float texMapOn", 1, true) ~= nil
-  sub("decl", pDecl, esc(Surf.DECL) .. "%0")
+  local decl = Surf.DECL -- droid606
+  do local holes = p:find("uniform Image gxlTex0;", 1, true) ~= nil
+    decl = decl:gsub("//HOLES606%-DECL\n", function() return holes and Surf.HOLES_DECL or "" end, 1):gsub("//HOLES606\n", function() return holes and Surf.HOLES or "" end, 1) end
+  sub("decl", pDecl, esc(decl) .. "%0")
   local par = Surf.PARALLAX
   if hasTe and p:find("texUV = buv;", 1, true) then par = par .. "    texUV = buv;\n" end
   sub("parallax", pTexel, "\n" .. esc(par) .. "%1")
@@ -377,7 +457,7 @@ function Surf.frameState(st, eff, caps)
   -- round 6
   s.relMode = Surf.REL_MODE[eff.ngReliefLight or "sun"] or Surf.REL_MODE.key
   s.sun = (eff.ngReliefLight or "sun") == "sun"
-  s.pomz = (s.on and s.pom > 0 and eff.ngPomDepth ~= false) and true or false
+  s.pomz = (s.on and s.pom > 0 and eff.ngPomDepth ~= false and (Surf.DEPTHW4 or Surf.SINK_MAX > 0.05)) and true or false -- hitch1: DEPTHW4
   s.mat = st.ng and eff.ngMaterials ~= false
   s.water = st.ng and (eff.ngWater or "ssr") or "off"
   s.char = st.ng and (eff.ngCharDetail or "sheen") or "off"
@@ -385,6 +465,7 @@ function Surf.frameState(st, eff, caps)
 end
 
 local GATE_ALL = { 1, 1, 1, 1 }
+local HOLE0 = { 0, 1 } -- droid606
 
 function Surf.sendFrame(sh, st)
   if Surf.sendCache then Surf.sendCache[sh] = nil end -- ngdefault2: raw sends below: the per-part send cache starts over
@@ -398,6 +479,9 @@ function Surf.sendFrame(sh, st)
     if h then sh:send(name, ...) end
   end
   send("ngPomOn", s.on and s.pom or 0)
+  send("ngPomQuick", require("src.colosseum.render.gfx.GfxScene64").QUICK and (Surf.QUICK606 and 2 or 1) or 0) -- droid604; droid606: 2
+  send("ngCut606", -1) -- droid606 (per part: Surf.bind)
+  send("ngHole606", HOLE0) -- droid606
   send("ngPomSteps", s.steps or 12)
   send("ngPomShSteps", (s.steps or 12) >= 16 and 8 or 6)
   send("ngSurfNrmK", 1.0)
@@ -464,6 +548,8 @@ local function sv(sh, c, name, n, a, b, x, y) -- a vec2 / vec3 / vec4 of numbers
   pcall(sh.send, sh, name, o)
 end
 Surf._s1, Surf._sv, Surf._cacheOf = s1, sv, cacheOf -- (tests)
+local Bind607 = require("src.colosseum.render.gfx.GfxBind607") -- droid607: a part's answers, kept
+Bind607.Surf = Surf
 local mods = {} -- ngdefault2: modules looked up once (require per part cost time with JIT off)
 local function mod(name) local m = mods[name]; if not m then m = require(name); mods[name] = m end; return m end
 
@@ -483,6 +569,17 @@ function Surf.plusDepthK(st, vote)
   return math.max(0.05, k)
 end
 
+-- droid606: the alpha a texel of this part needs to be drawn at all (CmdlMesh's alphaCut, a hair less), -1 = not asked: a picture without
+-- holes, a part whose alpha is not its texel's (mask, extra layers, ALPHAMAP NONE). The material can only lower the alpha.
+Surf.QUICK606 = true
+Surf.CUT606 = true
+Surf.HOLES606 = true
+function Surf.cutOf(p, img)
+  if not (Surf.CUT606 and p and img) or p.mask or p.layers or p.noTexAlpha or (type(p.src) == "table" and (p.src.noTexAlpha or p.src.mask or p.src.layers)) then return -1 end
+  if mod("src.colosseum.render.gfx.GfxDroid60").solid[img] then return -1 end
+  if p.translucent then return (p.alphaCut and math.min(p.alphaCut, 0.02) or 0.02) - 0.002 end
+  return 0.298
+end
 function Surf.bind(sh, img)
   local has = hasU[sh]
   if has == nil then
@@ -504,6 +601,9 @@ function Surf.bind(sh, img)
   local MC = mod("src.colosseum.render.gfx.GfxMatClass") -- ngdefault2
   local Pbr2 = mod("src.colosseum.render.gfx.GfxPbr2") -- ngdefault2
   local part = st and st.drawModel and MC.partFor(st, img) or nil
+  local B7 = Bind607.ON and part and s and st.ng and img and Bind607 or nil -- droid607: the answers kept with the part (GfxBind607)
+  local rec7, wrap7 = nil, false -- droid607
+  if B7 and B7.hit(sh, st, part, img, m, cacheOf(sh), lastBd) then return end -- droid607
   -- round 8: sky / backdrop models are drawn in the game's colour (GfxShaders ngShade's first line)
   local bd = (st and st.ng and Pbr2.backdrop(st, st.drawModel, Surf.isBackdrop)) and 1 or 0 -- pbr2: an XD room / stage is not a backdrop as a whole (its sky parts are: Sky23)
   if bd == 0 and st and st.ng then local S23 = package.loaded["src.colosseum.models.Sky23"]; if S23 and S23.cur and S23.cur.sky23 then bd = 1 end end -- xd23 sky: a sky / panorama PART of a room (models/Sky23.isSky) is a backdrop too: the game's colour, no light / fog / maps / SSR
@@ -513,6 +613,7 @@ function Surf.bind(sh, img)
   local P, Q, R = MC.uniforms(kind, st and st.eff)
   local g1, g2, g3, g4 = Q[3], Q[4], Q[2], 1 -- ngdefault2: the gate as four locals (was a new table per part)
   local sc = cacheOf(sh) -- ngdefault2
+  sc._r607, sc._p607, sc._v607 = nil, nil, nil -- droid607 (what follows may change what the shader holds)
   local charDraw = kind == "person" or kind == "pokemon"
   local vote
   if s and st.ng and img then
@@ -521,6 +622,7 @@ function Surf.bind(sh, img)
       local ws, wt = img:getWrap()
       pcall(m.nrm.setWrap, m.nrm, ws, wt)
       if m.orm then pcall(m.orm.setWrap, m.orm, ws, wt) end
+      wrap7 = true -- droid607
       stats.wrapFix = stats.wrapFix + 1
     end
     local wantMap = s.on and ((st.drawEnv and Q[2] > 0) or (charDraw and s.char ~= "off" and Q[2] > 0))
@@ -539,7 +641,8 @@ function Surf.bind(sh, img)
         local H = mod("src.colosseum.render.gfx.GfxHeight") -- ngdefault2: mod (was require)
         -- round 7: battle stage floors get the STAGE map (wider, softer grooves; more fine detail)
         local hk = charDraw and "detail" or ((st.look and st.look.stage and st.kind == "battle") and "stage" or "groove")
-        local rec = H.get(img, origW, hk, st.owner)
+        local rec, never7 = H.get(img, origW, hk, st.owner) -- droid607: never7
+        if not rec and not never7 then rec7 = "wait" end -- droid607: its map is on its way
         if rec then
           map, enc, mw, mh = rec.map, 1, rec.w, rec.h
           local ws, wt = img:getWrap()
@@ -589,7 +692,19 @@ function Surf.bind(sh, img)
     -- droid602: and what lies ON another surface with a depth pull (plus/zfight/ZBias: a runner, a mat, a band): its relief
     -- (hundreds of times the pull) sank it into the league lobby's polished floor, which showed through in patches
     if Surf.PULL_KEEPS_DEPTH and part and (part.zBias or 0) > 0 then zk = 0 end
-    s1(sh, sc, "ngSurfZK", zk)
+    s1(sh, sc, "ngSurfZK", zk * Surf.SINK_MAX) -- cpmodel6 (was zk: 1 = as deep as the picture's texels are wide)
+    if on == 1 then -- droid606 (read only where a surface map is on)
+      local cut6 = Surf.cutOf(part, img)
+      s1(sh, sc, "ngCut606", cut6)
+      local hole = cut6 > 0.29 and Surf.HOLES606 and part.sphere == 0 and mod("src.colosseum.render.gfx.GfxHoles606").of[img] or nil -- (0.298: the cut the map was made for)
+      if hole then pcall(sh.send, sh, "gxlTex0", hole.img) end
+      sv(sh, sc, "ngHole606", 2, hole and 1 or 0, hole and hole.w or 1)
+    end
+    if part and s and st.ng then -- droid604: what GfxScene64's depth-only pass must know of the part (water changes its own alpha: never there)
+      if kind == "water" then part.dt604 = false
+      elseif on == 1 and g1 > 0 and zk == 1 and (s.pom or 0) > 0 then local z4 = sc.ngSurfSize; part.dt604, part.dw604, part.dh604 = sc.ngSurfDt, z4[1], z4[2]
+      else part.dt604 = 0 end
+    end
     -- (GfxPbr6.sendDraw's four sends, cached: ngMatP / ngMatQ vec4, ngMatR float, ngVote vec3)
     sv(sh, sc, "ngMatP", 4, P[1], P[2], P[3], P[4])
     sv(sh, sc, "ngMatQ", 4, Q[1], Q[2], Q[3], Q[4])
@@ -597,6 +712,7 @@ function Surf.bind(sh, img)
     if vote then sv(sh, sc, "ngVote", 3, vote.light and 1 or 0, vote.tiled and 1 or 0, vote.dark and 1 or 0) else sv(sh, sc, "ngVote", 3, 0, 0, 0) end
     mod("src.colosseum.render.gfx.GfxPbr1").sendDraw(sh, st) -- pbr1: character draws (NPC brightness)
     mod("src.colosseum.render.gfx.GfxPbr3").sendDraw(sh, st, part) -- pbr3: the lights that can reach this part
+    if B7 then B7.keep(st, part, img, m, sc, bd, kind, on, on == 1 and sc.ngSurfMap or nil, rec7, wrap7, g1, g2, g3, g4, zk * Surf.SINK_MAX, P, Q, R, vote) end -- droid607
   end
   lastOn[sh] = on
   if s then Surf.stats.kinds = Surf.stats.kinds or {}; Surf.stats.kinds[kind] = (Surf.stats.kinds[kind] or 0) + 1 end

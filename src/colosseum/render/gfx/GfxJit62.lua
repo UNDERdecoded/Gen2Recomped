@@ -23,7 +23,8 @@ function M.install()
   if not jit.status() then M.stats.why = "compiler off"; return false end
   local ok, e = pcall(jit.opt.start, "maxtrace=" .. M.MAXTRACE, "maxmcode=" .. M.MAXMCODE)
   M.stats.ok, M.stats.why = ok, not ok and tostring(e) or nil
-  if ok then pcall(jit.flush) end -- (start clean: what was given up for want of room is compiled again)
+  if ok and not tostring(jit.arch):find("^arm") then pcall(jit.flush) end -- coordfix jittest: (ARM with GfxJitTest on: a flush gives the room reserved at start-up away)
+  -- (start clean: what was given up for want of room is compiled again)
   return ok
 end
 

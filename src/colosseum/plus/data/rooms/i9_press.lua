@@ -112,7 +112,7 @@ return {
   finds = {
     { id = "pr_f1", x = -254, z = 52, item = 69, n = 1, hidden = true },       -- PP UP (the gallery's dead end: FLASH)
     { id = "pr_f2", x = 250, z = 92, item = 19, n = 1 },                       -- FULL RESTORE (the conveyor head)
-    { id = "pr_f3", x = 120, z = -62, item = 37, n = 1 },                      -- MAX ELIXIR (the vat's nook)
+    { id = "pr_f3", x = 98, z = -42, item = 37, n = 1 },                       -- MAX ELIXIR (before the vat; cpmap5: was 120,-62, in the rock behind it)
   },
   doors = {
     { id = "to_seam", x = 0, y = 0, z = 300, r = 12, to = { room = "plus:i9_seam", entry = 2 } },

@@ -940,12 +940,17 @@ function M.update(st, f, dt)
   local cam = look.cam
   local p = f.player
   if cam and p then
-    local inside = not cam.zone or inZone(cam.zone, p.x, p.z)
+    -- cpmap5: cam.spots = { { x0, z0, x1, z1, dist?, pitch? }, ... }: places where the room's own framing puts something between the
+    -- eye and Wes (a captive over his head, spikes at the rim): framed for themselves while he stands there
+    local spot
+    if cam.spots then for i = 1, #cam.spots do local s = cam.spots[i]; if inZone(s, p.x, p.z) then spot = s; break end end end
+    local inside = spot ~= nil or ((cam.dist or cam.pitch) and (not cam.zone or inZone(cam.zone, p.x, p.z)))
     local k = min(1, dt * 1.6)
     if inside then
       if not lk.camSaved then lk.camSaved = { f.camDist, f.camPitch } end
-      if cam.dist then f.camDist = f.camDist + (cam.dist - f.camDist) * k end
-      if cam.pitch then f.camPitch = f.camPitch + (cam.pitch - f.camPitch) * k end
+      local wd, wp = spot and spot.dist or cam.dist, spot and spot.pitch or cam.pitch
+      if wd then f.camDist = f.camDist + (wd - f.camDist) * k end
+      if wp then f.camPitch = f.camPitch + (wp - f.camPitch) * k end
     elseif lk.camSaved then
       f.camDist = f.camDist + (lk.camSaved[1] - f.camDist) * k
       f.camPitch = f.camPitch + (lk.camSaved[2] - f.camPitch) * k
@@ -963,7 +968,10 @@ function M.update(st, f, dt)
 end
 
 -- ---- drawing -----------------------------------------------------------------------------------------------------
+local FX9 = require("src.colosseum.plus.fx.FieldFx") -- cpfxp1
 local function bill(v, x, y, z, rx, ry, rz, ux, uy, uz, s, r, g, b, a)
+  a = (a or 1) * FX9.nearK(x, y, z, s) -- cpfxp1: never over the whole picture when the camera is close
+  if a <= 0 then return end -- cpfxp1
   quad(v, { x - rx * s - ux * s, y - ry * s - uy * s, z - rz * s - uz * s, 0, 1, r, g, b, a },
     { x + rx * s - ux * s, y + ry * s - uy * s, z + rz * s - uz * s, 1, 1, r, g, b, a },
     { x + rx * s + ux * s, y + ry * s + uy * s, z + rz * s + uz * s, 1, 0, r, g, b, a },
@@ -1151,6 +1159,7 @@ local function vignetteImage()
   return vignette
 end
 function M.drawScreen(st, f, vw, vh)
+  do local W2 = package.loaded["src.colosseum.plus.legends.WeatherGpu2"]; if W2 then local ok, e = pcall(W2.late, vw, vh); if not ok then W2.stats.err = tostring(e) end end end -- cpfxp2: snow / rain / embers after the anti-aliasing (under the grade)
   -- legends12: the cutscene letterbox (plus/space/SpaceScene's bars) in the legends rooms (SpaceLook draws them only in its own)
   do local SS, SL = package.loaded["src.colosseum.plus.space.SpaceScene"], package.loaded["src.colosseum.plus.space.SpaceLook"]
     if SS and SS.drawScreen and not (SL and SL.state) then pcall(SS.drawScreen, nil, f, vw, vh) end end

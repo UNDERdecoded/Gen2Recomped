@@ -226,6 +226,15 @@ function M.build(f, def)
     for _, g in ipairs(so.gaps) do
       -- the porch runs into the dark (as the disc's doorways do): four strips, each darker
       local n = 4
+      if so.up then -- cpmap6: a way UP (polish/RoomLook6 `up`): four treads rising toward the light, a pale edge on each (they read as steps down before)
+        n = 0
+        for k = 0, 3 do
+          local za, zb, y, v = z1 + so.porch * k / 4, z1 + so.porch * (k + 1) / 4, 1.1 * (k + 1), 150 + 30 * k
+          M.face(bufs.floor, { g[1], y, za }, { 1, 0, 0 }, { 0, 0, 1 }, g[2] - g[1], zb - za, sf.tile, sf.tile / math.max(0.05, sf.aspect), sf.rect, { 0, 1, 0 }, { v, v, math.floor(v * 0.94) })
+          M.face(bufs.floor, { g[1], y + 0.08, za }, { 1, 0, 0 }, { 0, 0, 1 }, g[2] - g[1], 1.2, sf.tile, sf.tile / math.max(0.05, sf.aspect), sf.rect, { 0, 1, 0 }, { 255, 250, 226 })
+          M.face(bufs.floor, { g[1], y + 0.06, zb - 1.4 }, { 1, 0, 0 }, { 0, 0, 1 }, g[2] - g[1], 1.4, sf.tile, sf.tile / math.max(0.05, sf.aspect), sf.rect, { 0, 1, 0 }, { 84, 80, 74 })
+        end
+      end
       for k = 0, n - 1 do
         local v = math.floor(236 * (1 - k / n) ^ 1.6)
         M.face(bufs.floor, { g[1], 0, z1 + so.porch * k / n }, { 1, 0, 0 }, { 0, 0, 1 }, g[2] - g[1], so.porch / n, sf.tile, sf.tile / math.max(0.05, sf.aspect), sf.rect, { 0, 1, 0 }, { v, v, v })

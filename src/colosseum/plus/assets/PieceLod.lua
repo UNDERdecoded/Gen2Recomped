@@ -36,6 +36,9 @@ function M.attach(f, a, e, content)
   if not (content and content.models and content.models[id]) then return false end
   if MI.CPMODEL3 == false and tostring(content.models[id].file):find("_lod_cpm3", 1, true) then return false end -- cpmodel3: its far versions go with its switch
   if MI.CPMODEL4 == false and tostring(content.models[id].file):find("_lod_cpm4", 1, true) then return false end -- cpmodel4: the same for the fourth batch
+  if MI.CPMODEL5 == false and tostring(content.models[id].file):find("_lod_cpm5", 1, true) then return false end -- cpmodel5: the same for the fifth batch
+  if MI.CPMODEL6 == false and tostring(content.models[id].file):find("_lod_cpm6", 1, true) then return false end -- cpmodel6: the same for the sixth batch
+  if MI.CPMODEL7 == false and tostring(content.models[id].file):find("_lod_cpm7", 1, true) then return false end -- cpmodel7: the same for the seventh batch
   if MI.CPCMOD2 == false and MI.CPCMOD2_OLD(content.models[id].file) ~= content.models[id].file then return false end -- cpcmod2: the same for its pieces
   local far = MI.fieldModel(f, id, content)
   if not (far and far.mesh) then return false end

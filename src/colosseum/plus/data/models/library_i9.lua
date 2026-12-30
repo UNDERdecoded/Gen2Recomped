@@ -6,7 +6,7 @@ return {
   list = {
     { id = "lib_i9_orecart", file = "models/lib_i9_orecart.glb", title = "LIB-I9: riveted steel ore tub on a four-wheel bogie, heaped with red ore and gold crystal chunks" },
     { id = "lib_i9_orecart_empty", file = "models/lib_i9_orecart_empty.glb", title = "LIB-I9: the ore tub, empty" },
-    { id = "lib_i9_points", file = "models/lib_i9_points.glb", title = "LIB-I9: rail points lever (sleeper bed, quadrant, lever + counterweight, red target disc)" },
+    { id = "lib_i9_points", file = "models/lib_i9_points_cpm6.glb", title = "LIB-I9: rail points lever (sleeper bed, quadrant, lever + counterweight, red target disc)" }, -- cpmodel6
     { id = "lib_i9_timberset", file = "models/lib_i9_timberset_cpm4.glb", title = "LIB-I9: mine shoring set (splayed log posts, cap log, wedges, lagging boards)" }, -- cpmodel4
     { id = "lib_i9_lantern", file = "models/lib_i9_lantern_cpm4.glb", title = "LIB-I9: miner's lantern hung from a timber post" }, -- cpmodel4
     { id = "lib_i9_crystal_s", file = "models/lib_i9_crystal_s_cpm4.glb", title = "LIB-I9: gold light-crystal cluster, small" }, -- cpmodel4
@@ -14,8 +14,8 @@ return {
     { id = "lib_i9_crystal_l", file = "models/lib_i9_crystal_l_cpm4.glb", title = "LIB-I9: gold light-crystal cluster, large" }, -- cpmodel4
     { id = "lib_i9_spire", file = "models/lib_i9_spire.glb", title = "LIB-I9: tall gold light-crystal floor spire" },
     { id = "lib_i9_scar", file = "models/lib_i9_scar.glb", title = "LIB-I9: a harvested crystal scar (grey stumps cut flat, drill holes)" },
-    { id = "lib_i9_prism", file = "models/lib_i9_prism.glb", title = "LIB-I9: rotatable prism mount (tripod, turntable, crystal pane)" },
-    { id = "lib_i9_sunlens", file = "models/lib_i9_sunlens.glb", title = "LIB-I9: the sunshaft lens (stone collar, brass ring, great lens)" },
+    { id = "lib_i9_prism", file = "models/lib_i9_prism_cpm6.glb", title = "LIB-I9: rotatable prism mount (tripod, turntable, crystal pane)" }, -- cpmodel6
+    { id = "lib_i9_sunlens", file = "models/lib_i9_sunlens_cpm6.glb", --[[ cpmodel6 ]] title = "LIB-I9: the sunshaft lens (stone collar, brass ring, great lens)" },
     { id = "lib_i9_seal", file = "models/lib_i9_seal.glb", title = "LIB-I9: crystal seal door (iron disc in a stone arch), dark" },
     { id = "lib_i9_seal_lit", file = "models/lib_i9_seal_lit.glb", title = "LIB-I9: crystal seal door, lit gold" },
     { id = "lib_i9_rig", file = "models/lib_i9_rig.glb", title = "LIB-I9: Cipher harvest rig (rail bogie, clamp arm, drill head)" },

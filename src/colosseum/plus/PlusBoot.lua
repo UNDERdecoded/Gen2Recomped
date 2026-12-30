@@ -75,6 +75,7 @@ function M.newSession(host, req, opts)
   pcall(function() require("src.colosseum.plus.hm.HmItems").install() end)
   pcall(function() require("src.colosseum.plus.items.PlusItems").install(self) end) -- items: + rows (LINK CORD, rods), REPELs / flutes / ESCAPE ROPE, fishing, + evolutions, placement (plus/items)
   pcall(function() require("src.colosseum.plus.bag.BagUpgrade").install(self) end) -- cpbag1: pocket sizes in a + run (the disc's, full = to the PC) + the BAG UPGRADES crafted at a WORKBENCH (plus/bag)
+  pcall(function() require("src.colosseum.plus.outpost.OutpostGoods1").install(self) end) -- ocraft1: the SUPPLIES tab - bag items, TMs and our KEY ITEMS made at a WORKBENCH (after BagUpgrade: it asks its pocket sizes; outpost/OutpostGoods1)
   pcall(function() require("src.colosseum.plus.weather.Weather").install(self) end) -- weather: wind-blown sand, dust bunnies, area sandstorms (plus/weather)
   pcall(function() require("src.colosseum.plus.desert.DesertStorm").install(self) end) -- desert: the deep desert's storm wall, the DUST GOGGLES (plus/desert)
   pcall(function() require("src.colosseum.plus.ice.IceRegion").install(self) end) -- ice: THE NORTHREACH - the road north from Agate, snow, ice, blizzards, aurora (plus/ice)
@@ -120,6 +121,7 @@ function S:update(dt)
       if not okS then self.startDone = true; self:toast("COLOSSEUM+ start: " .. tostring(errS), 8) end
     end
   end
+  pcall(function() require("src.colosseum.plus.assets.GlbStore4").tick(self, f) end) -- hitch1: our own models converted in the background, once (assets/GlbStore4)
   self.runner:update(dt)
   do local PR = package.loaded["src.colosseum.plus.prologue.Prologue"]; if PR then pcall(PR.tick, self, f, dt) end end -- plus17: the prologue's first scene, card and hand-off to the opening
   self.field:update(dt)
@@ -213,6 +215,7 @@ end
 
 function S:quit()
   pcall(function() self.saveRules:quit() end)
+  do local G4 = package.loaded["src.colosseum.plus.assets.GlbStore4"]; if G4 then pcall(G4.stop) end end -- hitch1: the converting worker ends with the session
   Save.deactivate()
   if M.active == self then M.active = nil end
   pcall(function() require("src.colosseum.QuitMem1").release(self.host, self) end) -- cpqmem1: the + modules' M.session / install-time refs to this session let go

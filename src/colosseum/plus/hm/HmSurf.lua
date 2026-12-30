@@ -130,12 +130,43 @@ function M.entryPoint(o, px, pz, facing)
 end
 
 -- ---- run time --------------------------------------------------------------------------------------
+-- droid606: this runs every frame (road R4: 232 obstacles). FAST606: the list of last time is handed out again while every row still
+-- says what the obstacles say (nobody writes to it); a pool too far away for walking into it is passed over by its bounding box
+M.FAST606 = true
+local defs606 = setmetatable({}, { __mode = "k" })
 local function waterDefs(st)
+  if M.FAST606 and st then -- droid606
+    local old, n, same = defs606[st], 0, true
+    if old then
+      for _, o in ipairs(st.list or {}) do
+        if o.kind == "water" or o.kind == "deep" then
+          n = n + 1
+          local w = old[n]
+          if not (w and w.o == o and w.kind == o.kind and w.x == o.x and w.z == o.z and w.def == o.def and w.r == (o.def.r or 24)) then same = false; break end
+        end
+      end
+      if same and old[n + 1] == nil then return old end
+    end
+  end
   local out = {}
   for _, o in ipairs(st and st.list or {}) do if o.kind == "water" or o.kind == "deep" then out[#out + 1] = { kind = o.kind, x = o.x, z = o.z, r = o.def.r or 24, def = o.def, o = o } end end
+  if M.FAST606 and st then defs606[st] = out end -- droid606
   return out
 end
 M.waterDefs = waterDefs
+-- droid606: is (x, z) certainly further than `reach` from this pool's water? (its outline's box; a plain pool: its circle)
+local box606 = setmetatable({}, { __mode = "k" })
+function M.farFrom(w, x, z, reach)
+  local P = w.def and w.def.poly
+  if not P then local r = (w.r or 24) + reach; return (x - w.x) ^ 2 + (z - w.z) ^ 2 > r * r end
+  local b = box606[P]
+  if not (b and b[5] == #P) then
+    b = { math.huge, math.huge, -math.huge, -math.huge, #P }
+    for i = 1, #P do local q = P[i]; b[1], b[2], b[3], b[4] = math.min(b[1], q[1]), math.min(b[2], q[2]), math.max(b[3], q[1]), math.max(b[4], q[2]) end
+    box606[P] = b
+  end
+  return x < b[1] - reach or x > b[3] + reach or z < b[2] - reach or z > b[4] + reach
+end
 
 -- the pools block on foot (one circle collider each, on the obstacle state's collision)
 -- (user feedback: Wes walked on the water's rim - the collider now covers the whole drawn pool and its rim;
@@ -160,8 +191,9 @@ function M.bump(session, f, st, dt)
   local moving = (f.speed or 0) > 0 or (M.lastBX and ((p.x - M.lastBX) ^ 2 + (p.z - M.lastBZ) ^ 2) > 0) or false
   M.lastBX, M.lastBZ = p.x, p.z
   local near
+  local reach606 = 2 + M.BLOCK_PAD + (p.radius or 4) -- droid606: (near = d < 1.5 below)
   for _, w in ipairs(waterDefs(st)) do
-    if w.kind == "water" then
+    if w.kind == "water" and not (M.FAST606 and M.farFrom(w, p.x, p.z, reach606)) then -- droid606
       local d = M.distTo(w, p.x, p.z) - M.BLOCK_PAD - (p.radius or 4)
       local bearing = math.deg(math.atan2(w.x - p.x, w.z - p.z))
       if w.def and w.def.poly then -- kyogre2: an outline pool: the water just ahead of Wes, not its centre

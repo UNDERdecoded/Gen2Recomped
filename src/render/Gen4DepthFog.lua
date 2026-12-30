@@ -89,6 +89,14 @@ function F.current()
   return raw and F.WEATHERS[raw] or nil
 end
 
+-- a camera's near plane. An import of Black / White from before it was read
+-- says 16 on every record, through which no weather's fog ever showed; it is 1
+-- on 34 of the 38 (Gen5Field)  -- bwlight2
+local function nearOf(cam)
+  if cam and cam.family == "bw" and cam.near == 16 then return 1 end
+  return cam and cam.near
+end
+
 -- begin(ground, mode, a, b): fog the draws that follow.  `mode` says how the
 -- pass's depth turns back into eye distance:
 --   1  linear:       D = a + ndcZ * b          (the live field pass)
@@ -100,7 +108,7 @@ function F.begin(ground, mode, a, b)
   local cam = ground and ground.camera
   if not (row and cam) then Gen4Model.depthFog = nil; return end
   -- (a gym's row may carry the clipping its init sets, Camera_SetClipping)
-  local near, far = tonumber(row.near or cam.near) or 150, tonumber(row.far or cam.far) or 900
+  local near, far = tonumber(row.near or nearOf(cam)) or 150, tonumber(row.far or cam.far) or 900
   Gen4Model.depthFog = {
     a = { mode, a, b, cam.projection == "orthographic" and 1 or 0 },
     b = { near, far, row.offset, 1024 / 2 ^ row.slope },
@@ -122,7 +130,7 @@ function F.density(row, ground, eye)
   local step = tonumber(row.step) or 4
   if row.flat then return math.min(1, row.flat / 127) end
   local cam = ground and ground.camera or {}
-  local n, f = tonumber(row.near or cam.near) or 150, tonumber(row.far or cam.far) or 900
+  local n, f = tonumber(row.near or nearOf(cam)) or 150, tonumber(row.far or cam.far) or 900
   local d = tonumber(eye) or tonumber(cam.distance) or 667
   local dz
   if cam.projection == "orthographic" then

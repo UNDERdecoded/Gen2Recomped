@@ -756,8 +756,13 @@ function M.guard(conv, env)
           n = n + 1
           if n > M.GUARD_MAX_TEXTURES then st.capped = true; st.notes[#st.notes + 1] = "texture " .. t.name .. ": compared the first " .. M.GUARD_MAX_TEXTURES; break end
           st.textures = st.textures + 1
-          local okD, d = pcall(discRgba, env.cache, hash, rec)
-          if okD and d and #d >= w * h * 4 and thumbDiff(mine, thumb(d, w, h)) < 3 then
+          local th4 = env.thumbs4 and env.thumbs4[hash] -- hitch1: the worker (assets/GlbStore4) decodes each disc texture once for all models
+          if th4 == nil then
+            local okD, d = pcall(discRgba, env.cache, hash, rec)
+            th4 = okD and d and #d >= w * h * 4 and thumb(d, w, h) or false
+            if env.thumbs4 then env.thumbs4[hash] = th4 end
+          end
+          if th4 and thumbDiff(mine, th4) < 3 then -- hitch1
             return false, ("texture %s matches disc texture %s"):format(tostring(t.image or t.name), hash), st
           end
         end
@@ -819,19 +824,37 @@ M.CPMODEL3 = os.getenv("CPMODEL3OFF") ~= "1" -- cpmodel3: the third batch (files
 function M.CPMODEL3_OLD(file) return (tostring(file):gsub("_lod_cpm3%.glb$", ".glb"):gsub("_cpm3%.glb$", ".glb")) end -- cpmodel3
 M.CPMODEL4 = os.getenv("CPMODEL4OFF") ~= "1" -- cpmodel4: the fourth batch (files *_cpm4.glb) and its far versions; false / CPMODEL4OFF=1 = the older files, same ids and bounds
 function M.CPMODEL4_OLD(file) return (tostring(file):gsub("lib_sign_cells_cpm4%.glb$", "lib_sign_cells_cpm3.glb"):gsub("_lod_cpm4%.glb$", ".glb"):gsub("_cpm4%.glb$", ".glb")) end -- cpmodel4
+M.CPMODEL5 = os.getenv("CPMODEL5OFF") ~= "1" -- cpmodel5: the fifth batch (files *_cpm5.glb: the ORRE RAIL's car, the coast, the mine, the boards) and its far versions; false / CPMODEL5OFF=1 = the older files, same ids and bounds
+function M.CPMODEL5_OLD(file) return (tostring(file):gsub("_lod_cpm5%.glb$", ".glb"):gsub("_cpm5%.glb$", ".glb")) end -- cpmodel5
+M.CPMODEL6 = os.getenv("CPMODEL6OFF") ~= "1" -- cpmodel6: the sixth batch (files *_cpm6.glb: AERIE II's machines, the road gate, the observatory, the stall, the pylon + nine pieces whose blocks had lost their colour) and its far versions; false / CPMODEL6OFF=1 = the older files, same ids and bounds
+function M.CPMODEL6_OLD(file) return (tostring(file):gsub("_lod_cpm6b?%.glb$", ".glb"):gsub("_cpm6b?%.glb$", ".glb")) end -- cpmodel6 (6b: a second try under a new name)
+M.CPMODEL7 = os.getenv("CPMODEL7OFF") ~= "1" -- cpmodel7: the seventh and last batch (files *_cpm7.glb: the AERIE wreck's dais and debris, the statues' pedestals, the roads' scrub, rocks and trees) and its far versions; false / CPMODEL7OFF=1 = the older files, same ids and bounds
+function M.CPMODEL7_OLD(file) return (tostring(file):gsub("_lod_cpm7%.glb$", ".glb"):gsub("_cpm7%.glb$", ".glb")) end -- cpmodel7
 M.CPMODEL3_NEW = { lib_sign_dock = true, lib_sign_slides = true, lib_sign_cells = true, lib_sign_hall = true, lib_sign_tower = true } -- cpmodel3: pieces with no older file
 M.CPCMOD2 = os.getenv("CPCMOD2OFF") ~= "1" -- cpcmod2: the AERIE wreck's loose pieces (*_cc2.glb) + the THREE CROWNS perches (lib_perch*_cpw8.glb) and their far versions; false / CPCMOD2OFF=1 = the older files, same ids and bounds
 M.CPCMOD2_FILES = { ["models/lib_perch_cpw8.glb"] = "models/lib_perch_cpw3.glb", ["models/lib_perch_snow_cpw8.glb"] = "models/lib_perch_snow_cpw3.glb", ["models/lib_perch_storm_cpw8.glb"] = "models/lib_perch_storm_cpp2.glb", ["models/lib_perch_ember_cpw8.glb"] = "models/lib_perch_ember_cpp2.glb" } -- cpcmod2
 function M.CPCMOD2_OLD(file) file = tostring(file); return M.CPCMOD2_FILES[(file:gsub("_lod_cpw8%.glb$", "_cpw8.glb"))] or (file:gsub("_lod_cc2%.glb$", "_ci5.glb"):gsub("_cc2%.glb$", "_ci5.glb")) end -- cpcmod2
+M.convert4 = M.convert -- hitch1: (GlbStore4 asks whether another one was put in its place)
+M.STAT4 = true -- hitch1: a model used again in this session: its .glb is not read and hashed again while size and date are the same
 function M.prepare(def, env)
   env = env or {}
   local base = env.base or "src/colosseum/plus/data/"
   local file = (os.getenv("FOLIAGE2OFF") == "1" and M.FOLIAGE2_OLD[def.file]) or def.file -- foliage2
+  if not M.CPMODEL7 then file = M.CPMODEL7_OLD(file) end -- cpmodel7
+  if not M.CPMODEL6 then file = M.CPMODEL6_OLD(file) end -- cpmodel6
+  if not M.CPMODEL5 then file = M.CPMODEL5_OLD(file) end -- cpmodel5
   if not M.CPMODEL4 then file = M.CPMODEL4_OLD(file) end -- cpmodel4
   if not M.CPMODEL3 and not M.CPMODEL3_NEW[def.id] then file = M.CPMODEL3_OLD(file) end -- cpmodel3
   if not M.CPCMOD2 then file = M.CPCMOD2_OLD(file) end -- cpcmod2
   if not M.CPMODEL1 then file = M.CPMODEL1_OLD(file) end -- cpmodel1
   if not M.CPMODEL2 and not M.CPMODEL2_NEW[def.id] then file = M.CPMODEL2_OLD(file) end -- cpmodel2
+  local stat4 -- hitch1
+  if M.STAT4 and not env.readGlb and love and love.filesystem and love.filesystem.getInfo then
+    local okS, fi = pcall(love.filesystem.getInfo, base .. file)
+    stat4 = okS and fi and fi.modtime and fi.size and (base .. file .. "|" .. fi.modtime .. "|" .. fi.size) or nil
+    local h4 = stat4 and M.state.converted[def.id]
+    if h4 and h4.stat4 == stat4 and h4.opt == ("scale=%s loop=%s"):format(tostring(def.scale or 1), tostring(def.loop ~= false)) then h4.mtime = fi.modtime; return h4 end
+  end
   local glb = env.readGlb and env.readGlb(base .. file) or fsRead(base .. file) -- foliage2: file (was def.file)
   if not glb then return nil, { "missing " .. base .. tostring(file) } end -- foliage2
   local sha = M.sha1(glb)
@@ -866,6 +889,15 @@ function M.prepare(def, env)
       end
     end
   end
+  if not conv and env.peek4 then return nil, { "not converted yet" } end -- hitch1: (GlbStore4.want only asks)
+  if not conv and not M.WORKER4 and not env.settled4 and M.convert == M.convert4 then -- hitch1: made by the worker thread where that saves a long frame (assets/GlbStore4)
+    local okG, G4 = pcall(require, "src.colosseum.plus.assets.GlbStore4")
+    if okG and G4.ON then
+      local okS, r, e4 = pcall(G4.settle, M, def, env)
+      if okS and r == "saved" then env.settled4 = true; return M.prepare(def, env) end
+      if okS and r == "failed" then return nil, e4 end
+    end
+  end
   if not conv then
     local errs
     local t0 = os.clock()
@@ -894,6 +926,7 @@ function M.prepare(def, env)
   conv.def = def
   conv.opt = opt
   conv.mtime = env.mtime
+  conv.stat4 = stat4 -- hitch1
   M.state.converted[def.id] = conv
   return conv
 end

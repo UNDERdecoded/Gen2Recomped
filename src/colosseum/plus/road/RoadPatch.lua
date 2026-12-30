@@ -402,6 +402,13 @@ function R.enterSegment(session, f, def)
       local o = {}
       for k, v in pairs(opts or {}) do o[k] = v end
       o.lights = o.lights or (R.state and R.state.light and R.state.light.lights)
+      if o.view then require("src.colosseum.render.gfx.GfxScene64").ahead(function(_, view, list) -- droid604: all of the land below goes into the depth-only pass before the first of it is shaded
+        stream:ahead604(view, list)
+        for _, gm in ipairs(gateMeshes) do list[#list + 1] = gm.mesh end
+        local wz = R.state and R.state.waterMeshes
+        if wz and wz.ribbon then list[#list + 1] = wz.ribbon end
+        if wz and wz.bridges then list[#list + 1] = wz.bridges end
+      end) end
       local n = stream:draw(vp, o)
       for _, gm in ipairs(gateMeshes) do n = n + (gm.mesh:draw(vp, o) or 0) end
       -- ROAD round 1: bridges (opaque), then the disc's water over the carved beds (translucent, additive)
@@ -731,6 +738,10 @@ function R.update(st, dt)
     end
   else
     -- on foot: the field moves Wes (TerrainCollision); the bike stays parked
+    do -- opad2: X / E in the outpost editor or its menu is theirs (X beside the parked bike put Wes on it, and then every second A / X was swallowed as a ride button)
+      local Ed, Mn = package.loaded["src.colosseum.plus.outpost.OutpostEditor"], package.loaded["src.colosseum.plus.outpost.OutpostMenu"]
+      if (Ed and Ed.on) or (Mn and Mn.isOpen and Mn.isOpen()) then pressed = false end
+    end
     if pressed then
       local d = math.sqrt((p.x - st.x) ^ 2 + (p.z - st.z) ^ 2)
       if d <= R.GET_ON_DIST and st.segDef.bike ~= false then -- (ROAD round 2: no bike on the sea route)
@@ -901,6 +912,8 @@ function R.draw3d(self, L)
     self.viewProj, self.viewMat = vp, view
     require("src.colosseum.plus.polish.CutAway1").frame(self, vp, view, vw, vh) -- cptc1: see-through round Wes when a building hides him
     local opts = { flipY = -1, texMatrix = true }
+    local Occ = require("src.colosseum.plus.road.RoadOcc") -- droid605: what stands wholly behind the land is not drawn (road/RoadOcc)
+    do local okOc, eOc = pcall(Occ.begin, st, self, view); if not okOc then Occ.cur, Occ.ON, Occ.err = nil, false, tostring(eOc) end end -- droid605
     if st then pcall(require("src.colosseum.plus.road.RoadDecor").light, st) end -- ROAD round 1: library pieces under the clock's light
     if st then local okS, eS = pcall(require("src.colosseum.plus.road.RoadSky").draw, st, self, view, vw, vh); if not okS then require("src.colosseum.plus.road.RoadSky").stats.err = tostring(eS) end end -- road7: the road's sky (gradient, sun / moon, stars, clouds, haze; road/RoadSky)
     if st then pcall(require("src.colosseum.plus.road.RoadBiomeFx").drawBack, st, self, view, vw, vh) end -- road3: the far volcano / plume behind the land
@@ -909,7 +922,8 @@ function R.draw3d(self, L)
     do local OPit = package.loaded["src.colosseum.plus.outpost.OutpostPit"]; if OPit and st then local okP, eP = pcall(OPit.draw, self, st, vp, view); if not okP then OPit.stats.err = tostring(eP) end end end -- build4: outpost basements cut into the land, the editor's yard (plus/outpost/OutpostPit)
     if st and st.isSegment then local okB11, eB11 = pcall(require("src.colosseum.plus.road.RoadBore11").draw, self, st, vp, view); if not okB11 then require("src.colosseum.plus.road.RoadBore11").stats.err = tostring(eB11) end end -- build11: the tunnels' / caves' rock shells + cutaway (road/RoadBore11)
     local tp = 0
-    if st and st.decor then for _, a in ipairs(st.decor) do if not a.hidden and not a.merged and not Gfx.lodSkip(a) then a:draw(vp, view, opts) end end end -- road3: the roadside / biome / seabed pieces (no longer field people); road4: merged ones below
+    if st and st.merge then local okL6, eL6 = pcall(require("src.colosseum.plus.road.RoadMerge").late, st, self); if not okL6 then require("src.colosseum.plus.road.RoadMerge").lastError = "late " .. tostring(eL6) end end -- droid605: pieces added after the bake (the enemy camps)
+    if st and st.decor then for _, a in ipairs(st.decor) do if not a.hidden and not a.merged and not Gfx.lodSkip(a) and not Occ.piece(view, a) then a:draw(vp, view, opts) end end end --[[ droid605: Occ ]] -- road3: the roadside / biome / seabed pieces (no longer field people); road4: merged ones below
     if st and st.merge then pcall(require("src.colosseum.plus.road.RoadMerge").draw, st, self, vp, view, opts) end -- road4: the baked static decor (road/RoadMerge)
     if st and st.isSegment then pcall(require("src.colosseum.plus.road.RoadMerge").props, st, self); pcall(require("src.colosseum.plus.road.RoadMerge").draw, st, self, vp, view, opts, "props") end -- road4: static + props / kit buildings baked (road/RoadMerge)
     local pfar2 = (st and st.isSegment) and R.peopleFar2(st, self) or nil -- road4: + people / kit buildings past their reach on a road

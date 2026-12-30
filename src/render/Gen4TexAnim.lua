@@ -103,9 +103,15 @@ function Gen4TexAnim.materials(records, frame, images)
           -- and a flipbook, and writing a fresh table here would drop whichever
           -- of the two was evaluated first.
           local state = out[target.name] or {}
+          -- A picture is scaled about its BOTTOM edge. It shows where the
+          -- scale is not 1: Black / White's lamps are switched off by a scale
+          -- of 0, which must land on their picture's empty last row and not
+          -- on its solid first one (Castelia's ring by day). Theirs only:
+          -- the other games' records are played as they were. -- bwlight2
+          local foot = record.bwIndex and sin == 0 and 1 - sT or 0
           state.uv = { sS * cos, sS * -sin, sT * sin, sT * cos,
                        at(target.translateS, frame, 0),
-                       at(target.translateT, frame, 0) }
+                       at(target.translateT, frame, 0) + foot }
           out[target.name] = state
           any = true
         end

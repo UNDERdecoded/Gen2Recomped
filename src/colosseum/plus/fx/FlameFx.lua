@@ -145,7 +145,7 @@ function M.queue(fl, vp, x, y, z, scale)
   local P = require("src.colosseum.battle.fx.Ptcl12")
   if #fl.sys.particles == 0 or #P.queue >= 32 then return end
   if M.beside(vp, x, y, z) then M.stats.beside = (M.stats.beside or 0) + 1; return end -- townfit6
-  P.queue[#P.queue + 1] = { st = fl, vp = placed(vp, x, y, z, scale or fl.scale), f = fl.f, game = false }
+  P.queue[#P.queue + 1] = { st = fl, vp = placed(vp, x, y, z, scale or fl.scale), f = fl.f, game = false, batch = true --[[ cpmap4: one draw a picture, fx/FlameBatch4 ]] }
   M.stats.queued = M.stats.queued + 1
 end
 

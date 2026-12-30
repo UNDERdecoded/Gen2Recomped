@@ -43,7 +43,7 @@ function M.push(kind, name, spent, opts)
       return t
     end
   end
-  local t = { kind = kind, name = name, count = opts.n or 1, spent = {}, ref = opts.ref, scale = opts.scale, mat = opts.mat, t = 0, pop = 0, id = M.stats.pushed }
+  local t = { kind = kind, name = name, count = opts.n or 1, spent = {}, ref = opts.ref, scale = opts.scale, mat = opts.mat, goods = opts.goods, t = 0, pop = 0, id = M.stats.pushed } -- ocraft1: + goods (a bag item's icon)
   for id, n in pairs(spent or {}) do if n > 0 then t.spent[id] = n end end
   M.list[#M.list + 1] = t
   if opts.sound ~= false then sound(0x3CA) end
@@ -107,6 +107,7 @@ function M.draw(f, L, sc)
       local Mn = package.loaded["src.colosseum.plus.outpost.OutpostMenu"]
       if Mn and Mn.turntable then okI = pcall(Mn.turntable, f, t.ref, t.scale or 1, xx + 8 * sc, y + 7 * sc, isz, isz) end
     end
+    if not okI and t.goods and Cards and Cards.drawIcon then okI = pcall(Cards.drawIcon, f, "goods", xx + 8 * sc + isz / 2, y + 7 * sc + isz / 2, isz * 0.38, sc, t) end -- ocraft1: a bag item's own icon
     if not okI then
       local col = { 0.75, 0.6, 0.4, 1 }
       if Cards and Cards.MATCOL and t.mat and Cards.MATCOL[t.mat] then local r, g, b = Cards.MATCOL[t.mat]:match("#(%x%x)(%x%x)(%x%x)"); if r then col = { tonumber(r, 16) / 255, tonumber(g, 16) / 255, tonumber(b, 16) / 255, 1 } end end

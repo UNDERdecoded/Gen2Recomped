@@ -18,7 +18,7 @@ return {
     -- polish7 fix across the plaza - narrowed 34 -> 26 and set toward the inner canal, so a walk runs past its outer side
     -- townfit3: off the ring road (it left 10-15 u of a 49-55 u way): the upper terrace's east side, the pump hall's
     -- opposite number, facing the camera (156,209 was tried: the canal wall hid it)
-    { id = "i2_gate", style = "phenac", kit = "shell_hut", x = 104.8, y = 33, z = -165.4, f = 323, w = 24, d = 14, windows = 1, -- townfit3
+    { id = "i2_gate", style = "phenac", kit = "shell_hut", x = 104.8, y = 33, z = -165.4, f = 323, w = 24, d = 14, windows = 1, -- townfit3 -- cpcoll1: 6 u farther back / 10 deep was tried (15 u are left past its front): the canal wall then shows in the open doorway
       -- townfit4 (user: "the door is kind of cut off should be rotated a bit"; was 117,-164 facing 0, 18 deep): the terrace's canal
       -- wall runs slantwise and swallowed the front's right side. Now the back lies ALONG that wall (143 / 323 deg) and the whole
       -- front - door, frame, canopy, both lamps - looks out over the open paving

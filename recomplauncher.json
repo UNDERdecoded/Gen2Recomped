@@ -260,6 +260,34 @@
           ]
         }
       ]
+    },
+    {
+      "id": "xd",
+      "label": "Your Pokémon XD: Gale of Darkness disc image (.iso, .gcm or .ciso), USA",
+      "help": "Imported into the game's own data on its first Play, which takes a few minutes for the bigger games. A dump it doesn't support is refused, with the reason.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "iso",
+            "gcm",
+            "ciso"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "adventurered",
+      "label": "Your Pokémon Adventures Red Chapter ROM (.gba), beta 15 (b.15EF)",
+      "help": "Imported into the game's own data on its first Play, which takes a few minutes for the bigger games. A dump it doesn't support is refused, with the reason.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "gba"
+          ]
+        }
+      ]
     }
   ],
   "start": {
@@ -274,6 +302,7 @@
     {
       "id": "red",
       "name": "Pokémon Red",
+      "console": "gb",
       "args": [
         "--play=red",
         "--rom={input:red}"
@@ -285,6 +314,7 @@
     {
       "id": "blue",
       "name": "Pokémon Blue",
+      "console": "gb",
       "args": [
         "--play=blue",
         "--rom={input:blue}"
@@ -296,6 +326,7 @@
     {
       "id": "yellow",
       "name": "Pokémon Yellow",
+      "console": "gb",
       "args": [
         "--play=yellow",
         "--rom={input:yellow}"
@@ -307,6 +338,7 @@
     {
       "id": "gold",
       "name": "Pokémon Gold",
+      "console": "gbc",
       "args": [
         "--play=gold",
         "--rom={input:gold}"
@@ -318,6 +350,7 @@
     {
       "id": "silver",
       "name": "Pokémon Silver",
+      "console": "gbc",
       "args": [
         "--play=silver",
         "--rom={input:silver}"
@@ -329,6 +362,7 @@
     {
       "id": "crystal",
       "name": "Pokémon Crystal",
+      "console": "gbc",
       "args": [
         "--play=crystal",
         "--rom={input:crystal}"
@@ -340,6 +374,7 @@
     {
       "id": "firered",
       "name": "Pokémon FireRed",
+      "console": "gba",
       "args": [
         "--play=firered",
         "--rom={input:firered}"
@@ -351,6 +386,7 @@
     {
       "id": "emerald",
       "name": "Pokémon Emerald",
+      "console": "gba",
       "args": [
         "--play=emerald",
         "--rom={input:emerald}"
@@ -362,6 +398,7 @@
     {
       "id": "platinum",
       "name": "Pokémon Platinum",
+      "console": "ds",
       "args": [
         "--play=platinum",
         "--rom={input:platinum}"
@@ -373,6 +410,7 @@
     {
       "id": "heartgold",
       "name": "Pokémon HeartGold",
+      "console": "ds",
       "args": [
         "--play=heartgold",
         "--rom={input:heartgold}"
@@ -384,6 +422,7 @@
     {
       "id": "soulsilver",
       "name": "Pokémon SoulSilver",
+      "console": "ds",
       "args": [
         "--play=soulsilver",
         "--rom={input:soulsilver}"
@@ -395,6 +434,7 @@
     {
       "id": "black",
       "name": "Pokémon Black",
+      "console": "ds",
       "args": [
         "--play=black",
         "--rom={input:black}"
@@ -406,6 +446,7 @@
     {
       "id": "white",
       "name": "Pokémon White",
+      "console": "ds",
       "args": [
         "--play=white",
         "--rom={input:white}"
@@ -417,6 +458,7 @@
     {
       "id": "alttp",
       "name": "The Legend of Zelda: A Link to the Past & Four Swords",
+      "console": "gba",
       "args": [
         "--play=alttp",
         "--rom={input:alttp}"
@@ -428,6 +470,7 @@
     {
       "id": "minishcap",
       "name": "The Legend of Zelda: The Minish Cap",
+      "console": "gba",
       "args": [
         "--play=minishcap",
         "--rom={input:minishcap}"
@@ -439,6 +482,7 @@
     {
       "id": "colosseum",
       "name": "Pokémon Colosseum",
+      "console": "gc",
       "args": [
         "--play=colosseum",
         "--rom={input:colosseum}"
@@ -450,6 +494,7 @@
     {
       "id": "prism",
       "name": "Pokémon Prism",
+      "console": "gbc",
       "args": [
         "--play=prism",
         "--rom={input:prism}"
@@ -461,6 +506,7 @@
     {
       "id": "polishedcrystal",
       "name": "Pokémon Polished Crystal",
+      "console": "gbc",
       "args": [
         "--play=polishedcrystal",
         "--rom={input:polishedcrystal}"
@@ -472,12 +518,49 @@
     {
       "id": "renegadeplatinum",
       "name": "Pokémon Renegade Platinum",
+      "console": "ds",
       "args": [
         "--play=renegadeplatinum",
         "--rom={input:renegadeplatinum}"
       ],
       "inputs": [
         "renegadeplatinum"
+      ]
+    },
+    {
+      "id": "xd",
+      "name": "Pokémon XD: Gale of Darkness",
+      "console": "gc",
+      "args": [
+        "--play=xd",
+        "--rom={input:xd}"
+      ],
+      "inputs": [
+        "xd"
+      ]
+    },
+    {
+      "id": "heartoforre",
+      "name": "Pokémon Colosseum: Heart of Orre",
+      "console": "gc",
+      "args": [
+        "--play=heartoforre",
+        "--rom={input:colosseum}"
+      ],
+      "inputs": [
+        "colosseum"
+      ]
+    },
+    {
+      "id": "adventurered",
+      "name": "Pokémon Adventures Red Chapter",
+      "console": "gba",
+      "args": [
+        "--play=adventurered",
+        "--rom={input:adventurered}"
+      ],
+      "inputs": [
+        "adventurered"
       ]
     }
   ],

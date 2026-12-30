@@ -16,6 +16,7 @@
 -- Original code. -- cpwreck5
 
 local M = {}
+local Ahead = require("src.colosseum.plus.intro.CpcStillsAhead") -- cpcanim4: the pictures built ahead, a slice a frame; none is given up
 M.OFF = false
 M.stats = { renders = 0, fails = 0, ms = {}, maxMs = 0, err = nil, lastWhy = nil }
 
@@ -362,6 +363,7 @@ function M.render(pf, i, w, h, low)
   local okAll, res = pcall(function()
     local ix = p:roomIndex(f, tgt.room)
     if not ix then error("roomIndex " .. tgt.room) end
+    Ahead.room(f, ix) -- cpcanim4: (a picture drawn ahead: its textures go to the worker threads)
     f:loadRoom(ix, 1)
     f.playerHidden = true
     tm.load = love.timer.getTime()
@@ -409,6 +411,7 @@ function M.render(pf, i, w, h, low)
     f.npcs = keep
     -- the camera
     local eye, at, fov = M.camFor(def, { x = a.cx, z = a.cz, f = sp.f, y = a.feetY, h = a.topY - a.feetY }, tgt)
+    Ahead.stop("draw") -- cpcanim4: (the room's first drawing: one long piece)
     tm.ticks = love.timer.getTime()
     tm.dbg = ("y %.0f feet %.0f top %.0f c %.0f,%.0f eye %.0f,%.0f,%.0f"):format(a.y, a.feetY, a.topY, a.cx, a.cz, eye[1], eye[2], eye[3])
     f.far = math.max(f.far or 3000, 4000)
@@ -450,6 +453,7 @@ function M.render(pf, i, w, h, low)
     return { canvas = cv, info = { title = def.title or tgt.room, region = tgt.region, sx = sx or w / 2, sy = sy or h / 2, r = math.max(h * 0.08, math.min(h * 0.45, r)), from = sp.from } }
   end)
   if oConv then MI.convert = oConv end -- cpwreck5
+  Ahead.finished(f) -- cpcanim4
   releaseField(f)
   local ms = (love.timer.getTime() - t0) * 1000
   local key = tgt.who or tgt.room -- cpwreck5: (a view target has no legendary)
@@ -485,6 +489,8 @@ local function state(pl)
   if not st then st = { cur = 0, done = {}, info = {}, tiles = 0 }; pl.cpcStills = st end
   return st
 end
+
+M.state = state -- cpcanim4 (CpcStillsAhead)
 
 local noiseImg
 local function noise()
@@ -622,7 +628,27 @@ function M.draw2d(pl, sh, x, y, w, h)
   end
   if i == n + 1 and st.cur == n then toTile(n); if st.cv then pcall(st.cv.release, st.cv); st.cv = nil end; st.cur = n + 1 end
   if st.pending and not st.holdT then st.holdT = T end -- cpworld6: the hold's frozen clock (the frame before the room render and the render frame look the same)
-  if st.pending then
+  st.rw, st.rh = rw, rh -- cpcanim4
+  if st.late4 then -- cpcanim4: a room that came after its turn still gets its tile
+    for k = #st.late4, 1, -1 do local q = st.late4[k]
+      local tw, th = rw / 4, rh / 4
+      g.push("all"); g.setCanvas(st.wall); g.setColor(1, 1, 1, 1)
+      g.draw(q.cv, ((q.i - 1) % 4) * tw + 2, math.floor((q.i - 1) / 4) * th + 2, 0, (tw - 4) / q.cv:getWidth(), (th - 4) / q.cv:getHeight())
+      g.pop()
+      st.done[q.i] = true
+      pcall(q.cv.release, q.cv); st.late4[k] = nil
+    end
+  end
+  if st.pending and Ahead.ON then -- cpcanim4: the picture comes from CpcStillsAhead (the clock waits for it); until then the hold's plate
+    local q = st.ready4 and st.ready4[i]
+    if q then
+      st.pending, st.ready4[i], st.shown4[i] = nil, nil, true
+      local nf = q.info
+      if q.cv and (q.cv:getWidth() ~= rw or q.cv:getHeight() ~= rh) then local kx, ky = rw / q.cv:getWidth(), rh / q.cv:getHeight(); nf.sx, nf.sy, nf.r = nf.sx * kx, nf.sy * ky, nf.r * ky end -- (the window changed)
+      st.cv, st.info[i] = q.cv, nf
+      pl.dtAvg = nil
+    end
+  elseif st.pending then -- cpcanim4: (was: if)
     st.pending = st.pending - 1
     if st.pending <= 0 then
       st.pending = nil
@@ -676,6 +702,8 @@ function M.draw2d(pl, sh, x, y, w, h)
       g.setColor(0, 0, 0, 0.62); g.rectangle("fill", x + w * 0.3, py + ph * 0.42, w * 0.4, ph * 0.16)
       g.setFont(f1); g.setColor(1, 0.62, 0.5, 1); g.printf("ACQUIRING SIGNAL", x, py + ph * 0.44, w, "center")
       g.setFont(f2); g.setColor(0.75, 0.9, 1, 1); g.printf(("FEED %02d / %02d  -  %s"):format(i, n, M.TARGETS[i] and M.TARGETS[i].region or ""), x, py + ph * 0.44 + f1:getHeight() * 1.1, w, "center")
+      local pg = Ahead.ON and Ahead.progress(st, i) -- cpcanim4: how far the room is
+      if pg then g.setColor(1, 1, 1, 0.16); g.rectangle("fill", x + w * 0.36, py + ph * 0.565, w * 0.28, ph * 0.006); g.setColor(1, 0.62, 0.5, 0.9); g.rectangle("fill", x + w * 0.36, py + ph * 0.565, w * 0.28 * pg, ph * 0.006) end
       g.setColor(1, 1, 1, 1)
     else
       drawStatic(x, py, w, ph, 0.5, T)
@@ -716,6 +744,7 @@ end
 function M.release(pl)
   local st = pl and pl.cpcStills
   if not st then return end
+  pcall(Ahead.release, st) -- cpcanim4
   for _, k in ipairs({ "cv", "wall" }) do if st[k] then pcall(st[k].release, st[k]); st[k] = nil end end
   pl.cpcStills = nil
 end

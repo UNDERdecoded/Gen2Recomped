@@ -143,11 +143,13 @@ function M.tick(session, f, dt)
   Precip.loop("wind", (not quiet and K == "hail") and 0.55 * S.k or 0)
   -- thunder in heavy rain: a flash now, the rumble a moment later
   S.flash = math.max(0, S.flash - dt * 4.5)
+  do local G = package.loaded["src.colosseum.plus.weather.PrecipGpu"]; if G then G.tickBolt(dt) end end -- cpfxp1
   if road and not f.battle and K == "rain" and zone.heavy and S.k > 0.8 then
     S.thunderT = S.thunderT - dt
     if S.thunderT <= 0 then
       S.thunderT = M.THUNDER_EVERY[1] + (M.THUNDER_EVERY[2] - M.THUNDER_EVERY[1]) * math.random()
       S.flash, S.flash2 = 1, 0.18
+      do local G = Precip.gpu(); if G then S.flash, S.flash2 = 0, nil; local e, yw = M.eyeOf(f); pcall(G.strike, e, yw) end end -- cpfxp1: a bolt far off, no white screen
       S.rumbleT = 0.4 + math.random() * 1.6
       M.stats.flashes = M.stats.flashes + 1
     end
@@ -276,6 +278,13 @@ function M.tintLight(l, kind, k)
 end
 
 -- ---- drawing -----------------------------------------------------------------------------------------------------------
+-- cpfxp1: the eye of the field camera and its yaw
+function M.eyeOf(field)
+  local c = field and field.camTarget
+  if not (c and field.camYaw) then return nil end
+  local cp, dist = math.cos(field.camPitch or 0), field.camDistEff or field.camDist or 95
+  return { c[1] + math.sin(field.camYaw) * cp * dist, c[2] + math.sin(field.camPitch or 0) * dist, c[3] + math.cos(field.camYaw) * cp * dist }, field.camYaw
+end
 -- the particles (inside the road's 3D pass, Weather.draw3d wrapped) + the screen layers (heat haze band, white-out, flash)
 function M.draw3d(st, field, vp, view, vw, vh)
   local C, S = M.cur, M.state
@@ -314,6 +323,7 @@ function M.draw3d(st, field, vp, view, vw, vh)
     g.rectangle("fill", 0, 0, vw, vh)
     n = n + 1
   end
+  do local G = package.loaded["src.colosseum.plus.weather.PrecipGpu"]; if G and G.boltOn() and not Precip.CPU then n = n + (G.drawBolt(vp, vw, vh) or 0) end end -- cpfxp1
   if (S.flash or 0) > 0.01 then
     g.setBlendMode("add")
     g.setColor(0.85, 0.9, 1, 0.55 * S.flash)
@@ -468,6 +478,8 @@ function M.install(session)
     BF.drawScreen = function(st, field, vw, vh, ...)
       local r = oS and oS(st, field, vw, vh, ...)
       M.post(st, field, vw, vh)
+      do local S3 = package.loaded["src.colosseum.plus.fx.SandSheet3"]; if S3 then local ok, e = pcall(S3.late, field, vw, vh); if not ok then M.lastError = tostring(e); S3.stats.err = tostring(e) end end end -- cpfxp3: the sandstorm, over the finished picture
+      do local G = package.loaded["src.colosseum.plus.weather.PrecipGpu"]; if G then local ok, e = pcall(G.late, vw, vh); if not ok then M.lastError = tostring(e) end end end -- cpfxp1: the drops, after the anti-aliasing
       return r
     end
   end)

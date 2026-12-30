@@ -100,6 +100,9 @@ function Gen4PropClock.wears(record, index)
   if not tod then return true end
   local state = tod[index]
   if state == nil then return true end
+  -- Black / White's periods begin at the season's own hours (Gen5Light.period) -- bwlight2
+  local own = record.bwIndex and require("src.render.Gen5Light").period()
+  if own then return state == math.min(3, own) end
   return state == Gen4PropClock.state()
 end
 

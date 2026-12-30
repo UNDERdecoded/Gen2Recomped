@@ -567,6 +567,7 @@ function M.place(ed, bid, t, extra)
   local p = { n = newN(ed.base), b = bid, x = t.x, z = t.z }
   M.setT(p, t)
   if extra then p.mat, p.col, p.g = extra.mat, extra.col, extra.g end
+  if extra and extra.mx then p.mx = true end -- opad2: SAME PIECE of a mirrored piece
   local dig
   if M.T(p).y < -1.5 and bd.layer == "floor" then dig = M.digFor(ed, p, bd) end
   local ok, why = M.check(ed.dig and ed or ed, p)

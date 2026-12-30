@@ -38,7 +38,7 @@ M.MOVES = {
     e12_clerk = { -27, 166 },
   },
   S2_out_2 = {
-    e3_crag = { -55, 140 }, -- (he stood on the arrival spot of the way out of the building)
+    e3_crag = { -72, 141 }, -- cpcoll1: beside the lane's mouth, not in it (was -55,140: 15 of 27 u left); he still looks across it -- (he stood on the arrival spot of the way out of the building)
     e3_lamp_w = { -37, 92 },
   },
   S1_out = { -- (the disc's people here walk past the diner and stand by the crates in other states: the "npcrows" audit)

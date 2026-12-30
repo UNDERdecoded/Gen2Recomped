@@ -285,6 +285,7 @@ function M.image(TT, k)
   im:setWrap("repeat", "repeat")
   pcall(function() require("src.colosseum.render.gfx.Gfx").filterImage(im) end)
   pcall(function() require("src.colosseum.render.gfx.GfxHeight").NATIVE[im] = true end) -- (its relief map at its own size)
+  if k ~= 7 then pcall(function() require("src.colosseum.render.gfx.GfxDroid60").solid[im] = true end) end -- droid604: the land pictures are written with alpha 1 (FOOT / TerrainTex.imageData; 7 = the cover's shapes)
   M.stats.ms = M.stats.ms + (love.timer.getTime() - t0) * 1000
   return im
 end

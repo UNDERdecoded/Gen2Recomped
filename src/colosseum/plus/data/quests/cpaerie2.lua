@@ -203,7 +203,7 @@ return {
   steps = {
     { id = "north", text = "step_north", flag = "at_tether", where = { room = "plus:ice_road", x = 520, z = 16450 } },
     { id = "board", text = "step_board", flag = "boarded", where = { room = "plus:ice_road", x = 520, z = 16450 } },
-    { id = "hold", text = "step_hold", flag = "beat_brisk", where = { room = "plus:aerie2_hold", x = 0, z = -210 } },
+    { id = "hold", text = "step_hold", flag = "beat_brisk", where = { room = "plus:aerie2_hold", x = -30, z = -132 } }, -- cpmap5: at BRISK (was behind the locked door)
     { id = "deck", text = "step_deck", flag = "done", where = { room = "plus:aerie2_deck", x = 60, z = -60 } },
   },
   -- THE BOARDING TETHER on the ice road (legends/LegendRoad; road units, z north; LegendEntries reserves

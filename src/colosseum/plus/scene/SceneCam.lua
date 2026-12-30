@@ -58,6 +58,7 @@ M.SHUTTER_H = 80      -- scenes2: a deep lab shutter's height for the guard (u, 
 M.EASE_K, M.EASE_MIN = 9, 120 -- scenes2: an orbit step turned shot stands at most max(EASE_MIN, subject size x EASE_K) away
 M.SPEAKER_CONE = math.cos(math.rad(19))
 M.SPEAKER_FAR = 340
+M.MON5 = not (os and os.getenv and os.getenv("CPCANIM5") == "0") -- cpcanim5: captives framed by their own size
 M.frame = 0
 
 local sqrt, sin, cos, atan2, min, max, abs, rad, deg, pi = math.sqrt, math.sin, math.cos, math.atan2, math.min, math.max, math.abs, math.rad, math.deg, math.pi
@@ -112,7 +113,9 @@ function M.entities(f)
     local x, z = e.x, e.z
     if conv then x, z = conv(x, z) end
     local r = e.r or (e.w and max(e.w, e.d or e.w) / 2) or (e.scale and 10 * e.scale) or 10
-    list[e.id] = list[e.id] or { x = x, y = e.y, z = z, r = min(r, 400), h = e.h, kind = kind, id = e.id, title = e.title }
+    local mon = M.MON5 and e.species and e.mh -- cpcanim5: a captive's record says how tall it stands (mh): it was framed like a person (r 10, its feet)
+    if mon then r = e.r or mon / 2 end
+    list[e.id] = list[e.id] or { x = x, y = e.y, z = z, r = min(r, 400), h = e.h or mon or nil, mon = mon or nil, kind = kind, id = e.id, title = e.title } -- cpcanim5: h, mon
   end
   if type(set) == "table" then
     for _, l in ipairs(LISTS) do for _, e in ipairs(rawget(set, l) or set[l] or {}) do add(e, l) end end
@@ -200,6 +203,7 @@ local function one(f, spec)
       local y0 = e.y
       if e.kind == "stop" or e.kind == "pool" or e.kind == "landmark" or y0 == nil then y0 = floorY(f, e.x, e.z, e.y or (f and f.player and f.player.y) or 0) end
       local h = e.h or (e.kind == "stop" and 30) or 14
+      if e.mon then return { x = e.x, y = y0 + 0.5 * h, z = e.z, r = max(8, e.r or 10), id = id, kind = e.kind } end -- cpcanim5: on the middle of its body
       return { x = e.x, y = y0 + min(40, max(6, h * 0.55)), z = e.z, r = max(8, e.r or 10), id = id, kind = e.kind }
     end
     return nil

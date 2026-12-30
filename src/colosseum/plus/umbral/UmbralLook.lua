@@ -768,8 +768,13 @@ function M.build(session, f)
     quad(sv, { H.x0 + i, 0, H.z0, 0, 0, 1, 1, 1, 1 }, { H.x0 + i, 0, H.z1, 0, 0, 1, 1, 1, 1 }, { H.x0 + i, H.h, H.z1, 0, 0, 1, 1, 1, 1 }, { H.x0 + i, H.h, H.z0, 0, 0, 1, 1, 1, 1 })
     quad(sv, { H.x1 - i, 0, H.z0, 0, 0, 1, 1, 1, 1 }, { H.x1 - i, 0, H.z1, 0, 0, 1, 1, 1, 1 }, { H.x1 - i, H.h, H.z1, 0, 0, 1, 1, 1, 1 }, { H.x1 - i, H.h, H.z0, 0, 0, 1, 1, 1, 1 })
     -- the room's own inner walls (maze channels, casings): their tops and faces get the same steel
-    for _, b in ipairs(gd.walls or {}) do
+    -- cpmap5: the walls as they are DRAWN (polish/PolishEdge.drawWalls: the camera's side cut low, sculpted rock left out). With the
+    -- collision's full-height boxes the shade of walls nobody sees stood between the eye and Wes, one over another: the round labs of
+    -- the Launch Base were black pools he vanished in
+    local okW, dw = pcall(require("src.colosseum.plus.polish.PolishEdge").drawWalls, gd, true)
+    for _, b in ipairs(M.FULL_SHADE ~= true and okW and dw or gd.walls or {}) do
       local x0, z0, x1, z1, h = b[1] - 0.6, b[2] - 0.6, b[3] + 0.6, b[4] + 0.6, (b[5] or 40) + 0.4
+      if type(gd.camCut) == "table" and M.FULL_SHADE ~= true and h < (gd.camCut.h or 12) + 1 then x0, z0, x1, h = x0 - 0.4, z0 - 0.4, x1 + 0.4, h + 1.6 end -- (over the cut wall's coping)
       floorQuad(sv, x0, z0, x1, z1, h, w)
       quad(sv, { x0, 0, z1, 0, 0, 1, 1, 1, 1 }, { x1, 0, z1, 0, 0, 1, 1, 1, 1 }, { x1, h, z1, 0, 0, 1, 1, 1, 1 }, { x0, h, z1, 0, 0, 1, 1, 1, 1 })
     end
@@ -1015,7 +1020,10 @@ function M.update(session, f, dt)
 end
 
 -- ---- drawing -----------------------------------------------------------------------------------------------------
+local FX9 = require("src.colosseum.plus.fx.FieldFx") -- cpfxp1
 local function bill(v, x, y, z, rx, ry, rz, ux, uy, uz, s, r, g, b, a)
+  a = (a or 1) * FX9.nearK(x, y, z, s) -- cpfxp1: never over the whole picture when the camera is close
+  if a <= 0 then return end -- cpfxp1
   quad(v, { x - rx * s - ux * s, y - ry * s - uy * s, z - rz * s - uz * s, 0, 1, r, g, b, a },
     { x + rx * s - ux * s, y + ry * s - uy * s, z + rz * s - uz * s, 1, 1, r, g, b, a },
     { x + rx * s + ux * s, y + ry * s + uy * s, z + rz * s + uz * s, 1, 0, r, g, b, a },

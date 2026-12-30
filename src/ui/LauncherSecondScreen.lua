@@ -356,15 +356,121 @@ function LauncherSecondScreen.active()
   return (ok and ready) and true or false
 end
 
+-- launcherpower2: A PICTURE IS DRAWN AND SENT ONLY WHEN IT WOULD LOOK DIFFERENT.
+--
+-- Reported from play (AYN Thor, 2026-12-29): "our launchers main menu uses about
+-- 6 watts on phone". The panel's picture is its own size (1240x1080: 5.3 MB),
+-- read back from the GPU and written to frame.bin for the host -- and that ran
+-- for every launcher frame: 15 a second with nobody there, 30 in use, 80 to
+-- 160 MB a second to the storage, the same picture every time.
+--
+-- `signature` is everything `body` draws from. REFRESH sends it again now and
+-- then in case a file was lost; GAP = the launcher was away (a game, minimised).
+LauncherSecondScreen.REFRESH = 30
+LauncherSecondScreen.GAP = 2.5
+LauncherSecondScreen.stats = { draws = 0, sent = 0 }
+
+local function signature(importer)
+  local out = {}
+  local function add(v) out[#out + 1] = tostring(v) end
+  add(state.sort); add(state.scroll); add(state.pressed and state.pressed.what)
+  add(importer and importer.tab)
+  local pw, ph = SecondScreen.panelSize()
+  add(pw); add(ph)
+  local pal = importer and importer.palette and importer.palette() or {}
+  for _, key in ipairs({ "bgTop", "bgBot", "cardBlue" }) do
+    local c = pal[key]
+    for i = 1, 3 do add(c and c[i]) end
+  end
+  for _, game in ipairs(shelf(importer)) do
+    add(game.id); add(game.name); add(game.ready)
+  end
+  return table.concat(out, "|")
+end
+
+-- the number of the last frame anybody wrote for the panel: a game that ran in
+-- between left its own picture there
+local function writtenSeq()
+  local ok, T = pcall(require, "src.render.SecondScreen")
+  if ok and type(T) == "table" and T.lastSeq then return T.lastSeq() end
+  return nil
+end
+
+local function send(host)
+  local ok, sent = pcall(SecondScreen.flush, host)
+  if ok and sent then
+    state.sentSeq = writtenSeq()
+    LauncherSecondScreen.stats.sent = LauncherSecondScreen.stats.sent + 1
+  end
+  return ok
+end
+
 function LauncherSecondScreen.tick(importer)
-  if not LauncherSecondScreen.active() then return false end
+  if not LauncherSecondScreen.active() then state.sig = nil return false end
   local host = hostFor(importer)
-  -- `SecondScreen.draw` renders the body to the host's own canvas and raises
-  -- the dirty flag; `flush` takes the taps and sends the frame. Both are the
-  -- same calls a Gen 4 session makes, so the panel cannot drift from the game's.
-  local okDraw = pcall(SecondScreen.draw, host, function() body(importer) end)
-  local okFlush = pcall(SecondScreen.flush, host)
+  local now = love.timer and love.timer.getTime and love.timer.getTime() or 0
+  local okSig, sig = pcall(signature, importer)
+  if not okSig then sig = nil end
+  local away = state.tickAt and (now - state.tickAt > LauncherSecondScreen.GAP or now < state.tickAt)
+  state.tickAt = now
+  if away then -- coordfix panelbg: taps from before the launcher was back start nothing
+    local ok, T = pcall(require, "src.render.SecondScreen")
+    if ok and type(T) == "table" and T.pollTouch then pcall(T.pollTouch) end
+    state.pressed = nil
+  end
+  local okDraw = true
+  if not sig or sig ~= state.sig or away or not host.secondScreenCanvas
+     or (state.sentSeq and writtenSeq() ~= state.sentSeq)
+     or now - (state.drawnAt or 0) >= LauncherSecondScreen.REFRESH then
+    -- `SecondScreen.draw` renders the body to the host's own canvas and raises
+    -- the dirty flag; `flush` takes the taps and sends the frame. Both are the
+    -- same calls a Gen 4 session makes, so the panel cannot drift from the game's.
+    okDraw = pcall(SecondScreen.draw, host, function() body(importer) end)
+    state.sig, state.drawnAt, state.sentSeq = okDraw and sig or nil, now, nil
+    LauncherSecondScreen.stats.draws = LauncherSecondScreen.stats.draws + 1
+  end
+  local okFlush = send(host)
   return okDraw and okFlush
+end
+
+-- coordfix panelbg: A GAME WITH NOTHING FOR THE LOWER PANEL TURNS IT OFF.
+--
+-- Asked for from play (AYN Thor, 2026-12-29): "Turn off the bottom screen for
+-- colloseum and xD gale of darkness". The panel went on showing the launcher's
+-- game list for the whole session, and its taps piled up in touch.txt. One black
+-- picture is sent instead (an OLED's black pixels are off; the picture is small,
+-- the host scales it), again only if somebody else wrote one, and the taps are
+-- thrown away. Called every frame by ColosseumRuntime's Host (Colosseum, Heart
+-- of Orre, XD) and ZeldaRuntime's ("leave it off for Zelda too"); works once
+-- every DARK_EVERY seconds.
+LauncherSecondScreen.DARK_EVERY = 2
+local DARK_W, DARK_H = 124, 108 -- the Thor's own shape
+local darkPicture = { getString = function() return ("\0\0\0\255"):rep(DARK_W * DARK_H) end }
+
+function LauncherSecondScreen.dark(first)
+  local now = love.timer and love.timer.getTime and love.timer.getTime() or 0
+  if not first and state.darkAt and now >= state.darkAt
+     and now - state.darkAt < LauncherSecondScreen.DARK_EVERY then return false end
+  state.darkAt = now
+  if not LauncherSecondScreen.active() then state.darkSeq = nil return false end
+  local ok, T = pcall(require, "src.render.SecondScreen")
+  if not (ok and type(T) == "table" and T.push and T.lastSeq) then return false end
+  if T.pollTouch then pcall(T.pollTouch) end
+  if state.darkSeq and T.lastSeq() == state.darkSeq then return false end
+  local okP, sent = pcall(T.push, darkPicture, DARK_W, DARK_H)
+  if okP and sent then state.darkSeq = T.lastSeq() end
+  return okP and sent or false
+end
+
+-- launcherpower2: the panel between frames (src/import/LauncherPower.lua, from
+-- the launcher's update): its taps, and a picture that could not go out yet.
+-- Answers how many taps there were, so an idle launcher wakes for them.
+function LauncherSecondScreen.poll(importer)
+  if not (state.host and LauncherSecondScreen.active()) then return 0 end
+  local host = hostFor(importer)
+  local ok, taken = pcall(SecondScreen.pumpInput, host)
+  if host.secondScreenDirty then send(host) end
+  return ok and tonumber(taken) or 0
 end
 
 -- Forget the host when the launcher closes, so a canvas is not held for the
@@ -373,6 +479,7 @@ function LauncherSecondScreen.forget()
   state.host = nil
   state.pressed = nil
   state.scroll = 0
+  state.sig, state.sentSeq, state.tickAt = nil, nil, nil -- launcherpower2
 end
 
 -- Published for tools/gen4_launcher_second_screen_check.lua, which needs to

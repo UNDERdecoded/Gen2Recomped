@@ -44,15 +44,16 @@ local function auditRoom(room)
       b[q], b[q + 3] = math.min(b[q], s), math.max(b[q + 3], s) end end end
     return b
   end
-  local allWalls, kept, gates = base.slots[2], {}, {}
-  for _, P in ipairs(base.slots[3] or {}) do gates[#gates + 1] = box(P) end
+  local slots = base.slots or {} -- cpmap4: our own rooms' ground (hm/HmGround) has no disc collision slots: every + room stopped here
+  local allWalls, kept, gates = slots[2], {}, {}
+  for _, P in ipairs(slots[3] or {}) do gates[#gates + 1] = box(P) end
   for _, P in ipairs(allWalls or {}) do
     local b, same = box(P), false
     for _, g in ipairs(gates) do local d = 0; for q = 1, 6 do d = math.max(d, math.abs(b[q] - g[q])) end; if d < 1.5 then same = true end end
     if not same then kept[#kept + 1] = P end
   end
-  base.slots[2] = kept
-  H.restoreWalls = function() base.slots[2] = allWalls end
+  slots[2] = kept
+  H.restoreWalls = function() slots[2] = allWalls end
   -- the walk-into planes
   local rowOf = {}
   for _, k in ipairs(f.rec.field and f.rec.field.links or {}) do
@@ -96,7 +97,7 @@ local function auditRoom(room)
   -- the walls stop a move from their front side only (field/Walls58): a step through one from its front never happens; the
   -- ground behind them counts when there is a way round (or a way in from the back)
   local G, walls = 32, {}
-  for _, P in ipairs(base.slots[2] or {}) do for _, t in ipairs(P.tris) do if math.abs(t.ny) < 0.9 then
+  for _, P in ipairs(slots[2] or {}) do for _, t in ipairs(P.tris) do if math.abs(t.ny) < 0.9 then
     local dx, dz = P.dx or 0, P.dz or 0
     for gi = math.floor((math.min(t[1], t[4], t[7]) + dx) / G), math.floor((math.max(t[1], t[4], t[7]) + dx) / G) do
       for gj = math.floor((math.min(t[3], t[6], t[9]) + dz) / G), math.floor((math.max(t[3], t[6], t[9]) + dz) / G) do
@@ -196,6 +197,9 @@ local function auditRoom(room)
         table.sort(t)
         grade, why = "HIGH", "OUT past a walk-into plane (" .. table.concat(t, " ") .. ")"
       else grade, why = "HIGH", "CUT no walkable ground of the arrivals reaches it" end
+      -- cpmap4: our own rooms are locked on purpose (HM walls, surf, gates, tides, lifts): this walk knows none of them, so a
+      -- place behind one is LOCKED (to read, not a fault); a room without any such thing keeps its HIGH
+      if not base.slots and H.locks ~= "" then grade, why = "INFO", "LOCKED behind the room's own ways: " .. H.locks end
     elseif not reached(withUs, x, y, z, hw, hd) then
       local seen, t = {}, {}
       local i0, j0 = cellOf(x - hw, z - hd)
@@ -204,12 +208,20 @@ local function auditRoom(room)
       grade, why = "MED", "SHUT by " .. table.concat(t, ","):sub(1, 160)
     end
     if grade then
-      if grade == "HIGH" then nH = nH + 1 else nM = nM + 1 end
+      if grade == "HIGH" then nH = nH + 1 elseif grade == "MED" then nM = nM + 1 end
       out:write(("%s\t%s\t%s\t%s\t%.0f\t%.0f\t%s\t%s\n"):format(room, tostring(id), kind, grade, x, z, a and ("%.0f"):format(a) or "-", why)); out:flush()
     end
   end
   local set = pf:roomSet(f) or {}
-  for _, e in ipairs(set.npcs or {}) do test(e.id, "npc", e.x, e.y, e.z, e.across and 30 or TALK, e.across and 30 or TALK) end
+  do -- cpmap4: what the room itself shuts or carries Wes over
+    local seen, t = {}, {}
+    local function add(k) if k and not seen[k] then seen[k] = true; t[#t + 1] = k end end
+    for _, o in ipairs(set.obstacles or {}) do if o.kind and o.kind ~= "sign" then add(tostring(o.kind)) end end
+    local pr = f.rec.plusRoom or {}
+    for _, k in ipairs({ "ocean", "lava", "water", "lifts", "climbs", "jumps", "jump", "deep", --[[ cpmap5: the jump rooms, the deep labs' shutters ]] "ladders" }) do if pr[k] or (pr.ground or {})[k] then add(k) end end
+    table.sort(t); H.locks = table.concat(t, ",")
+  end
+  for _, e in ipairs(set.npcs or {}) do local a5 = e.across and math.max(30, tonumber(e.across) or 0) or TALK; test(e.id, "npc", e.x, e.y, e.z, a5, a5) end -- cpmap5: a deep counter's own reach
   for _, e in ipairs(set.triggers or {}) do test(e.id, "trigger", e.x, e.y, e.z, (e.w or 2 * (e.r or 6)) / 2 + 4, (e.d or 2 * (e.r or 6)) / 2 + 4) end
   for _, e in ipairs(set.doors or {}) do test(e.id, "door", e.x, e.y, e.z, (e.r or 8) + 3, (e.r or 8) + 3) end
   for _, e in ipairs(set.obstacles or {}) do if e.look or e.script then test(e.id, "object", e.x, e.y, e.z, TALK, TALK) end end

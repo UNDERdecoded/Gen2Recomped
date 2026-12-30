@@ -13,7 +13,7 @@ return {
     { id = "lib_ruin_column", file = "models/lib_ruin_column_cpm1.glb", title = "LIB3: Broken sandstone column" }, -- cpmodel1
     { id = "lib_signpost_old", file = "models/lib_signpost_old_mp2.glb", title = "LIB3: Weathered signpost (blank)" }, -- modelsplus2: the rebuilt signpost (library_mp2.lua)
     { id = "lib_orre_pine", file = "models/lib_orre_pine_mp3.glb", title = "LIB3: Conifer" }, -- modelsplus3: the rebuilt conifer (library_mp3.lua)
-    { id = "lib_orre_oak", file = "models/lib_orre_oak.glb", title = "LIB3: Broadleaf tree" },
+    { id = "lib_orre_oak", file = "models/lib_orre_oak_cpm7.glb", title = "LIB3: Broadleaf tree" }, -- cpmodel7
     { id = "lib_fallen_log", file = "models/lib_fallen_log_cpm1.glb", title = "LIB3: Mossy fallen log" }, -- cpmodel1
     { id = "lib_basalt_rock", file = "models/lib_basalt_rock_mp2.glb", title = "LIB3: Basalt rock" }, -- modelsplus2: the rebuilt basalt columns
     { id = "lib_lava_vent", file = "models/lib_lava_vent_mp2.glb", title = "LIB3: Cinder vent" }, -- modelsplus2: the rebuilt cinder vent

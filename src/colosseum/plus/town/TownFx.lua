@@ -681,7 +681,10 @@ function M.update(st, f, dt)
 end
 
 -- ---- drawing ---------------------------------------------------------------------------------------------------
+local FX9 = require("src.colosseum.plus.fx.FieldFx") -- cpfxp1
 local function bill(v, x, y, z, rx, ry, rz, ux, uy, uz, s, r, g, b, a)
+  a = (a or 1) * FX9.nearK(x, y, z, s) -- cpfxp1: never over the whole picture when the camera is close
+  if a <= 0 then return end -- cpfxp1
   quad(v, { x - rx * s - ux * s, y - ry * s - uy * s, z - rz * s - uz * s, 0, 1, r, g, b, a },
     { x + rx * s - ux * s, y + ry * s - uy * s, z + rz * s - uz * s, 1, 1, r, g, b, a },
     { x + rx * s + ux * s, y + ry * s + uy * s, z + rz * s + uz * s, 1, 0, r, g, b, a },
@@ -816,8 +819,27 @@ function M.draw3d(st, f, vp, view, vw, vh)
     local Ls = light.lights or { amb = { 0.5, 0.5, 0.5 }, inf = { { 0, 1, 0, 0.5, 0.5, 0.5 } } }
     local sun = Ls.inf[1] or { 0, 1, 0, 0.5, 0.5, 0.5 }
     tex:send("tint", { min(1.1, Ls.amb[1] + sun[4] * 0.8), min(1.1, Ls.amb[2] + sun[5] * 0.8), min(1.1, Ls.amb[3] + sun[6] * 0.8) })
+    -- cpfxp1: vent smoke, embers and sparks through the painter (fx/FieldFx: billows that break up, streaks along the flight; no table a frame)
+    local kit = FX9.on()
+    if kit then
+      for i, p in ipairs(fx.puffs) do
+        if not p.id then p.id = FX9.id() end
+        local c = p.dark and 0.5 or 0.95
+        FX9.sprite("steam", p.x, p.y, p.z, p.s, p.age / p.life, c, c * 0.96, c * 0.93, 1, p.id)
+      end
+      for _, e in ipairs(fx.embers) do
+        if not e.id then e.id = FX9.id() end
+        local k = e.age / e.life
+        FX9.sprite("ember", e.x, e.y, e.z, e.s, k, 1, 0.62 - 0.3 * k, 0.24 - 0.14 * k, 0.65 + 0.35 * sin(fx.t * 17 + e.ph * 7), e.id, e.vx, e.vy, e.vz)
+      end
+      for _, e in ipairs(fx.spray or {}) do
+        if not e.id then e.id = FX9.id() end
+        local k = e.age / e.life
+        FX9.sprite("spark", e.x, e.y, e.z, e.s, k, 1, 0.72 - 0.35 * k, 0.3 - 0.2 * k, 1, e.id, e.vx, e.vy, e.vz)
+      end
+    end
     local v = {}
-    for _, p in ipairs(fx.puffs) do
+    for _, p in ipairs(kit and {} or fx.puffs) do
       local k = p.age / p.life
       local c = p.dark and 0.35 or 0.62
       bill(v, p.x, p.y, p.z, rx, ry, rz, ux, uy, uz, p.s, c, c * 0.95, c * 0.92, (1 - k) * min(1, p.age * 2) * 0.42)
@@ -827,12 +849,12 @@ function M.draw3d(st, f, vp, view, vw, vh)
     -- embers (additive, unlit)
     tex:send("tint", { 1, 1, 1 })
     v = {}
-    for _, e in ipairs(fx.embers) do
+    for _, e in ipairs(kit and v or fx.embers) do -- cpfxp1 (v is empty here)
       local k = e.age / e.life
       local fl = 0.65 + 0.35 * sin(fx.t * 17 + e.ph * 7)
       bill(v, e.x, e.y, e.z, rx, ry, rz, ux, uy, uz, e.s, 1, 0.55 + 0.3 * (1 - k), 0.18, (1 - k) * fl)
     end
-    for _, e in ipairs(fx.spray or {}) do -- plus13
+    for _, e in ipairs(not kit and fx.spray or {}) do -- plus13 (cpfxp1: kit)
       local k = e.age / e.life
       bill(v, e.x, e.y, e.z, rx, ry, rz, ux, uy, uz, e.s, 1, 0.5 + 0.35 * (1 - k), 0.12, (1 - k) * 0.95)
     end

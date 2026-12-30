@@ -177,6 +177,8 @@ function M.draw(g, kind, vp, view, t, cam, tint, tex)
   local o = g and g[kind]
   local sh = shaderObj
   if not (o and sh) then return false end
+  local W2 = require("src.colosseum.plus.legends.WeatherGpu2") -- cpfxp2: the second look (crystals, streaks on their path, curling embers; after the anti-aliasing)
+  if W2.on() and W2.draw(o, kind, vp, view, t, cam, tint) then return true end -- cpfxp2
   local d = o.def
   local G = love.graphics
   G.setShader(sh)

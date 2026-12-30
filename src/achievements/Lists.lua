@@ -45,18 +45,22 @@ Lists.FILES = {
   renegadeplatinum = "src.achievements.lists.renegade", -- ach2b
   polishedcrystal = "src.achievements.lists.polished", -- ach2b
   prism = "src.achievements.lists.prism", -- ach2b
+  adventure_red = "src.achievements.lists.adventurered", -- ach5
 }
 
 -- the order of the launcher's page
 Lists.ORDER = { "red", "blue", "yellow", "gold", "silver", "crystal", "firered", "emerald",
   "platinum", "heartgold", "soulsilver", -- ach2
-  "black", "white", "renegadeplatinum", "polishedcrystal", "prism" } -- ach2b
+  "black", "white", "renegadeplatinum", "polishedcrystal", "prism", "adventure_red" } -- ach2b -- ach5
 for _, g in ipairs({ "colosseum", "cplus", "xd", "alttp", "minishcap" }) do Lists.ORDER[#Lists.ORDER + 1] = g end -- ach3 -- ach4: xd
 
 Lists.POINTS = { [5] = true, [10] = true, [25] = true, [50] = true }
 Lists.TYPES = { progression = true, win = true, missable = true }
 
-function Lists.fullId(game) return Lists.RECOMP_ID .. "--" .. game end
+-- coordfix hooid: a game whose public name is not our short one. PERMANENT once
+-- uploaded (the user's choice, 2026-12-29); the progress files keep the short name.
+Lists.PUBLIC = { cplus = "heartoforre", adventure_red = "adventurered" } -- ach5: ids there are a-z0-9 only
+function Lists.fullId(game) return Lists.RECOMP_ID .. "--" .. (Lists.PUBLIC[game] or game) end
 
 local cache = {}
 function Lists.get(game)

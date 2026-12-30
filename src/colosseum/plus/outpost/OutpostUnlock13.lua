@@ -181,6 +181,7 @@ function M.draw(g, f, r, sc, now)
           local okT, cv = false, nil
           if it.ref then okT, cv = pcall(Cards().thumb, f, it.ref, it.scale, ts, sel, not it.open) end
           if okT and cv then G.setColor(1, 1, 1, it.open and 1 or 0.85); G.draw(cv, cx + 5 * sc, cy + 4 * sc, 0, ts / cv:getWidth(), ts / cv:getHeight())
+          elseif not it.ref and it.r and it.r.icon then Cards().drawIcon(f, "goods", cx + Ly.cs / 2, cy + Ly.cs * 0.42, Ly.cs * 0.28, sc, { goods = it.r.icon }) -- ocraft1: a SUPPLIES recipe's own icon
           elseif not it.ref then G.setColor(0.35, 0.5, 0.55, 1); G.rectangle("fill", cx + Ly.cs * 0.3, cy + Ly.cs * 0.3, Ly.cs * 0.4, Ly.cs * 0.4, 3, 3) end
           if not it.open then lockGlyph(G, cx + Ly.cs - 12 * sc, cy + 13 * sc, 15 * sc, it.reach and Sk().COL.gold or Sk().COL.text) end
           G.setColor(1, 1, 1, 1)
@@ -206,7 +207,7 @@ function M.draw(g, f, r, sc, now)
   if it then
     local tx = Ly.x + 10 * sc
     Sk().text(f, it.name, tx, dy0 + 6 * sc, { scale = sc * 0.9, w = Ly.w * 0.5, fit = true })
-    local status = it.open and "UNLOCKED - craft it at a WORKBENCH (CRAFT tab)" or ("UNLOCKS AT BUILDER LEVEL %d"):format(row.level)
+    local status = it.open and ("UNLOCKED - craft it at a WORKBENCH (%s tab)"):format(it.r and it.r.goods and "SUPPLIES" or "CRAFT") or ("UNLOCKS AT BUILDER LEVEL %d"):format(row.level) -- ocraft1: + SUPPLIES
     if it.w14 then status = (it.info and (it.info .. "  -  ") or "") .. (it.open and "UNLOCKED - place it in the EDITOR (BUILD tab)" or ("UNLOCKS AT BUILDER LEVEL %d"):format(row.level)) end
     Sk().text(f, status, tx, dy0 + 6 * sc + Sk().lineH(f, sc * 0.9), { scale = sc * 0.62, color = it.open and Sk().COL.green or Sk().COL.dim, w = Ly.w * 0.55, fit = true })
     -- the cost against the bag
@@ -234,7 +235,7 @@ function M.act(g, f)
   local o = OP().state()
   if it.open then
     local m = Menu().m
-    local want = it.w14 and "BUILD" or "CRAFT"
+    local want = it.w14 and "BUILD" or (it.r and it.r.goods and "SUPPLIES") or "CRAFT" -- ocraft1: + SUPPLIES
     if m then for i, t in ipairs(Menu().TABS) do if t == want then m.tab = i; m.t0 = love.timer.getTime() end end end
     Sk().sound(f, "decide")
     return true

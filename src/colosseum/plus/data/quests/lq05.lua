@@ -310,9 +310,9 @@ return {
       if p.flag("seen_cage") then return end
       -- SCENE: THE CAPTIVE REVEALED - KYOGRE in the pressure cage, then CAPTAIN ONDRA on the gallery above it
       sceneIn(p)
-      cam(p, { 0, 110, 200 }, { 0, 10, -46 }, 0)
+      cam(p, { 0, 110, 200 }, { 0, 24, -60 }, 0) -- cpcanim5 (was 0, 10, -46)
       p.wait(0.4)
-      cam(p, { 70, 60, 50 }, { 0, 4, -46 }, 3.0)
+      cam(p, { 104, 84, 128 }, { -6, 32, -64 }, 3.0) -- cpcanim5: the whole of KYOGRE in its cage (70, 60, 50 stood against its flank)
       sound(p, 0x47)
       p.speaker(nil); p.say("arrive_cage")
       cam(p, { 30, 70, -100 }, { 0, 34, -210 }, 2.2)

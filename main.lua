@@ -479,8 +479,14 @@ local function serviceLaunchRequest()
   if not (req and Importer and Importer.launcher) then return end
   if Importer.workState == "working" then return end
   local version = req.version
+  -- ach5: the names recomplauncher.json uses that are not a GameVersion of ours.
+  -- Heart of Orre plays from Colosseum's import: its own slot list opens.
+  local plus = version == "heartoforre"
+  if plus then version = "colosseum" elseif version == "adventurered" then version = "adventure_red" end
   if version and Importer.ready[version] then
     launchRequest = nil
+    if plus then require("src.ui.colosseum.plus.PlusPage").openFromArgs(Importer) return end -- ach5
+    if version == "adventure_red" and Importer._sbOpenGame then Importer:_sbOpenGame(version) end -- ach5: its book opens on its own page only
     Importer:play(version)
     return
   end

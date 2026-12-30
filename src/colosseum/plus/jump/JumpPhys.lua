@@ -188,7 +188,68 @@ local function slide(blocked, x, z, vx, vz, dt)
 end
 M.slide = slide
 
+-- obuild3 (user's report in OUTPOST-BUILD-2: a jump high over an NPC stopped short of him): PEOPLE ARE JUMPED OVER when the feet
+-- clear the head all the way across. A cylinder with `top` (the head's height, WesJump.cylinders) lets the flight in only when,
+-- at the speed it has, the feet are still over the head as it leaves on the far side - so nobody is landed on; and only
+-- somebody Wes could also WALK around (a guard who fills a passage still stops him: nothing gated opens to the jump).
+M.OVER3 = true
+M.HEAD_GAP3 = 0.5
+function M.roundabout(c, n, r, h, gy)
+  local R = (n[3] or 0) + r + 1.5
+  for _, side in ipairs({ 1, -1 }) do
+    local clear = true
+    for k = 0, 6 do -- (half way round, from the side the flight comes in on to the far one)
+      local a = n.inA + side * k * math.pi / 6
+      local x, z = n[1] + math.sin(a) * R, n[2] + math.cos(a) * R
+      local okP, px, pz = pcall(c.pushWalls, c, x, gy, z, r, h)
+      local okF, fy = pcall(c.floorAt, c, x, z, gy + M.STEP, M.STEP)
+      if not okP or abs(px - x) > 0.3 or abs(pz - z) > 0.3 or not okF or not fy or abs(fy - gy) > 2 * M.STEP then clear = false; break end
+    end
+    if clear then return true end
+  end
+  return false
+end
+-- does person n stop the flight going (ox, oz) -> (nx, nz)? feet(dt) = the feet's height dt s from now
+function M.personStops(env, n, ox, oz, nx, nz, vx, vz, feet, gy)
+  local R = (n[3] or 0) + (env.r or 4)
+  local dx, dz = nx - n[1], nz - n[2]
+  if dx * dx + dz * dz >= R * R then return false end
+  local top = n.top + M.HEAD_GAP3
+  if feet(0) < top then return true end
+  if (ox - n[1]) ^ 2 + (oz - n[2]) ^ 2 < R * R then return false end -- (over him already: let in below)
+  local v2 = vx * vx + vz * vz
+  if v2 < 1 then return true end
+  local b = dx * vx + dz * vz
+  local out = (-b + sqrt(max(0, b * b - v2 * (dx * dx + dz * dz - R * R)))) / v2
+  if feet(out) < top then return true end
+  if n.around == nil then n.inA = math.atan2(ox - n[1], oz - n[2]); n.around = M.roundabout(env.coll, n, env.r or 4, env.h or 17, gy) end
+  return not n.around
+end
+-- the flight; one that would come down ON somebody (steered, or slid along a wall over his head) is planned again with people
+-- as walls - or, begun over his head already, refused (WesJump keeps the flight it had, which does clear him)
 function M.fly(env, s)
+  local cyls = env.cyls
+  if not (M.OVER3 and cyls) then return M.fly0(env, s) end
+  local any, inside = false, false
+  for _, n in ipairs(cyls) do
+    if n.top then any = true; if s.y >= n.top and (s.x - n[1]) ^ 2 + (s.z - n[2]) ^ 2 < ((n[3] or 0) + (env.r or 4)) ^ 2 then inside = true end end
+  end
+  if not any then return M.fly0(env, s) end
+  env.over3 = true
+  local ok, fl = M.fly0(env, s)
+  env.over3 = nil
+  if ok then
+    for _, n in ipairs(cyls) do
+      if n.top and (fl.land[1] - n[1]) ^ 2 + (fl.land[3] - n[2]) ^ 2 < ((n[3] or 0) + (env.r or 4) - 0.05) ^ 2 and abs(fl.land[2] - (n.y or fl.land[2])) < n.top - (n.y or 0) then ok, fl = false, "lands on somebody"; break end
+    end
+  end
+  if ok or inside then return ok, fl end
+  return M.fly0(env, s)
+end
+
+function M.fly0(env, s) -- obuild3: (was M.fly)
+  local over3, wallEnv = env.over3, env -- obuild3
+  if over3 then local rest = {}; for _, n in ipairs(env.cyls) do if not n.top then rest[#rest + 1] = n end end; wallEnv = { cyls = rest } end -- obuild3: (wall3D reads the people only)
   local c = env.coll
   if not (c and c.floorAt) then return false, "no collision" end
   local kind = M.kind(c)
@@ -209,7 +270,10 @@ function M.fly(env, s)
       y = y + vy * dt
       if vx ~= 0 or vz ~= 0 then
         local hit
-        x, z, vx, vz, hit = slide(function(nx, nz) return M.wall3D(c, nx, y, nz, r, h, env) end, x, z, vx, vz, dt)
+        x, z, vx, vz, hit = slide(function(nx, nz)
+          if over3 then for _, n in ipairs(env.cyls) do if n.top and M.personStops(env, n, x, z, nx, nz, vx, vz, function(d) return y + vy * d - 0.5 * M.G * d * d end, n.y or y0) then return true end end end -- obuild3
+          return M.wall3D(c, nx, y, nz, r, h, wallEnv)
+        end, x, z, vx, vz, dt)
         stopped = stopped or hit
       end
       if vy < 0 then
@@ -220,14 +284,14 @@ function M.fly(env, s)
           if fy < y0 - M.MAX_DROP then return false, "too deep" end
           if fy > y0 + M.MAX_UP + 0.5 then return false, "too high" end
           -- the landing spot must be clear for a standing body (walls at the floor, people)
-          if M.wall3D(c, x, fy + 0.6, z, r * 0.9, h, env) then return false, "no room to land" end
+          if M.wall3D(c, x, fy + 0.6, z, r * 0.9, h, wallEnv) then return false, "no room to land" end -- obuild3: wallEnv (M.fly checks the people)
           pts[#pts + 1] = { t, x, fy, z, vx, vz, vy }
           return true, { mode = "area", pts = pts, T = t, land = { x, fy, z }, why = "landed", stopped = stopped }
         end
       end
       -- falling past a ledge's top with the body's edge over it (the centre still off it): eased back off the rim, the way
       -- it came (else a landing "in" the ledge's side) - a steered flight brushes rims often
-      if vy < 0 and M.wall3D(c, x, y, z, r, h, env) then
+      if vy < 0 and M.wall3D(c, x, y, z, r, h, wallEnv) then -- obuild3: wallEnv
         local sp = sqrt(vx * vx + vz * vz)
         local ux, uz = 0, 0
         if sp > 1e-3 then ux, uz = -vx / sp, -vz / sp end
@@ -237,7 +301,7 @@ function M.fly(env, s)
         for _, d in ipairs(dirs) do
           for k = 1, math.ceil(r + 1) * 2 do
             local nx, nz = x + d[1] * k * 0.5, z + d[2] * k * 0.5
-            if not M.wall3D(c, nx, y, nz, r, h, env) then x, z, freed = nx, nz, true; break end
+            if not M.wall3D(c, nx, y, nz, r, h, wallEnv) then x, z, freed = nx, nz, true; break end
           end
           if freed then break end
         end
@@ -281,7 +345,9 @@ function M.fly(env, s)
         local okF, fy, ft = pcall(c.floorAt, c, nx, nz, gy, STEP)
         if not okF or not fy or not M.walkableT(ft, kind) or fy < gy - 40 then return true end
         for _, n in ipairs(env.cyls or {}) do
-          if (nx - n[1]) ^ 2 + (nz - n[2]) ^ 2 < (n[3] + r) ^ 2 and abs((n[4] or gy) - gy) < (n[5] or h) then return true end
+          if over3 and n.top then -- obuild3: over his head, by the feet's height on the arc (this read the ground's height only)
+            if M.personStops(env, n, x, z, nx, nz, vx, vz, function(d) return max(gy, ab + max(0, arcY(t + d))) end, gy) then return true end
+          elseif (nx - n[1]) ^ 2 + (nz - n[2]) ^ 2 < (n[3] + r) ^ 2 and abs((n[4] or gy) - gy) < (n[5] or h) then return true end
         end
         fyAt[1], fyAt[2], fyAt[3], fyAt[4] = nx, nz, fy, false -- obuild2: [4] = a BUILT_LAND2 raise
         return false

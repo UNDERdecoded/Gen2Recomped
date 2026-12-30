@@ -15,7 +15,7 @@ return {
     { id = "lib_street_lamp_b13", file = "models/lib_street_lamp_b13.glb", title = "LIB-B13: Twin iron street lamp" },
     { id = "lib_signpost_b13", file = "models/lib_signpost_b13.glb", title = "LIB-B13: Direction signpost" },
     { id = "lib_stone_planter_b13", file = "models/lib_stone_planter_b13.glb", title = "LIB-B13: Sandstone planter with desert plants" },
-    { id = "lib_water_tank_b13", file = "models/lib_water_tank_b13.glb", title = "LIB-B13: Stave water tank on stilts" },
+    { id = "lib_water_tank_b13", file = "models/lib_water_tank_b13_cpm6.glb", --[[ cpmodel6 ]] title = "LIB-B13: Stave water tank on stilts" },
     { id = "lib_market_canopy_b13", file = "models/lib_market_canopy_b13.glb", title = "LIB-B13: Market canopy (striped, bunting)" },
     { id = "lib_plank_deck_b13", file = "models/lib_plank_deck_b13.glb", title = "LIB-B13: Plank deck 32 x 32 (walkable)" },
     { id = "lib_rail_buffer_b13", file = "models/lib_rail_buffer_b13.glb", title = "LIB-B13: Rail buffer stop" },

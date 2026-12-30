@@ -4,7 +4,7 @@
 return {
   kind = "models",
   list = {
-    { id = "lib_shoring_frame_lg3", file = "models/lib_shoring_frame_lg3.glb", title = "LIB-LEAGUE3: Mine shoring set (two posts on stone footings, cap beam, wedges, strut, lantern)" },
-    { id = "lib_shoring_boards_lg3", file = "models/lib_shoring_boards_lg3.glb", title = "LIB-LEAGUE3: Shoring lagging (planks nailed across, X braces, warning board, rubble)" },
+    { id = "lib_shoring_frame_lg3", file = "models/lib_shoring_frame_lg3_cpm5.glb", title = "LIB-LEAGUE3: Mine shoring set (two posts on stone footings, cap beam, wedges, strut, lantern)" }, -- cpmodel5
+    { id = "lib_shoring_boards_lg3", file = "models/lib_shoring_boards_lg3_cpm5.glb", title = "LIB-LEAGUE3: Shoring lagging (planks nailed across, X braces, warning board, rubble)" }, -- cpmodel5
   },
 }

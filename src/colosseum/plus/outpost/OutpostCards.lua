@@ -70,6 +70,8 @@ local function modelOf(f, ref, scale)
   local k = ref .. "@" .. tostring(scale or 1)
   local m = M.models[k]
   if m == nil then
+    local okW, w = pcall(function() return require("src.colosseum.plus.assets.PieceStore3").want(f, ref, scale or 1) end) -- obuild3: a disc piece still being cut by the worker: the plain card until it is there (no long frame)
+    if okW and w == "pending" then M.stats.pending = (M.stats.pending or 0) + 1; return nil end
     local okS, s = pcall(function() return require("src.colosseum.plus.PlusBoot").active end)
     local content = okS and s and s.watcher and s.watcher.content
     local ok, mm = pcall(require("src.colosseum.plus.assets.Pieces").fieldModel, f, ref, scale or 1, content)
@@ -241,7 +243,7 @@ function M.recipeRows(f, it, x, y, w, yMax, sc)
     y = y + lh
   end
   if y + lh <= yMax then
-    local msg = #missing == 0 and "YOU HAVE EVERYTHING" or ("SHORT: " .. table.concat(missing, ", "))
+    local msg = #missing == 0 and "YOU HAVE EVERYTHING" or ("MISSING: " .. table.concat(missing, ", ")) -- ocraft1: was SHORT:
     for _, wl in ipairs(Sk.wrap(f, msg, w, s)) do
       if y + lh > yMax then break end
       Sk.text(f, wl, x, y, { scale = s, color = #missing == 0 and Sk.COL.green or Sk.COL.red }); y = y + lh
@@ -360,6 +362,7 @@ function M.draw(g, f, r, sc, now)
       elseif it.iconKind then M.drawIcon(f, it.iconKind, x + w / 2, y + 2 + ts / 2, ts * 0.36, sc, it) -- build10
       elseif it.icon then Sk.text(f, it.icon, x, y + ts / 2 - 10 * sc, { scale = sc * 1.6, align = "center", w = w, color = Sk.COL.gold }) end
       G.setColor(1, 1, 1, 1)
+      if it.star then G.setColor(1, 0.86, 0.35, 1); require("src.colosseum.plus.outpost.OutpostPad2").star(G, x + 13 * sc, y + 13 * sc, 8 * sc); G.setColor(1, 1, 1, 1) end -- opad2: a favourite
       if it.locked then
         G.setColor(0, 0, 0, 0.45); G.rectangle("fill", x + 4, y + 4, w - 8, ts - 4, 4, 4); G.setColor(1, 1, 1, 1)
         Sk.text(f, "LV " .. it.locked, x, y + ts / 2 - 8 * sc, { scale = sc * 1.1, align = "center", w = w, color = Sk.COL.gold })

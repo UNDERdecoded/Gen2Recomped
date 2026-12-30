@@ -81,8 +81,9 @@ local function spawnKit(a, K, P, at)
       local big = i <= 7
       local sp = big and (16 + h * 26) or (34 + h * 52)
       local tone = 0.82 + ((i * 7) % 10) * 0.03
+      -- cpfxp2: the first four are real lumps (6.2 u and up): the stones read small beside the dust
       P[#P + 1] = { x = x + cos(ang) * 4, y = y + 3 + (i % 6) * 2.4, z = z + sin(ang) * 4, vx = cos(ang) * sp, vy = (big and 34 or 48) + (i * 13 % 46), vz = sin(ang) * sp,
-        s = big and (3.6 + h * 2.2) or (1.1 + h * 1.5), c = (i % 4 == 0) and { 0.86 * tone, 0.74 * tone, 0.6 * tone } or { 0.68 * tone, 0.5 * tone, 0.38 * tone }, life = 1.0 + h * 0.25 }
+        s = i <= 4 and (6.2 + h * 2.4) or big and (3.6 + h * 2.2) or (1.1 + h * 1.5), c = (i % 4 == 0) and { 0.86 * tone, 0.74 * tone, 0.6 * tone } or { 0.68 * tone, 0.5 * tone, 0.38 * tone }, life = 1.0 + h * 0.25 }
     end
     for i = 1, 16 do
       local ang, h = i / 16 * 2 * math.pi + (i % 3) * 0.2, (i * 0.618) % 1

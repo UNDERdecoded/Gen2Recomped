@@ -1142,6 +1142,49 @@ function Gen4Ground.packedDead(def, shape)
   return Gen4Ground.PACKED_DEAD and def and def.gen5 and (tonumber(shape.lights) or 0) > 0 or nil
 end
 
+-- BLACK / WHITE'S SEE-THROUGH PICTURES (Gen5Soft) and the material's own edge
+-- mode, which this list never passed on: a lamp's halo is one quarter of a disc,
+-- mirrored twice, and drawn repeated it was four cards. `into`: the shape as
+-- Gen4Model gets it. (Other games: nothing, as ever.)  -- bwlight2
+local REPEATED, edgePairs = { "repeat", "repeat" }, {}
+function Gen4Ground.gen5Soft(def, s, into, path)
+  if not def then return end
+  local Soft = require("src.render.Gen5Soft")
+  if not def.gen5 then into.soft = Soft.of(def, path, s.alpha, s.material) return end -- Platinum, HeartGold, SoulSilver: a material's own alpha -- bwlight3
+  if not Soft.ENABLED then return end
+  into.soft = Soft.of(def, path, s.alpha)
+  if into.soft then into.alpha = Soft.alpha(def, s.alpha) end
+  local w = s.wrap
+  local key = w and (w[1] .. w[2])
+  if key and not edgePairs[key] then edgePairs[key] = { w[1], w[2] } end
+  into.edges = key and edgePairs[key] or REPEATED
+end
+
+-- A CHUNK WHOSE NODES FACE THE CAMERA: Castelia's skies. The haze, the clouds
+-- and the far skyline hang from nodes at the middle of the ring that turn with
+-- the view (the same 0x07 / 0x08 as a lamp's halo), so they are always behind
+-- the city. Terrain never passed that on: they stood fast, and from the south
+-- and the east the turning eye looked through them -- a pale curtain over half
+-- the picture, which the real game filmed all the way round never shows. -- bwlight3
+function Gen4Ground.skyFaces(def, record)
+  if not (def and def.gen5) then return nil end
+  for _, op in ipairs(record.ops or {}) do if op.op == "billboard" then return true end end
+  return nil
+end
+
+-- the camera's own way, for the parts of a building that face it (Gen5Soft.facing);
+-- one function a building's turn, new only when the camera has moved  -- bwlight2
+local facings = {}
+function Gen4Ground:cameraFacing(view, turn)
+  if not (self.def and self.def.gen5 and require("src.render.Gen5Soft").ENABLED) then return nil end
+  local yaw, pitch = view.yaw or 0, math.rad(view.pitch or 0)
+  if facings.yaw ~= yaw or facings.pitch ~= pitch then facings = { yaw = yaw, pitch = pitch } end
+  turn = turn or 0
+  local f = facings[turn]
+  if not f then f = require("src.render.Gen5Soft").facing(yaw, pitch, turn) facings[turn] = f end
+  return f
+end
+
 -- ONE BUILDING, by its member index.  `false` is cached for a model that does
 -- not resolve, so a chunk with fifty copies of a broken model asks once.
 -- `archive` names WHICH archive `index` belongs to.  Absent means the buildings,
@@ -1217,6 +1260,7 @@ function Gen4Ground:building(index, archive)
       gen5Lit = Gen4Ground.gen5Lit(self.def, s), -- bwlight1
       packedDead = Gen4Ground.packedDead(self.def, s), -- bwsf2
     }
+    if not zoneModel and not (field and not (self.def and self.def.gen5)) then Gen4Ground.gen5Soft(self.def, s, shapes[#shapes], s.image) end -- bwlight2 (the older games' field effects stay as they are: bwlight3)
   end
   if #shapes == 0 then
     cache[index] = false
@@ -1228,7 +1272,11 @@ function Gen4Ground:building(index, archive)
   -- nodes (pPlane1..7) stand up on end, and drawn without them it lay flat
   -- 24 tiles over the floor, between the camera and everything.
   local distProp = field and index >= 0x7C and index <= 0x94
-  local model = Gen4Model.new({ name = (field and "fldeff%d" or "build%d"):format(index),
+  local faces = false -- bwlight2: a part that faces the camera (the cartridge's own 0x07 / 0x08)
+  if self.def and self.def.gen5 then
+    for _, op in ipairs(packed.ops or {}) do if op.op == "billboard" then faces = true end end
+  end
+  local model = Gen4Model.new({ facesCamera = faces, name = (field and "fldeff%d" or "build%d"):format(index),
                                 posScale = packed.posScale, shapes = shapes,
                                 -- EVERY BUILDING KEEPS ITS NODES, not only the
                                 -- Distortion World's props. Reported from play:
@@ -1662,6 +1710,7 @@ function Gen4Ground:modelFor(land)
         gen5Lit = Gen4Ground.gen5Lit(self.def, s), -- bwlight1
         packedDead = Gen4Ground.packedDead(self.def, s), -- bwsf2
       }
+      Gen4Ground.gen5Soft(self.def, s, shapes[#shapes], texture and texture.path) -- bwlight2
     end
   end
   if #shapes == 0 then return nil end
@@ -1706,6 +1755,7 @@ function Gen4Ground:modelFor(land)
                          -- what it did before. So this costs nothing and
                          -- changes nothing until the ROM is imported again.
                          nodes = record.nodes, ops = record.ops,
+                         facesCamera = Gen4Ground.skyFaces(self.def, record), -- bwlight3
                          -- ...AND THE LIGHT.  Without this the mesh is built
                          -- from white vertices and no camera can make it read
                          -- as anything but flat.
@@ -2125,6 +2175,8 @@ function Gen4Ground:livePass(camX, camY, vw, vh, yCut)
     local dist = (self.camera and tonumber(self.camera.distance)) or 667
     require("src.render.Gen4DepthFog").begin(self, 1, dist + sinP * datum + cosP * feetRel, LIVE_DEPTH)
   end
+  local Gen5Soft = require("src.render.Gen5Soft") -- bwlight2
+  Gen5Soft.begin(not yCut and self.def or nil)
   if self.drawAllChunks then x0, y0, x1, y1 = 0, 0, grid.width - 1, grid.height - 1 end
   for cy = y0, y1 do
     for cx = x0, x1 do
@@ -2249,6 +2301,7 @@ function Gen4Ground:livePass(camX, camY, vw, vh, yCut)
       end
     end
   end
+  Gen5Soft.finish() -- bwlight2
   -- HGSS'S OBSTACLE ANIMATIONS (Gen4FieldFx: Cut, Rock Smash, Headbutt)
   if not yCut then
     local okF, errF = pcall(function()
@@ -2335,8 +2388,33 @@ end
 -- the overworld holds; the map's origin goes on here so the camera speaks the
 -- same absolute space the chunks are laid out in and does not have to care
 -- which of the six maps on screen it is standing on.
+
+-- WHICH WAY A TURNING VIEW LOOKS THIS FRAME (Celestial Tower's stairs, the
+-- rail maps: Castelia's ring, Skyarrow Bridge, ...), once a frame and BEFORE
+-- the eye is placed. It used to be worked out in `draw`, after the overworld
+-- had placed the camera, and Gen4DistSurface.update clears `surfaceAngles` on
+-- every tick: so in play the eye stood straight south of the player at the
+-- zone's own distance, seen through the rail's lens, and no rail map ever
+-- turned. (A picture taken without a tick in between showed it right.) -- bwlight2
+function Gen4Ground:turnView()
+  local View = require("src.render.Gen4View")
+  -- on Celestial Tower's stairs the view turns with the climb (Gen5TowerStairs.angles) -- bwsf1
+  local flight = self.def and self.def.gen5TowerFlight
+  local turned = flight and require("src.world.Gen5TowerStairs").angles(flight, self.view3d.config)
+  if not turned and self.def and self.def.gen5Rail and self.view3d.mode == "field3d" then -- every other rail: Gen5RailCamera
+    local RC = require("src.world.Gen5RailCamera")
+    local p = RC.player
+    if p and p.px then
+      turned = RC.angles(self.def, self.view3d.config, p, self:groundY(p.px + (p.shiftPx or 0) + 8, p.py + 8))
+    end
+  end
+  if turned then View.surfaceAngles = turned
+  elseif View.surfaceAngles and (View.surfaceAngles.stairs or View.surfaceAngles.turns) then View.surfaceAngles = nil end
+end
+
 function Gen4Ground:placeCamera(px, py, facing)
   if not (self.view3d and self.view3d:isFree()) then return end
+  self:turnView() -- bwlight2
   -- ...standing on whatever the height map says is under them, so every
   -- height in `Gen4View` means "above the player's feet" rather than "above
   -- absolute zero".  `groundY` takes MAP coordinates, which is what `px`/`py`
@@ -2674,6 +2752,7 @@ function Gen4Ground:drawSky(view, vw, vh)
   return true
 end
 
+Gen4Ground.PICK = true -- bwlight3
 function Gen4Ground:drawFree(vw, vh)
   local view = self.view3d
   local grid = self.grid
@@ -2730,6 +2809,10 @@ function Gen4Ground:drawFree(vw, vh)
   local previous = { g.getCanvas() }
   g.setCanvas({ colour, depthstencil = depth })
   g.clear(0, 0, 0, 0, true, true)
+  if self.def and self.def.gen5 then -- Black / White's own sky colour (Gen5Light.sky) -- bwlight3
+    local sr, sg, sb = require("src.render.Gen5Light").sky()
+    if sr and sr + sg + sb > 0 then g.clear(sr, sg, sb, 1, true, true) end
+  end
   -- THE DISTORTION WORLD has its own sky (Gen4DistSkyView), not the panorama
   local GameG = package.loaded["src.core.Game"]
   local dwDef = GameG and GameG.overworld and GameG.overworld.map and GameG.overworld.map.def
@@ -2752,6 +2835,9 @@ function Gen4Ground:drawFree(vw, vh)
   -- map -- and chunks picked around the eye are then none at all.  Its floors
   -- are a few chunks each, so they are drawn whole.
   if Gen4Camera.forceField3d then fy0, fy1, fx0, fx1 = 0, grid.height - 1, 0, grid.width - 1 end
+  local Gen5Soft = require("src.render.Gen5Soft") -- bwlight2
+  Gen5Soft.begin(self.def)
+  local pick = Gen4Ground.PICK and self.def and self.def.gen5 -- only what the view holds (Gen4Model.inView), Black / White -- bwlight3
   for cy = fy0, fy1 do
     for cx = fx0, fx1 do
       if cx >= 0 and cy >= 0 and cx < grid.width and cy < grid.height then
@@ -2763,8 +2849,12 @@ function Gen4Ground:drawFree(vw, vh)
           local mvp = Gen4Model.multiply(vp,
             translation(cx * px + self.half, self:chunkLift(cx, cy),
                         cy * px + self.half))
+          if model.facesCamera then Gen4Model.cameraFacing = self:cameraFacing(view, 0) end -- bwlight3 (skyFaces)
+          if not pick or model.facesCamera or model:inView(mvp) then -- bwlight3
           model:draw(mvp, nil, self.terrainAnim and self.terrainAnim:materials(land, self.clock),
                      nil, nil)
+          end
+          Gen4Model.cameraFacing = nil -- bwlight3
           drawn = drawn + 1
           local record = self.terrain.chunks[land]
           for _, object in ipairs(self:objectsFor(land, record, cx, cy)) do
@@ -2784,10 +2874,11 @@ function Gen4Ground:drawFree(vw, vh)
               end
               Gen4Model.drawTint = object.live and object.live.tint or nil
               Gen4Model.placeTurn = object.rotY -- bwlight1: the light falls on a turned building from the same side
-              building:draw(Gen4Model.multiply(mvp, placement(object)),
-                            self:oneShotPose(object, building),
-                            mats, nil, nil)
+              if building.facesCamera then Gen4Model.cameraFacing = self:cameraFacing(view, object.rotY) end -- bwlight2
+              local where, posed = Gen4Model.multiply(mvp, placement(object)), self:oneShotPose(object, building)
+              if not pick or posed or building:inView(where) then building:draw(where, posed, mats, nil, nil) end -- bwlight3
               Gen4Model.placeTurn = nil -- bwlight1
+              Gen4Model.cameraFacing = nil -- bwlight2
               Gen4Model.drawTint = nil
             end
           end
@@ -2795,6 +2886,7 @@ function Gen4Ground:drawFree(vw, vh)
       end
     end
   end
+  Gen5Soft.finish() -- bwlight2: halos, shadows, foam, over everything solid
   -- THE DISTORTION WORLD'S NEXT FLOOR, drawn below this one (Gen4DistNeighbour)
   if self.def and self.def.gen4DistWorld then
     local okN, errN = pcall(function() require("src.render.Gen4DistNeighbour").draw(self, vp) end)
@@ -4416,19 +4508,7 @@ function Gen4Ground:draw(camX, camY, vw, vh)
   -- pass: it picks its own chunks (around the camera, not around a viewport
   -- rectangle) and it is the one caller that does not want the height spread.
   if self.view3d and self.view3d:isFree() and not self.liveOff then
-    -- on Celestial Tower's stairs the view turns with the climb (Gen5TowerStairs.angles) -- bwsf1
-    local View = require("src.render.Gen4View")
-    local flight = self.def and self.def.gen5TowerFlight
-    local turned = flight and require("src.world.Gen5TowerStairs").angles(flight, self.view3d.config)
-    if not turned and self.def and self.def.gen5Rail and self.view3d.mode == "field3d" then -- every other rail: Gen5RailCamera
-      local RC = require("src.world.Gen5RailCamera")
-      local p = RC.player
-      if p and p.px then
-        turned = RC.angles(self.def, self.view3d.config, p, self:groundY(p.px + (p.shiftPx or 0) + 8, p.py + 8))
-      end
-    end
-    if turned then View.surfaceAngles = turned
-    elseif View.surfaceAngles and (View.surfaceAngles.stairs or View.surfaceAngles.turns) then View.surfaceAngles = nil end
+    if not self.cameraPlaced then self:turnView() end -- (placeCamera has done it) -- bwlight2
     -- PLACE IT FROM THE CAMERA WE ALREADY HAVE, when nothing else has.
     --
     -- `camX/camY` is the viewport's corner and the overworld keeps the player
@@ -4908,6 +4988,12 @@ function Gen4Ground:clearCameraLine(v)
   local Behaviors = require("src.import.Gen4Behaviors")
   local step = 4
   local hit
+  local railMap = nil -- bwlight2
+  if self.def and self.def.gen5Rail then
+    local G = package.loaded["src.core.Game"]
+    local map = G and G.overworld and G.overworld.map
+    if map and map.def == self.def and map.isWalkableCell then railMap = map end
+  end
   for d = step, len, step do
     local f = d / len
     local sx, sy, sz = px + dx * f, py + dy * f, pz + dz * f
@@ -4927,6 +5013,10 @@ function Gen4Ground:clearCameraLine(v)
         local hs = self:heightsAt(tx, ty)
         if not hs or #hs == 0 then solid = false end
       end
+      -- (a Black / White rail runs over cells the tile grid calls blocked:
+      -- south of Castelia's plaza the whole street, and the eye stood in the
+      -- player's face. What the player walks on is not a wall) -- bwlight2
+      if solid and railMap and railMap:isWalkableCell(tx, ty) then solid = false end
       if solid then
         local top = self:groundY(tx * 16 + 8, ty * 16 + 8) + Gen4Ground.CAMERA_OBSTACLE
         if sy < top then hit = d break end

@@ -8,12 +8,12 @@ return {
   id = "plus:e3_office",
   base = "S2_building_1F_2",
   visual = "S2_bossroom_1",
-  discColl = { ceiling = 20, translucentFloors = true },
-  backdrop = { kind = "well", x0 = 16, z0 = -42, x1 = 40, z1 = -16, top = 0, depth = 30, steps = 7, axis = "x", around = "auto" },
+  discColl = { ceiling = 20, translucentFloors = true, flight = "down" }, -- cpstair1: the flight down from the shaft's open north edge, as p1_lounge (prologue/P1Stairs)
+  backdrop = { kind = "well", x0 = 16, z0 = -42, x1 = 40, z1 = -16, top = 0, depth = 30, flight = "down", around = "auto" }, -- cpstair1
   title = "SNAGEM HIDEOUT LOUNGE",
-  entries = { { 8, 0, -40, 180 } },
+  entries = { { 25.5, 0, -52, 180 } }, -- cpstair1: the head of the flight (was 8, -40)
   doors = {
-    { id = "down_e", x = 28, y = -15, z = -29, r = 13, h = 32, to = { room = "plus:e3_hall", entry = 2 } },
+    { id = "down_e", x = 25.7, y = -17, z = -20, r = 15, h = 15, to = { room = "plus:e3_hall", entry = 2 } }, -- cpstair1: some five steps down (was the whole shaft)
   },
   npcs = {
     { id = "e3_drayce", char = 80, x = 26, y = 0, z = 46, f = 270, talk = "e3.talk_drayce", name = "e3.drayce_name" },

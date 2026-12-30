@@ -23,8 +23,9 @@ local function scene(p, shots)
   return true
 end
 local REVEAL = {
-  { on = "lq16_hooh", frame = "wide", from = 0, hold = 0.6, say = "reveal_1" },
-  { on = { "lq16_cinder", "lq16_hooh" }, frame = "two", from = 25, secs = 1.8, hold = 0.3, lines = { { "cinder", "cinder_1" } } },
+  -- cpcanim5: nothing in the room is called lq16_hooh, so "its wings pinned" was said over Wes: HO-OH's own place (e12_crown's legendShow)
+  { on = { x = 0, y = 58, z = -220, r = 30, id = "lq16_hooh" }, frame = "medium", from = 0, hold = 0.6, say = "reveal_1" },
+  { on = { "lq16_cinder", { x = 0, y = 70, z = -220, r = 44, id = "lq16_hooh" } }, frame = "two", from = 25, secs = 1.8, hold = 0.3, lines = { { "cinder", "cinder_1" } } },
   { on = { "e12_master_w", "e12_master_e" }, frame = "medium", from = 160, secs = 1.6, hold = 0.3, lines = { { "master", "masters_hold" } } },
 }
 return {

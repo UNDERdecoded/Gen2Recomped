@@ -109,11 +109,17 @@ function M.groupLetters(k)
 end
 
 -- pure: sort list by order k (0 A to Z, 1 heaviest, 2 lightest, 3 tallest, 4 smallest); infos[sp]
+-- dexw1: info.hid = the memo does not show what the order asks for (its name, or its size): after the others, by number
 function M.sort(list, k, infos)
   local function key(sp) return infos[sp] or {} end
   local function inches(v) return v and (math.floor(v / 100) * 12 + v % 100) or 0 end
   table.sort(list, function(a, b)
     local A, B = key(a), key(b)
+    if A.hid or B.hid then -- dexw1
+      if A.hid ~= B.hid then return not A.hid end
+      if (A.no or a) ~= (B.no or b) then return (A.no or a) < (B.no or b) end
+      return a < b
+    end
     local x, y
     if k == 1 then x, y = -(A.w or 0), -(B.w or 0)
     elseif k == 2 then x, y = A.w or 0, B.w or 0
@@ -127,7 +133,9 @@ function M.sort(list, k, infos)
 end
 
 -- run the search over the memo's whole list; returns the result list (possibly empty)
-function M.run(f, d, s, nameOf, typesOf)
+-- dexw1: stateOf(sp) = the memo's "caught" / "seen" / "none": a POKeMON not met passes no criterion, one only seen has
+-- its name and colour, a caught one everything - so a search never says more than the memo's own page
+function M.run(f, d, s, nameOf, stateOf)
   local sp6 = M.species(f) or {}
   local typeOf = {}
   local TL = M.lists(f).type
@@ -139,6 +147,13 @@ function M.run(f, d, s, nameOf, typesOf)
     local row = sp6[sp] or {}
     local s17 = d.sum.species and d.sum.species[sp]
     local info = { name = nameOf(sp), color = row.c, types = s17 and s17.t or {}, h = row.h, w = row.w }
+    local know = stateOf and stateOf(sp) or "caught" -- dexw1
+    if know ~= "caught" then
+      info.types, info.h, info.w = {}, nil, nil
+      if know == "none" then info.name, info.color = nil, nil end
+      info.no = d.toDex and d.toDex[sp] or sp
+      info.hid = know == "none" or (s.order or 0) > 0 or nil
+    end
     infos[sp] = info
     if M.match(s, info, typeOf) then out[#out + 1] = sp end
   end

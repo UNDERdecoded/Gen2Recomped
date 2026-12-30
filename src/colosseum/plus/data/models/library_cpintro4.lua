@@ -9,8 +9,8 @@ return {
     { id = "lib_aerie_breach_ci4", file = "models/lib_aerie_breach_ci4.glb", title = "LIB-CPINTRO4: Aerie hull wall with the torn walk-in breach (the way into the wreck)" },
     { id = "lib_aerie_hull_ci4", file = "models/lib_aerie_hull_ci4.glb", title = "LIB-CPINTRO4: Aerie lens-hull section leaning out of the sand (torn edges, rib stubs, gold rim band)" },
     { id = "lib_aerie_ring_ci4", file = "models/lib_aerie_ring_ci4.glb", title = "LIB-CPINTRO4: Aerie rotor ring arching out of a dune, sheared end and torn cables" },
-    { id = "lib_aerie_dais_ci4", file = "models/lib_aerie_dais_ci4.glb", title = "LIB-CPINTRO4: burst containment-tube dais (glass shards, fallen cap, bent feed lines, sand)" },
-    { id = "lib_aerie_debris_ci4", file = "models/lib_aerie_debris_ci4.glb", title = "LIB-CPINTRO4: Aerie debris field (bent hull plates, rib girder, half-buried engine pod)" },
+    { id = "lib_aerie_dais_ci4", file = "models/lib_aerie_dais_ci4_cpm7.glb", title = "LIB-CPINTRO4: burst containment-tube dais (glass shards, fallen cap, bent feed lines, sand)" }, -- cpmodel7
+    { id = "lib_aerie_debris_ci4", file = "models/lib_aerie_debris_ci4_cpm7.glb", title = "LIB-CPINTRO4: Aerie debris field (bent hull plates, rib girder, half-buried engine pod)" }, -- cpmodel7
     { id = "lib_aerie_console_ci4", file = "models/lib_aerie_console_ci4.glb", title = "LIB-CPINTRO4: toppled lab console, screen still faintly lit" },
     -- cpintro5 (the user: "polish the crash site ... make it more detailed"): make_library_models_cpintro5.py rebuilt the six
     -- above (same shapes, footprints and walk-in opening; vertex-colour soot / rust / wear) and adds a DETAIL companion per
@@ -19,8 +19,8 @@ return {
     { id = "lib_aerie_breach_det_ci5", file = "models/lib_aerie_breach_det_ci5.glb", title = "LIB-CPINTRO5: breach detail (seams, torn teeth, passage frames, grating, cable trays, lights)" },
     { id = "lib_aerie_hull_det_ci5", file = "models/lib_aerie_hull_det_ci5.glb", title = "LIB-CPINTRO5: lens-hull detail (seams, vents, torn teeth, bent girders, ribs, cables, light port)" },
     { id = "lib_aerie_ring_det_ci5", file = "models/lib_aerie_ring_det_ci5.glb", title = "LIB-CPINTRO5: rotor ring detail (segment collars, seams, fins, light ports, sheared-end teeth, cables)" },
-    { id = "lib_aerie_dais_det_ci5", file = "models/lib_aerie_dais_det_ci5.glb", title = "LIB-CPINTRO5: tube dais detail (broken glass, curved tube fragment, cracks, bolts, conduits, control stub)" },
-    { id = "lib_aerie_debris_det_ci5", file = "models/lib_aerie_debris_det_ci5.glb", title = "LIB-CPINTRO5: debris detail (I-beam girder + braces, pod fins / nozzle rings, bolts, rods, cables, glass)" },
+    { id = "lib_aerie_dais_det_ci5", file = "models/lib_aerie_dais_det_ci5_cpm7.glb", title = "LIB-CPINTRO5: tube dais detail (broken glass, curved tube fragment, cracks, bolts, conduits, control stub)" }, -- cpmodel7
+    { id = "lib_aerie_debris_det_ci5", file = "models/lib_aerie_debris_det_ci5_cpm7.glb", title = "LIB-CPINTRO5: debris detail (I-beam girder + braces, pod fins / nozzle rings, bolts, rods, cables, glass)" }, -- cpmodel7
     { id = "lib_aerie_console_det_ci5", file = "models/lib_aerie_console_det_ci5.glb", title = "LIB-CPINTRO5: console detail (cracked screen, keys, vents, torn panel, cable bundle)" },
     { id = "lib_aerie_crater_ci5", file = "models/lib_aerie_crater_ci5.glb", title = "LIB-CPINTRO5: scorched impact trench with fused glass and low sand berms (~180 x 70 u, walkable)" },
     -- cpcmod2 (judged in their rooms by models3: pale lumps, flat plates, white slabs): re-made by make_library_models_cpcmod2.py at

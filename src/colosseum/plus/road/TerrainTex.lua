@@ -178,6 +178,7 @@ function TT.image(k)
   if k == 7 and require("src.colosseum.plus.road.Foliage1").ON then i = require("src.colosseum.plus.road.Foliage1").image(TT.imageData(k)); TT._img[k] = i; return i end -- foliage1: coverage-kept mip levels, clamped
   if TT._data[k] == nil then i = require("src.colosseum.plus.polish.FloorTex2").image(TT, k); if i then TT._img[k] = i; return i end end -- cpfloor2: the wide GPU-painted pictures (polish/FloorTex2)
   i = love.graphics.newImage(TT.imageData(k), { mipmaps = true })
+  if k ~= 7 then pcall(function() require("src.colosseum.render.gfx.GfxDroid60").solid[i] = true end) end -- droid604: the land maps return no alpha = 1 (7 = the cover's shapes)
   i:setFilter("linear", "linear")
   pcall(i.setMipmapFilter, i, "linear")
   i:setWrap("repeat", "repeat")

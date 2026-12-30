@@ -76,6 +76,7 @@ function M.sanitize(base, plot)
       q.r = p.r ~= nil and floor(num(p.r, 0, 3) or 0) or nil
       q.dy = p.dy ~= nil and num(p.dy, -400, 4000) or nil -- (BUILD-14: interiors are a pocket storey at dy >= 2600)
       q.y = p.y ~= nil and num(p.y, -200, 400) or nil
+      if p.seatY ~= nil and not q.dy then q.seatY = num(p.seatY, -200, 400) end -- obuild3: a snapped kit piece's level
       for _, k in ipairs({ "rx", "ry", "rz" }) do if p[k] ~= nil then local v = num(p[k], -3600, 3600); q[k] = v and v % 360 or nil end end
       for _, k in ipairs({ "sx", "sy", "sz" }) do if p[k] ~= nil then q[k] = num(p[k], 0.05, 10) end end
       if type(p.mat) == "string" and #p.mat <= 24 then q.mat = p.mat end
@@ -196,7 +197,7 @@ end
 -- ---- own bases out -------------------------------------------------------------------------------------------------------------
 function M.sig(base)
   local sx = 0
-  for _, p in ipairs(base.pieces or {}) do sx = sx + (p.x or 0) * 3 + (p.z or 0) * 7 + (p.dy or 0) * 11 + (p.ry or (p.r or 0) * 90) + (p.sx or 1) + (p.sy or 1) * 2 + #tostring(p.col or "") + #tostring(p.mat or "") + #tostring(p.b or "") end
+  for _, p in ipairs(base.pieces or {}) do sx = sx + (p.x or 0) * 3 + (p.z or 0) * 7 + (p.dy or 0) * 11 + (p.ry or (p.r or 0) * 90) + (p.sx or 1) + (p.sy or 1) * 2 + #tostring(p.col or "") + #tostring(p.mat or "") + #tostring(p.b or "") + ((not p.dy and p.seatY) or 0) * 13 end -- obuild3: + seatY (a levelled building goes up again)
   local i14 = ""
   if (base.int14 or base.dig) and M.int14 and M.int14.encode then local okI, i = pcall(M.int14.encode, base); if okI and type(i) == "string" then local h = 0; for k = 1, #i do h = (h * 31 + i:byte(k)) % 1000003 end; i14 = #i .. "/" .. h end end -- obase2: or base.dig; every byte (one cell's level is one byte)
   return #(base.pieces or {}) .. ":" .. floor(sx * 100) .. ":" .. tostring(base.x) .. "," .. tostring(base.z) .. ":" .. tostring(base.plot or "") .. ":" .. i14

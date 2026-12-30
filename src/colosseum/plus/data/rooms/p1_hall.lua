@@ -15,8 +15,11 @@ return {
   id = "plus:p1_hall",
   base = "S2_building_1F_2",
   visual = "S2_hallway_1",
-  discColl = { ceiling = 20, translucentFloors = true }, -- (the roof slab at 26 cut: Wes walks the floor at 0; the grates carry him)
+  discColl = { ceiling = 20, translucentFloors = true, flight = "up" }, -- (the roof slab at 26 cut: Wes walks the floor at 0; the grates carry him) -- cpstair1: flight
   hide = { boxes = { { 17, -2, -43, 47, 18, -20 },
+    -- cpstair1 (user: "both seem to look like they go down"): the north pit is closed by a flight UP (prologue/P1Stairs):
+    -- the pit's railing and the wall box + pipes behind the new steps left out
+    { -21.5, -1, -131, 1.2, 12, -102.2 }, { -12.7, -1, -138.95, 5.4, 16, -136 },
     -- FIX-PLUS round 2 (user: "inside the building, the way out is just a plain wall with no door"): the south wall's
     -- "shutter" was only its texture - the two middle bays cut out (both faces) for a real doorway
     { -10.4, 0.15, 44.2, 7.3, 26.3, 44.6 }, { -10.4, 0.15, 48.5, 7.3, 26.3, 48.9 } } },
@@ -24,10 +27,11 @@ return {
   -- cpprofix1: the room's song (prologue/Prologue.roomMusic): the disc's own Snagem hideout song (S2_out_2 / S2_building_2F_2
   -- ask for 0x3FA ev_snatch_song on entry) by day; the night shift's break-in under the disc's DUNGEON song (0x3D1)
   music = 0x3FA, musicNight = 0x3D1,
-  backdrop = { kind = "none", around = "auto" }, -- polish13: the dark ground and ring round the building (audit e VOID; prologue/P1Backdrop `around`)
-  entries = { { 44, 0, -112, 270 }, { 2, 0, 30, 180 }, { -2, 0, -104, 0 } },
+  backdrop = { kind = "none", flight = "up", around = "auto" }, -- polish13: the dark ground and ring round the building (audit e VOID; prologue/P1Backdrop `around`) -- cpstair1: + the flight up to the lounge
+  entries = { { 44, 0, -112, 270 }, { 2, 0, 30, 180 }, { -7, 0, -96, 0 } }, -- cpstair1: 3 = the foot of the flight, facing away from it (was -2, -104: on the pit's railing)
   doors = {
-    { id = "up_n", x = -7, y = -4, z = -122, r = 9, h = 16, to = { room = "plus:p1_lounge", entry = 1 } },
+    { id = "up_n", x = -10.3, y = 14, z = -127, r = 11, h = 12, -- cpstair1: some five steps up the flight (was the pit's north edge: "up" was a step down)
+      to = { room = "plus:p1_lounge", entry = 1 } },
     { id = "out_s", x = -1.5, y = 0, z = 40, r = 7, to = { room = "plus:p1_yard", entry = 1 }, when = DAY,
       look = { room = "S2_building_1F_2", set = 3, x = -1.5, y = 0, z = 45.4, f = 0, hall = false }, stepIn = true, _bld = "fixplus2" }, -- FIX-PLUS r2: the hideout's own double door (its set 3, as on the cross's side arms) in the cut doorway (hm/HmDoor), Wes stops, it opens, he walks out (polish/DoorStepB); shut, not gone, at night
   },
@@ -57,7 +61,7 @@ return {
   triggers = {
     { id = "p1_bunk", x = 40, y = 0, z = -126, w = 6, d = 6, script = "p1.bunk" },
     { id = "p1_photo", x = 50, y = 0, z = -90, w = 6, d = 6, script = "p1.photo" },
-    { id = "p1_board", x = -12, y = 0, z = -98, w = 4, d = 4, script = "p1.board" },
+    { id = "p1_board", x = -14, y = 0, z = -91, w = 4, d = 4, script = "p1.board" }, -- cpstair1 (was -12, -98: its mark hung over the new steps)
     { id = "sq01_locker", x = 34, y = 0, z = -122, w = 8, d = 8, script = "sq01.locker", when = { flag = "p1.intro" } },
     { id = "sq01_cap", x = 28, y = 0, z = -52, w = 8, d = 8, script = "sq01.cap", when = { all = { { flag = "sq01.asked" }, { flag = "sq01.cap", is = false } } } },
     -- the night: the guards' first sight of the halls (a scene), the vault door (the charge)

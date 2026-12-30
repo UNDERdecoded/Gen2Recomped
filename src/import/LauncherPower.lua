@@ -29,13 +29,8 @@ function P.busy(self)
      or self.scanTask or self.probeTask or self._cloudFlow then
     return true
   end
-  -- a second display (AYN Thor): its taps are read when a frame is sent, so
-  -- it keeps 15 frames a second rather than one
-  local LSS = package.loaded["src.ui.LauncherSecondScreen"]
-  if LSS and LSS.active then
-    local ok, on = pcall(LSS.active)
-    if ok and on then return true end
-  end
+  -- (launcherpower2: a second display is no work on screen any more -- its taps
+  -- are read by P.secondScreen, ten times a second, without drawing a frame)
   local LH = package.loaded["src.online.LauncherHub"]
   if LH and LH.phase and LH.phase() == "starting" then return true end
   local Auth = package.loaded["src.online.discord.Auth"]
@@ -44,6 +39,19 @@ function P.busy(self)
     if ok and b then return true end
   end
   return false
+end
+
+-- launcherpower2: the AYN Thor's lower panel. It used to hold the launcher at 15
+-- frames a second for ever just so its taps were read; now an idle launcher
+-- looks for them on its updates (LI.KEEPALIVE) and wakes when there is one.
+function P.secondScreen(self)
+  local LSS = package.loaded["src.ui.LauncherSecondScreen"]
+  if not (LSS and LSS.active and LSS.poll) then return end
+  local ok, on = pcall(LSS.active)
+  if not (ok and on) then return end
+  LI.keepalive(0.5)
+  local okP, taps = pcall(LSS.poll, self)
+  if okP and (tonumber(taps) or 0) > 0 then LI.poke() end
 end
 
 function P.install(RI)
@@ -62,6 +70,7 @@ function P.install(RI)
     local r = origUpdate(self, dt, ...)
     -- the original advanced it by dt; the idle mode decides instead
     self.pulse = LI.pulse(p0, dt)
+    P.secondScreen(self) -- launcherpower2
     return r
   end
 

@@ -321,7 +321,7 @@ function M.drawPage(bag, W, ui, u, opts) -- r96: (was M.draw) the page itself
     u.page = M.memoPage(own) -- the dex draws its own windows (the Strategy Memo's), under the Snag List's title
     local okM, r = pcall(function() return require("src.colosseum.field.Memo2").draw(bag, W, ui, u, opts) end)
     u.page = own
-    if okM and r then pcall(M.drawMarks, bag, ui, u, st) end
+    if okM and r and not (u.memo and u.memo.area) then pcall(M.drawMarks, bag, ui, u, st) end -- dexw1: (not over the AREA page)
     return okM and r
   end
   if not u.snag1 then pcall(M.rebuild, f, st) end
@@ -465,8 +465,9 @@ function M.tick(f, dt)
   if not st then return end
   local Memo2 = require("src.colosseum.field.Memo2")
   local new = false
-  for _, m in ipairs(M.members(st)) do if m.species and Memo2.meet(m.species, true) then new = true end end
-  if new then M.stats.owned = M.stats.owned + 1; Memo2.dirty = false; Memo2.save() end
+  for _, m in ipairs(M.members(st)) do if m.species and not Memo2.isEgg(m) and Memo2.meet(m.species, true) then new = true end end -- dexw1: (an egg is not known before it hatches)
+  if new or Memo2.dirty then -- dexw1: (+ one only seen in the field)
+    M.stats.owned = M.stats.owned + 1; Memo2.dirty = false; Memo2.save() end
 end
 
 return M

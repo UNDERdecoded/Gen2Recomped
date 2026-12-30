@@ -36,6 +36,13 @@ local function vnoise(x, y, s)
 end
 local function fbm(x, y, s) return vnoise(x, y, s) * 0.6 + vnoise(x * 2.1 + 5.3, y * 2.1 + 1.7, (s or 0) + 3) * 0.28 + vnoise(x * 4.2, y * 4.3 + 9.1, (s or 0) + 7) * 0.12 end
 M.fbm, M.smooth = fbm, smooth
+-- cpmap5: THE CAMERA'S SIDE. The rock south of a walk rose at 0.9 u per u: about the camera's own angle, so of its slope some
+-- triangles looked at the camera and some away; polish/OneSide1 drops the second kind and black saw teeth and loose shards stood
+-- along the edge (e4_flats, e13_flats). It rises at 0.5 now (every triangle is seen from above), and rock standing even a
+-- little south of its walk counts as the camera's side (was from about 9 to 49 degrees on: half-high crests in the way)
+M.CALM = true
+M.LIP = { slope = 0.5, off = 2, w0 = 0.02, w1 = 0.32 } -- (before: 0.9, 4, 0.15, 0.6)
+M.LIP0 = { slope = 0.9, off = 4, w0 = 0.15, w1 = 0.6 } -- shape.oldRim = true: the rock as it was (e4_flats: its thin crests by the lava turned into bright spikes)
 
 -- ---- the floor height of the room's own levels / ramps (the rock's foot) ---------------------------------------------
 local function rampH(r, x, z)
@@ -131,7 +138,8 @@ function M.prepare(spec)
         local d = max(0, sqrt(bd) - C * 0.5)
         local cz = z0 + (bj + 0.5) * C
         local dirZ = (z - cz) / max(1e-6, sqrt(bd)) -- + = the rock lies SOUTH of the walk (toward the camera)
-        local w = smooth((dirZ - 0.15) / 0.6)
+        local LIP = spec.oldRim and M.LIP0 or M.LIP
+        local w = smooth((dirZ - LIP.w0) / LIP.w1)
         local base = B[bj][bi]
         local nz = fbm(x / 38, z / 38, seed)
         -- the TALL face: a steep concave rise, the strata shelf at ~55 %, bulges, a rugged crest
@@ -140,7 +148,7 @@ function M.prepare(spec)
         local shelf = 0.07 * smooth((t - 0.45) / 0.1) - 0.07 * smooth((t - 0.62) / 0.2)
         local hT = tall * (face + shelf) * (0.82 + 0.36 * nz) + smooth((d - 40) / 60) * (fbm(x / 22, z / 22, seed + 5) - 0.5) * 26
         -- the LOW lip on the camera's side
-        local hL = min((low + (nz - 0.5) * 8) * smooth(d / 14), max(2, 0.9 * d - 4))
+        local hL = min((low + (nz - 0.5) * 8) * smooth(d / 14), max(2, LIP.slope * d - LIP.off))
         H[j][i] = base + hT * (1 - w) + hL * w
         D[j][i] = d
         W[j][i] = w
@@ -148,6 +156,22 @@ function M.prepare(spec)
     end
   end
   R.H, R.D, R.W = H, D, W
+  if M.CALM and not spec.oldRim then -- cpmap5
+    -- where tall rock (north / side) and the low rim (south) meet, neighbouring corners took turns: a row of spikes. A corner on or beside
+    -- the rim stands at most 4 u over the mean of its four neighbours
+    for _ = 1, 3 do
+      for j = 1, nj - 1 do
+        for i = 1, ni - 1 do
+          if D[j][i] > 0 and (W[j][i] > 0 or W[j - 1][i] > 0 or W[j + 1][i] > 0 or W[j][i - 1] > 0 or W[j][i + 1] > 0) then
+            local m = (H[j - 1][i] + H[j + 1][i] + H[j][i - 1] + H[j][i + 1]) / 4 + 4
+            if H[j][i] > m then H[j][i] = m end
+          end
+        end
+      end
+    end
+    -- the grid's south end was cut open: from the camera one looked in under the rock's skin. It comes down to the ground there
+    for i = 0, ni do if D[nj][i] > 0 then H[nj][i] = min(H[nj][i], -1) end end
+  end
   M.stats.prepared = M.stats.prepared + 1
   M.stats.cells = ni * nj
   M.stats.rock = nRock
@@ -182,6 +206,39 @@ local function jitter(R, i, j)
   return (hash(i, j, s + 1) - 0.5) * 2 * k, (hash(i, j, s + 2) - 0.5) * 2 * k
 end
 
+-- cpmap5: the foot of the rock ran along the grid's cells: a stair of 6 - 8 u teeth round every walk. Its corners slide along the line
+-- they make until it runs round (at most half a cell: the collision's boxes stay what they were). Only where rock meets a WALK: a lava
+-- shore keeps its cells (the lava's own sheets are cut to them). P = the corner positions, changed in place; pure
+M.ROUND = true
+function M.roundFoot(R, P)
+  local K, ni, nj, C = R.kind, R.ni, R.nj, R.C
+  local function kind(i, j) if i < 0 or j < 0 or i >= ni or j >= nj then return nil end; return K[j][i] end
+  local function edge(a, b) return (a == 2 and b == 0) or (a == 0 and b == 2) end -- rock on one side, walk on the other
+  local list = {}
+  for j = 1, nj - 1 do
+    for i = 1, ni - 1 do
+      local nw, ne, sw, se = kind(i - 1, j - 1), kind(i, j - 1), kind(i - 1, j), kind(i, j)
+      if nw ~= 1 and ne ~= 1 and sw ~= 1 and se ~= 1 then
+        local n = {}
+        if edge(nw, ne) then n[#n + 1] = { i, j - 1 } end
+        if edge(sw, se) then n[#n + 1] = { i, j + 1 } end
+        if edge(nw, sw) then n[#n + 1] = { i - 1, j } end
+        if edge(ne, se) then n[#n + 1] = { i + 1, j } end
+        if #n == 2 then list[#list + 1] = { P[j][i], P[n[1][2]][n[1][1]], P[n[2][2]][n[2][1]], P[j][i][1], P[j][i][3] } end
+      end
+    end
+  end
+  local lim = C * 0.5
+  for _ = 1, 3 do
+    for _, e in ipairs(list) do local a, b, c = e[1], e[2], e[3]; e[6], e[7] = a[1] * 0.4 + (b[1] + c[1]) * 0.3, a[3] * 0.4 + (b[3] + c[3]) * 0.3 end
+    for _, e in ipairs(list) do
+      local a = e[1]
+      a[1], a[3] = max(e[4] - lim, min(e[4] + lim, e[6])), max(e[5] - lim, min(e[5] + lim, e[7]))
+    end
+  end
+  return #list
+end
+
 -- ---- the vertex list (12 numbers per vertex: x y z u v r g b a nx ny nz, colours 0..255) ------------------------------
 function M.verts(R, rect, tile, tint)
   local v = {}
@@ -199,6 +256,7 @@ function M.verts(R, rect, tile, tint)
       P[j][i] = { R.x0 + i * C + jx, H[j][i], R.z0 + j * C + jz }
     end
   end
+  if M.ROUND and not R.spec.oldRim then M.roundFoot(R, P) end -- cpmap5
   for j = 0, R.nj do
     for i = 0, R.ni do
       local hl, hr = H[j][max(0, i - 1)], H[j][min(R.ni, i + 1)]
@@ -256,7 +314,7 @@ end
 function M.specOf(room)
   local sh, g = room and room.shape, room and room.ground
   if type(sh) ~= "table" or type(g) ~= "table" or sh.sculpt == false then return nil end
-  local spec = { x0 = g.x0, z0 = g.z0, x1 = g.x1, z1 = g.z1, cell = sh.cell or 8, tall = sh.tall or 64, low = sh.low or 14,
+  local spec = { x0 = g.x0, z0 = g.z0, x1 = g.x1, z1 = g.z1, cell = sh.cell or 8, tall = sh.tall or 64, low = sh.low or 14, oldRim = sh.oldRim,
     seed = (sh.seed or 5) + 17, run = sh.run or 30, lavaY = -(g.terrain and g.terrain.sink or 9) }
   local lavaRects = {}
   for _, r in ipairs(room.fx and room.fx.lava or {}) do lavaRects[#lavaRects + 1] = r end

@@ -13,10 +13,10 @@
 --     ring on water, low spray drifting over the road; hailstones hop twice, lie and melt. Painted by fx/FieldFx (one draw).
 --   * LIGHTNING: a forked bolt far off over the land with its glow in the clouds and a soft lift of the picture, in place of the
 --     white full-screen flash (0.55 added over everything, twice in a row).
--- Everything drifts in game time; drops within 22 u of the eye are gone, full from 62 u.
+-- Everything drifts in game time; drops within 30 u of the eye are gone, full from 90 u.
 
 local M = {}
-M.COUNT = { rain = { high = 1900, medium = 1400, low = 620 }, hail = { high = 900, medium = 700, low = 300 } }
+M.COUNT = { rain = { high = 4200, medium = 3200, low = 1800 }, hail = { high = 2600, medium = 2000, low = 1100 } } -- (moved on the graphics chip: thin quads, no code a frame)
 M.SPOTS = { rain = { high = 90, medium = 70, low = 30 }, hail = { high = 80, medium = 60, low = 26 } }
 M.SPEED = { rain = 640, hail = 430 }
 M.PERIOD = 64          -- s: the time sent to the shader wraps here, every drop having fallen a whole number of times
@@ -42,7 +42,7 @@ highp float h1(highp float n) { return fract(sin(n) * 43758.5453); }
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
     highp float far = step(0.5, VertexColor.b);
-    highp float W = mix(430.0, 1250.0, far);
+    highp float W = mix(340.0, 900.0, far);
     highp float n = floor(fall.w * (0.86 + 0.28 * VertexColor.r));
     highp float c = n * fall.x + vertex_position.z;
     highp float cyc = mod(floor(c), n);
@@ -56,11 +56,11 @@ vec4 position(mat4 transform_projection, vec4 vertex_position)
     highp vec3 side = normalize(cross(dir, ray));
     highp float s = 0.75 + 0.5 * VertexColor.g;
     highp float hail = wnd.w;
-    highp float w0 = mix(mix(0.17, 0.3, far), 0.52, hail) * s;
+    highp float w0 = mix(mix(0.17, 0.3, far), 0.62, hail) * s;
     highp float len = mix(mix(15.0, 34.0, far) * s, w0 * 1.7, hail);
     highp float wd = max(w0, d * wnd.z * 0.62);
-    float a = mix(mix(0.62, 0.34, far), 0.95, hail) * (w0 / wd);
-    a *= clamp((d - 22.0) / 40.0, 0.0, 1.0) * clamp((mix(300.0, 680.0, far) - d) / mix(110.0, 300.0, far), 0.0, 1.0);
+    float a = mix(mix(0.72, 0.6, far), 0.95, hail) * (w0 / wd);
+    a *= clamp((d - 30.0) / 60.0, 0.0, 1.0) * clamp((mix(260.0, 540.0, far) - d) / mix(90.0, 240.0, far), 0.0, 1.0);
     highp vec2 cn = VertexTexCoord.xy;
     p += side * (wd * cn.x) - dir * (len * (cn.y * 0.5 + 0.5));
     vUv = cn;
@@ -73,8 +73,12 @@ vec4 position(mat4 transform_projection, vec4 vertex_position)
 #endif
 #ifdef PIXEL
 uniform float stone;
+uniform float late;                  // 1: drawn over the finished picture, the depth read from its texture
+uniform highp sampler2D depthTex;
+uniform highp vec2 scr;
 vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
 {
+    if (late > 0.5) { highp float z = Texel(depthTex, gl_FragCoord.xy / scr).r; if (gl_FragCoord.z > z) discard; }
     float across = 1.0 - vUv.x * vUv.x;
     if (stone > 0.5) {
         float r = dot(vUv, vUv);
@@ -237,20 +241,40 @@ function M.draw(P, o)
   local b = light(o.light)
   if hail then G.tint[1], G.tint[2], G.tint[3] = min(1, 0.95 * b + 0.1), min(1, 0.97 * b + 0.1), min(1, b + 0.1)
   else b = max(0.6, b); G.tint[1], G.tint[2], G.tint[3] = 0.84 * b, 0.89 * b, 0.98 * b end
-  g.push("all")
-  g.setShader(G.sh)
-  G.sh:send("viewProj", vp); G.sh:send("cam", G.cam); G.sh:send("eye", G.eye); G.sh:send("fall", G.fall); G.sh:send("wnd", G.wnd)
-  G.sh:send("tint", G.tint); G.sh:send("flipY", o.flipY or -1); G.sh:send("stone", hail and 1 or 0)
-  g.setDepthMode("lequal", false)
-  g.setMeshCullMode("none")
-  g.setBlendMode("alpha")
-  g.setColor(1, 1, 1, 1)
-  G.mesh:setDrawRange(1, min(n, M.COUNT.rain.high) * 6)
-  g.draw(G.mesh)
-  g.pop()
+  G.n, G.hail, G.flip, G.vp = min(n, M.COUNT.rain.high), hail, o.flipY or -1, vp
+  -- the next-gen picture's anti-aliasing keeps a tenth of a new frame: a streak there for one frame all but vanished ("pouring" rain nobody
+  -- saw). With it on, the drops are painted after it (M.late), against the frame's own depth texture.
+  local Gx = package.loaded["src.colosseum.render.gfx.Gfx"]
+  local fr = Gx and Gx.frame
+  G.depth = fr and fr.ng and fr.jitter and fr.depth or nil
+  if not G.depth then M.paint(G) end
   drawSpots(P)
   M.stats.draws, M.stats.drops = M.stats.draws + 1, n
   return 1
+end
+-- after the post chain, the road's canvas bound (Weather2's drawScreen wrapper)
+function M.late(vw, vh)
+  local G = gpu
+  if not (G and G.depth) then return end
+  G.scr = G.scr or { 0, 0 }; G.scr[1], G.scr[2] = vw, vh
+  M.paint(G, true)
+  G.depth = nil
+end
+function M.paint(G, late)
+  local g, hail, vp = love.graphics, G.hail, G.vp
+  g.push("all")
+  g.setShader(G.sh)
+  pcall(G.sh.send, G.sh, "late", late and 1 or 0)
+  if late then G.sh:send("depthTex", G.depth); G.sh:send("scr", G.scr) end
+  G.sh:send("viewProj", vp); G.sh:send("cam", G.cam); G.sh:send("eye", G.eye); G.sh:send("fall", G.fall); G.sh:send("wnd", G.wnd)
+  G.sh:send("tint", G.tint); G.sh:send("flipY", G.flip); G.sh:send("stone", hail and 1 or 0)
+  if late then g.origin(); g.setDepthMode("always", false) else g.setDepthMode("lequal", false) end
+  g.setMeshCullMode("none")
+  g.setBlendMode("alpha")
+  g.setColor(1, 1, 1, 1)
+  G.mesh:setDrawRange(1, G.n * 6)
+  g.draw(G.mesh)
+  g.pop()
 end
 
 -- ---- lightning ---------------------------------------------------------------------------------------------------------------

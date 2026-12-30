@@ -44,7 +44,7 @@ function G.south(def)
   local s = def.south
   if s == false or s == nil or def.kind == "canyon" then return nil end
   if s == true then s = {} end
-  return { h = s.h or 9, gaps = s.gaps or {}, porch = s.porch or 28 }
+  return { h = s.h or 9, gaps = s.gaps or {}, porch = s.porch or 28, up = s.up } -- cpmap6: up = its porch is steps UP (hm/HmDress)
 end
 -- the south wall's pieces between the doorways: { x0, x1 } list
 function G.southPieces(def, so)

@@ -375,7 +375,7 @@ end
 
 -- ---- the actor's matrix ------------------------------------------------------------------------
 -- row-major 4x4: T(x, y, z) * Ry(facing + yaw) * Rx(pitch) * Rz(roll) * S(sxz, sy, sxz) * T(0, lift, 0)
-function M.matrix(x, y, z, facingDeg, yaw, pitch, roll, s, sy, sxz, lift, side, fwd, sz) -- fgait2: + fwd (u ahead), sz (length scale)
+function M.matrix(x, y, z, facingDeg, yaw, pitch, roll, s, sy, sxz, lift, side, fwd, sz, out) -- cpcanim4: + out -- fgait2: + fwd (u ahead), sz (length scale)
   local fy = math.rad(facingDeg) + (yaw or 0)
   local cy, sy_ = cos(fy), sin(fy)
   local cp, sp = cos(pitch or 0), sin(pitch or 0)
@@ -390,6 +390,14 @@ function M.matrix(x, y, z, facingDeg, yaw, pitch, roll, s, sy, sxz, lift, side, 
   local kx, ky = s * (sxz or 1), s * (sy or 1)
   local l = lift or 0
   local sd = side or 0 -- FOLLOW r2: a sideways offset in the model's own x (a serpent's slither)
+  if out then -- cpcanim4: the caller's own table, filled again (the cinematics' layer: one matrix a POKeMON, not one a frame)
+    local kz, fd = kx * (sz or 1), s * (fwd or 0)
+    out[1], out[2], out[3], out[4] = r11 * kx, r12 * ky, r13 * kz, x + r12 * ky * l + r11 * kx * sd + r13 * fd
+    out[5], out[6], out[7], out[8] = r21 * kx, r22 * ky, r23 * kz, y + r22 * ky * l + r21 * kx * sd + r23 * fd
+    out[9], out[10], out[11], out[12] = r31 * kx, r32 * ky, r33 * kz, z + r32 * ky * l + r31 * kx * sd + r33 * fd
+    out[13], out[14], out[15], out[16] = 0, 0, 0, 1
+    return out
+  end
   if fwd or sz then -- fgait2
     local kz, fd = kx * (sz or 1), s * (fwd or 0)
     return { r11 * kx, r12 * ky, r13 * kz, x + r12 * ky * l + r11 * kx * sd + r13 * fd,

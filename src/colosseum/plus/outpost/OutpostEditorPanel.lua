@@ -253,6 +253,7 @@ function M.draw(Ed, f, sc, rx, ry, rw, rh, Sk)
     row({ { "DELETE", C("delete") }, { "GROUP", C("group") }, { "UNGROUP", C("ungroup") } }, 3)
     row({ { "MIRROR X", C("mirror", "x") }, { "MIRROR Z", C("mirror", "z") }, { "MIRROR COPY", function(ff) Ed.mirrorCopy = true; Ed.cmd(ff, "mirror", shiftDown() and "z" or "x") end } }, 3)
     row({ { "TURN 90", C("turn", 90 / (ed.angleOn and ed.angle or 15)) }, { "TILT", C("tilt", 1) }, { "SELECT LEVEL", C("selectAll") } }, 3)
+    if require("src.colosseum.plus.outpost.OutpostLevel3").ON then row({ { "LEVEL THIS BUILDING", C("levelBuilding") } }, 1) end -- obuild3
     y = y + gap
   end
   if header("align") then

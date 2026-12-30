@@ -9,6 +9,6 @@ return {
     { id = "lib_league_dome_lg4", file = "models/lib_league_dome_lg4.glb", title = "LIB-LEAGUE4: League Hall glass dome (colonnaded drum, bronze-banded glass, lantern, spire, beacon)" },
     { id = "lib_league_tower_lg4", file = "models/lib_league_tower_lg4.glb", title = "LIB-LEAGUE4: League Hall corner tower (setback shaft, slit windows, glass lantern room, cap, banner)" },
     { id = "lib_league_stair_lg4", file = "models/lib_league_stair_lg4.glb", title = "LIB-LEAGUE4: Grand stair (six marble steps, cheek walls, bronze braziers)" },
-    { id = "lib_league_pylon_lg4", file = "models/lib_league_pylon_lg4.glb", title = "LIB-LEAGUE4: Processional pylon (banded pillar, fire bowl, banner)" },
+    { id = "lib_league_pylon_lg4", file = "models/lib_league_pylon_lg4_cpm6.glb", title = "LIB-LEAGUE4: Processional pylon (banded pillar, fire bowl, banner)" }, -- cpmodel6
   },
 }

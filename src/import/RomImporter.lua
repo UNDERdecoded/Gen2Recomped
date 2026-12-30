@@ -1463,7 +1463,12 @@ local function markerFor(version)
   -- -- g5evo3 gen5-evolution-anim-v1: gen5_evolution.anims (Gen5EvolutionArt:
   -- the cylinder's BTA scroll, BCA climax, BMA climax alphas) for the
   -- evolution scene; both BW caches re-import once
-  if version == "black" or version == "white" then revision = "gen5-form-personal-v1:gen5-form-sprites-v1:gen5-dex-area-v1:gen5-cgear-v1:gen5-field-parts-v11:gen5-script-link-v23:gen5-marts-bp-v1:gen5-door-camera-v1:gen5-building-anim-v1:gen5-npc-ranges-v1:gen5-gym-fx-v3:gen5-starter-v6:gen5-moveanim-v2:gen5-facilities-v1:gen5-musical-v2:gen5-field-fx-v1:gen5-title-v1:gen5-naming-v1:gen5-maps-v1:gen5-battle-bag-v1:gen5-town-map-v2:gen5-xtransceiver-v1:gen5-shop-art-v1:gen5-windows-v1:ds-back-throw-v1:gen5-encounter-fx-v4:gen5-floor-layers-v2:gen5-money-v12:gen5-egg-moves-v1:gen5-buyer-v1:gen5-egg-hatch-v1:gen5-evolution-anim-v1:" end  -- bwlifts4: gym-fx v3; g5evo3: evolution-anim v1
+  -- gen5-field-parts-v12 (bwlight3; Black / White only, asked once, saves are not
+  -- touched): the street lamps, ship, trains and doors of the chunks without a
+  -- grid (Gen5Maps), the camera records' own near / far (Gen5Field), the
+  -- weathers' light (gen5_area_light.weather) and a picture's edge mode on
+  -- terrain (Gen4Terrain `wrap`)
+  if version == "black" or version == "white" then revision = "gen5-form-personal-v1:gen5-form-sprites-v1:gen5-dex-area-v1:gen5-cgear-v1:gen5-field-parts-v12:gen5-script-link-v23:gen5-marts-bp-v1:gen5-door-camera-v1:gen5-building-anim-v1:gen5-npc-ranges-v1:gen5-gym-fx-v3:gen5-starter-v6:gen5-moveanim-v2:gen5-facilities-v1:gen5-musical-v2:gen5-field-fx-v1:gen5-title-v1:gen5-naming-v1:gen5-maps-v1:gen5-battle-bag-v1:gen5-town-map-v2:gen5-xtransceiver-v1:gen5-shop-art-v1:gen5-windows-v1:ds-back-throw-v1:gen5-encounter-fx-v4:gen5-floor-layers-v2:gen5-money-v12:gen5-egg-moves-v1:gen5-buyer-v1:gen5-egg-hatch-v1:gen5-evolution-anim-v1:" end  -- bwlifts4: gym-fx v3; g5evo3: evolution-anim v1
   -- emerald-trade-scene-v3 / firered-trade-scene-v1: the in-game trade
   -- sequence's art (extractTradeScene, gen3_trade_art) -- without it special
   -- 257 falls back to the bare swap, so both Gen 3 caches re-import once

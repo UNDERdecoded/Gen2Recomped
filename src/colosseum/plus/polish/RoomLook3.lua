@@ -23,7 +23,8 @@ M.stats = { rooms = 0, put = 0 }
 local EARTH = { room = "M3_cave_1F_1", mat = 2, px = { 640, 580, 160, 120 }, tile = 40 }  -- (records of the rooms' own files)
 local VALLEY = { room = "D2_valley_1", mat = 1, px = { 566, 20, 245, 300 }, tile = 60 }
 local NEAR = { 106, 0.88 } -- a small cave or drift seen a little more from above: the whole way in, and no more draws than before
-local CELL = { 102, 0.88 } -- a 280 u cell: its landmark, the cage-block rail and the cell hand on screen from the door
+local ICE = { 84, 0.62 }  -- the ice caves have a see-through ice roof hanging to 62 - 72 u: the eye stays under it (from above, all was one flat blue)
+local CELL = { 86, 0.68 } -- a 280 u cell: its landmark, the cage-block rail and the cell hand on screen from the door
 
 -- the Aerie's crash field: every other piece of its strewn litter (46 pieces hid the wreck itself and doubled its cost)
 local WRECK = {}
@@ -77,13 +78,13 @@ M.ROOMS = {
   -- them. The ridge is seen a little more from above, so its own land fills the picture)
   ["plus:i5_ridge"] = { cam = { 215, 0.74 } },
   -- trunks and rock between the eye and Wes: seen from above
-  ["plus:e9_beams"] = { cam = { 150, 0.95 } }, ["plus:i4_roots"] = { cam = { 185, 0.92 } }, ["plus:e9_shift"] = { cam = { 200, 0.86 } },
+  ["plus:e9_beams"] = { cam = { 150, 0.95 } }, ["plus:i4_roots"] = { cam = { 185, 0.92 } },
   ["plus:e13_flats"] = { cam = { 270, 0.74 } }, ["plus:aerie_ruins"] = { cam = { 285, 0.76 }, drop = WRECK }, ["plus:agate_daycare"] = { cam = { 100, 1.02 } }, --[[ (the garden is ringed by trunks: from 95 u and low the eye sat in them) ]] ["plus:three_crowns"] = { cam = { 270, 0.66 } },
   -- THE COLD CAVES (lq01) and the ice cave: grey mud where the names say ice: blue rime underfoot, ice standing in view
-  ["plus:lq01_ice1"] = { cam = NEAR, tint = { 190, 216, 244 }, put = { { "crowns.icespire_a", 58, 98 } } },
-  ["plus:lq01_ice2"] = { cam = NEAR, tint = { 176, 206, 240 }, put = { { "crowns.icespire_b", -58, 98 } } },
-  ["plus:lq01_ice3"] = { cam = NEAR, tint = { 204, 222, 240 }, put = { { "offroad1.snow_rock", 58, 98 } } },
-  ["plus:ice_cave1"] = { cam = NEAR, tint = { 184, 210, 240 }, put = { { "outbuild2.diamond_vein", -58, 98 } } },
+  ["plus:lq01_ice1"] = { cam = ICE, tint = { 190, 216, 244 }, put = { { "crowns.icespire_a", 58, 98 } } },
+  ["plus:lq01_ice2"] = { cam = ICE, tint = { 176, 206, 240 }, put = { { "crowns.icespire_b", -58, 98 } } },
+  ["plus:lq01_ice3"] = { cam = ICE, tint = { 204, 222, 240 }, put = { { "offroad1.snow_rock", 58, 98 } } },
+  ["plus:ice_cave1"] = { cam = ICE, tint = { 184, 210, 240 }, put = { { "outbuild2.diamond_vein", -58, 98 } } },
   -- open grounds entered from 95 u: the way in was a sheet of bare ground. (bw_yard, es_steppe, e4_flats, lq15_grove and
   -- e10_valley cost 13 - 36% more draws from further off: they wait for their props to be batched)
   ["plus:ds_rift"] = { cam = NEAR },["plus:p1_canyon"] = { cam = NEAR },

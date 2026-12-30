@@ -247,7 +247,7 @@ return {
     { id = "platform_out", x = 0, y = 0, z = 232, r = 12, to = { room = "plus:road_r4", entry = 1 } }, -- (LegendRoad points it at the appended R4 entry)
   },
   finds = {
-    { id = "i7_find_yard", x = 176, z = 200, item = 22, n = 2 },                   -- SUPER POTION x2 by the fence
+    { id = "i7_find_yard", x = 142, z = 158, item = 22, n = 2 },                   -- SUPER POTION x2 by the crates (cpmap5: was 176,200, inside the bank: nobody could reach it)
     { id = "i7_find_platform", x = -96, z = -96, item = 24, n = 1, hidden = true }, -- REVIVE under the bench (hidden)
   },
 }

@@ -4892,6 +4892,18 @@ function OverworldState:gen5LeaveWalledLanding(dir)
   return true
 end
 
+-- WHETHER THE KEY HELD IS THE ONE A DOOR OF A TURNING MAP ASKS FOR. A warp's
+-- contact direction (its `kind`, Gen5Warps) is a key there, as a rail's is:
+-- Castelia's shops on the ring want UP or DOWN whichever way the street runs.
+-- Going along their fronts with RIGHT held used to end inside one. Maps without
+-- a turning view say nothing (true). -- bwlight3
+local DOOR_KEYS = { [1] = "down", [2] = "up", [3] = "right", [4] = "left" }
+function OverworldState:gen5DoorKey(def)
+  local want = def and def.rail and DOOR_KEYS[tonumber(def.kind) or 0]
+  if not (want and self.gen5Key and self.map and self.map.def and self.map.def.gen5RailCam) then return true end
+  return self.gen5Key == want
+end
+
 function OverworldState:checkGen4EntranceWarp(dir)
   local p = self.player
   local map = self.map
@@ -4900,6 +4912,16 @@ function OverworldState:checkGen4EntranceWarp(dir)
   if not (map.gen4PressWarpDir and map.gen4TerrainBlocked) then return false end
   if (map.def and map.def.generation) ~= 4 then return false end
   local tx, ty = Collision.target(p.cellX, p.cellY, dir)
+  -- in a turning map's doorway by another key, and now its own is pressed: in,
+  -- though the street's strip runs on past it (Skyarrow's gate) -- bwlight3
+  if self.gen5Key and map.def.gen5RailCam and map.warpAtCell then
+    local w = map:warpAtCell(p.cellX, p.cellY)
+    local arrived = self.gen5ArrivalMap == map.id and self.gen5ArrivalX == p.cellX and self.gen5ArrivalY == p.cellY
+    if w and w.def and w.def.rail and DOOR_KEYS[tonumber(w.def.kind) or 0] and not arrived and self:gen5DoorKey(w.def) then
+      self:takeWarp(w.def)
+      return true
+    end
+  end
   if not map:gen4TerrainBlocked(tx, ty) then return false end
 
   -- BLACK / WHITE HAS NO DOOR BEHAVIOURS: a door's or a staircase's cell is
@@ -4937,7 +4959,7 @@ function OverworldState:checkGen4EntranceWarp(dir)
     -- a press along the strip is still inside the doorway, not into it
     local same = here and ahead and here.def and ahead.def
                  and (here.def.extentOf or here.def.index) == (ahead.def.extentOf or ahead.def.index)
-    if ahead and not same then
+    if ahead and not same and self:gen5DoorKey(ahead.def) then -- (the key: bwlight3)
       -- ...through its door, which opens first (src/world/Gen5BuildingAnim.lua)
       if not require("src.world.Gen5BuildingAnim").enterDoor(self, ahead.def, tx, ty) then self:takeWarp(ahead.def) end
       return true
@@ -4954,7 +4976,7 @@ function OverworldState:checkGen4EntranceWarp(dir)
       for _, k in ipairs({ -1, 1 }) do
         local wx, wy = tx + sx * k, ty + sy * k
         local side = map:warpAtCell(wx, wy)
-        if side and side.def and not (open(wx + 1, wy) or open(wx - 1, wy)
+        if side and side.def and self:gen5DoorKey(side.def) and not (open(wx + 1, wy) or open(wx - 1, wy) -- (the key: bwlight3)
                                       or open(wx, wy + 1) or open(wx, wy - 1)) then
           self:takeWarp(side.def)
           return true
@@ -4977,6 +4999,7 @@ function OverworldState:checkGen4EntranceWarp(dir)
     end
     local arrived = self.gen5ArrivalMap == map.id and self.gen5ArrivalX == p.cellX
                     and self.gen5ArrivalY == p.cellY
+    if here and not arrived and not self:gen5DoorKey(here.def) then return false end -- bwlight3
     if here and not arrived then self:takeWarp(here.def) return true end
     if here and arrived and self:gen5LeaveWalledLanding(dir) then return true end
     return false
@@ -7649,11 +7672,13 @@ function OverworldState:walkDirection(dir)
   end
   local ground = self.map and self.map.renderer and self.map.renderer.gen4Ground
   local view = ground and ground.view3d
+  self.gen5Key = nil -- (the key itself, for gen5DoorKey) -- bwlight3
+  if view and view.mode == "field3d" and self.map.def and self.map.def.gen5RailCam and self.map.def.gen5RailCam.view then self.gen5Key = dir end
   -- the other rail maps, under the view the game turns for them (Gen5RailCamera) -- bwsf1
   if view and view.mode == "field3d" and self.player and self.map.def and self.map.def.gen5RailCam then
     return require("src.world.Gen5RailCamera").pressed(self.map.def, self.player, dir, function(d, x, y)
       local from = x and { cellX = x, cellY = y, surfing = self.player.surfing } or self.player
-      return (Collision.canMove(self.map, x and {} or self.entities or {}, from, d))
+      return Collision.canMove(self.map, x and {} or self.entities or {}, from, d) -- (and why not -- bwlight3)
     end)
   end
   if not (view and view.screenToWorld) then return dir end
@@ -7673,7 +7698,11 @@ function OverworldState:npcAtCell(cx, cy)
     -- (Black / White's invisible blockers -- sprite 185, no script -- are in
     -- the way but never answer: Clay's lift panels share their cells with
     -- the lifts' rail blockers, and the press is the panel's)
-    if not (npc.hidden and not npc.buried) and not (npc.def and npc.def.gen5Blocker) then
+    -- coordfix kecleon: ...and an UNSEEN one (NPC.gen3Hidden, Emerald's KECLEON
+    -- before the DEVON SCOPE) is in the way AND answers: its script is what asks
+    -- for the scope. Collision kept it solid while this said nobody was there,
+    -- so Fortree's Gym could not be reached at all.
+    if not (npc.hidden and not npc.buried and not npc.gen3Hidden) and not (npc.def and npc.def.gen5Blocker) then
       local big = npc.big or (npc.sprite and npc.sprite.big)
         or (npc.def and (npc.def.sprite == "SPRITE_BIG_SNORLAX"
                         or npc.def.sprite == "SPRITE_BIG_LAPRAS"
@@ -14448,7 +14477,7 @@ function OverworldState:onStepComplete()
     local w = self.map:warpAtCell(p.cellX, p.cellY)
     local arrived = self.gen5ArrivalMap == self.map.id and self.gen5ArrivalX == p.cellX
                     and self.gen5ArrivalY == p.cellY
-    if w and not arrived then self:takeWarp(w.def) return end
+    if w and not arrived and self:gen5DoorKey(w.def) then self:takeWarp(w.def) return end -- (the key: bwlight3)
   end
   -- ...AND A RAIL-PLACED DOOR ON A GRID MAP whose rails opened its cell: the
   -- League's hall (Z137) puts each Elite Four door on its rail line (Marshal's
@@ -14459,7 +14488,7 @@ function OverworldState:onStepComplete()
     local w = self.map:warpAtCell(p.cellX, p.cellY)
     local arrived = self.gen5ArrivalMap == self.map.id and self.gen5ArrivalX == p.cellX
                     and self.gen5ArrivalY == p.cellY
-    if w and w.def and w.def.rail and not arrived and self.map:isWalkableCell(p.cellX, p.cellY) then
+    if w and w.def and w.def.rail and not arrived and self:gen5DoorKey(w.def) and self.map:isWalkableCell(p.cellX, p.cellY) then -- (the key: bwlight3)
       self:takeWarp(w.def)
       return
     end
@@ -19455,7 +19484,7 @@ function OverworldState:drawWorld()
             -- player, gFogIgnoredModels)
             local fogRow = GameVersion.isGen4() and self.map and self.map.def
               and self.map.def.gen4DepthFog
-            local fogged = GameVersion.isGen4()
+            local fogged = (GameVersion.isGen4() or GameVersion.isGen5()) -- (Black / White's weathers: bwlight2)
               and not (type(fogRow) == "table" and fogRow.exempt and fogRow.exempt(e, self))
             freeGround:freeEntity((e.px or 0), (e.py or 0), cam.x, cam.y, rise,
                                   function() e:draw(cam.x, cam.y + rise) end,

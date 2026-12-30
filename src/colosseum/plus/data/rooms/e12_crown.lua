@@ -63,7 +63,7 @@ return {
     },
   },
   -- HO-OH chained on the crown (the disc's model by reference) until LQ16 is done
-  legendShow = { species = 250, x = 0, y = 40, z = -220, f = 0, h = 10, when = CREW },
+  legendShow = { species = 250, x = 0, y = 3, z = -220, f = 0, h = 26, when = CREW }, -- cpcanim5: y counts from the crown's floor (40 u) since LegendGround: it hung 40 u over its clamps, smaller than a man
   obstacles = {
     { id = "e12_rockfall", kind = "type", thing = "rubble", x = 0, y = 0, z = 10, f = 0, w = 54, d = 16, h = 30, flag = "e12.rockfall",
       look = "e12.rockfall_look", hint = "e12.rockfall_hint", solvedLine = "e12.rockfall_solved", doneLook = "e12.rockfall_done" },

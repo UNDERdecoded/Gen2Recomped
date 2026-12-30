@@ -243,13 +243,14 @@ end
 
 -- ---- UNI: what CmdlMesh.draw last sent to each shader -----------------------------------------------
 local held = setmetatable({}, { __mode = "k" })
+local Plain606 = require("src.colosseum.render.gfx.GfxPlain606") -- droid606
 D._held = held
 -- the record of a shader; emptied when the last draw with it did not finish
 function D.uni(sh)
   if not D.UNI then held[sh] = nil; return nil end -- draws that send everything are not noted: nothing kept may outlive them
   local u = held[sh]
-  if not u then u = {}; held[sh] = u
-  elseif not u.ok then for k in pairs(u) do u[k] = nil end end
+  if not u then u = {}; held[sh] = u; Plain606.seed(sh, u) -- droid606: seed (a plain variant holds four switches as constants)
+  elseif not u.ok then for k in pairs(u) do u[k] = nil end; Plain606.seed(sh, u) end -- droid606
   u.ok = false
   return u
 end
@@ -315,6 +316,8 @@ end
 
 -- ---- WRAP --------------------------------------------------------------------------------------------
 local wS, wT = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
+D._wS, D._wT = wS, wT -- droid607 (GfxBind607: a picture's wrap without a call)
+D.WRAP607 = true
 function D.wrapSetter(old)
   return function(img, s, t, r)
     local t2 = t or s
@@ -337,6 +340,16 @@ function D.installWrap()
     local idx = mt and (type(mt.__index) == "table" and mt.__index or mt)
     if idx and type(idx.setWrap) == "function" then idx.setWrap = D.wrapSetter(idx.setWrap) end
     img:release()
+  end)
+  pcall(function() -- droid607: a phone's halved pictures (TexFit7) are canvases, a type of its own: theirs went to the driver for every part drawn
+    local cv = love.graphics.newCanvas(1, 1, { dpiscale = 1 })
+    local mt = getmetatable(cv)
+    local idx = mt and (type(mt.__index) == "table" and mt.__index or mt)
+    if idx and type(idx.setWrap) == "function" then
+      local old = idx.setWrap
+      idx.setWrap = D.wrapSetter(function(...) if D.WRAP607 == false then old(...); return false end return old(...) end)
+    end
+    cv:release()
   end)
 end
 

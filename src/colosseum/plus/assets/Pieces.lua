@@ -590,10 +590,16 @@ function P.cutModel(field, ref, def, theme, scale)
   local hit = field.models[key]
   if hit and hit.tc == field.texCache then return hit end -- (a model made with an older TexCache would draw released images)
   local room = def.room or theme.room
-  local g, why = P.roomGeo(field.cache, field.index, room)
+  local g, why, bytes, info -- obuild3
+  local okS3, S3 = pcall(require, "src.colosseum.plus.assets.PieceStore3") -- obuild3: a cut already made from this cache (kept in the player's save folder, or fresh from the worker) needs no room
+  if okS3 and S3.ON then local okG, b3, i3, rec3 = pcall(S3.get, P, field, ref, def, room, scale); if okG and b3 then bytes, info, g = b3, i3, { rec = rec3 } end end
+  if not bytes then
+  g, why = P.roomGeo(field.cache, field.index, room)
   if not g then return nil, why end
-  local bytes, info = P.cut(g, def, { scale = scale })
+  bytes, info = P.cut(g, def, { scale = scale })
   if not bytes then return nil, ref .. ": " .. tostring(info) end
+  if okS3 and S3.ON then pcall(S3.put, P, field, ref, def, room, scale, bytes, info) end -- obuild3
+  end
   local CmdlMesh = require("src.colosseum.render.CmdlMesh")
   local mesh, merr = CmdlMesh.fromBytes(bytes, field.texCache)
   if mesh then attachTev(field.cache, g.rec, mesh, info.matMap) end

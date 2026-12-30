@@ -105,6 +105,10 @@ function M.chunk(bytes)
   end
   local out = { kind = kind, sections = sections, model = sections[1] }
   if kind == "WB" then out.permissions, out.buildings = sections[2], sections[3] end
+  -- "NG" chunks (no grid) have the same placements in their second section:
+  -- eleven in Black, the street lamps and a door of Castelia's ring among
+  -- them, which nobody had read. -- bwlight2
+  if kind == "NG" then out.buildings = sections[2] end
   -- "GC" chunks (the Dreamyard's four, 279..282, and others with a second
   -- walking layer) carry FOUR sections: the model, the permissions in WB's
   -- 4 + 1024 x 8 bytes, a second 8,204-byte layer (not read yet), and the

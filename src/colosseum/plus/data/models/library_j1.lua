@@ -5,9 +5,9 @@
 return {
   kind = "models",
   list = {
-    { id = "lib_j1_pillar_18", file = "models/lib_j1_pillar_18.glb", title = "LIB-J1: Running pillar, top 18 u (r 12, ochre rim)" },
-    { id = "lib_j1_pillar_36", file = "models/lib_j1_pillar_36.glb", title = "LIB-J1: Running pillar, top 36 u (r 12, ochre rim)" },
-    { id = "lib_j1_pillar_54", file = "models/lib_j1_pillar_54.glb", title = "LIB-J1: Running pillar, top 54 u (r 12, ochre rim)" },
+    { id = "lib_j1_pillar_18", file = "models/lib_j1_pillar_18_cpm5.glb", title = "LIB-J1: Running pillar, top 18 u (r 12, ochre rim)" }, -- cpmodel5
+    { id = "lib_j1_pillar_36", file = "models/lib_j1_pillar_36_cpm5.glb", title = "LIB-J1: Running pillar, top 36 u (r 12, ochre rim)" }, -- cpmodel5
+    { id = "lib_j1_pillar_54", file = "models/lib_j1_pillar_54_cpm5.glb", title = "LIB-J1: Running pillar, top 54 u (r 12, ochre rim)" }, -- cpmodel5
     { id = "lib_j1_lookout_72", file = "models/lib_j1_lookout_72.glb", title = "LIB-J1: Runners' lookout, top 72 u (r 22, pennant, cairn)" },
     { id = "lib_j1_step_22", file = "models/lib_j1_step_22.glb", title = "LIB-J1: Step block 32 x 32, top 22 u" },
     { id = "lib_j1_abut_40", file = "models/lib_j1_abut_40.glb", title = "LIB-J1: Bridge abutment 40 x 40, top 40 u, broken footbridge on -Z" },

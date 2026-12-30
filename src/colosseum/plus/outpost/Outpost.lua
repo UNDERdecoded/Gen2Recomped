@@ -746,6 +746,7 @@ function M.tickFx(dt)
   M.fx = keep
 end
 
+M.MOUTH = 13.5 -- cpfxp3: the furnace's and the kiln's fire doors stand this far out of the middle, on the models' +z side (the fire burned at -9: at the back, inside the stone)
 -- machine / power effects spawned each frame (fire, smoke, sparks, splashes)
 function M.machineFx(dt)
   local o = M.state()
@@ -768,13 +769,24 @@ function M.machineFx(dt)
         return wx, rec.y + sy, wz
       end
       if mc.fx == "fire" then
-        local x, y, z = at((math.random() - 0.5) * 4, -9, 4)
-        M.fx[#M.fx + 1] = { kind = "puff", x = x, y = y, z = z, vy = 14, t = 0, life = 0.6, col = { 1, 0.55, 0.15 }, size = 4.5, add = true }
+        local new = require("src.colosseum.plus.fx.FieldFx").on() -- cpfxp3: the flames lick out of the MOUTH (they burned inside the stone, where nobody saw them)
+        local x, y, z = at((math.random() - 0.5) * 4, new and M.MOUTH or -9, new and 3 or 4) -- cpfxp3
+        M.fx[#M.fx + 1] = { kind = "puff", x = x, y = y, z = z, vy = new and 7 or 14, t = 0, life = 0.6, col = { 1, 0.55, 0.15 }, size = new and 2.3 or 4.5, add = true } -- cpfxp3
+        if new and math.random() < 0.3 then M.fx[#M.fx + 1] = { kind = "chip", x = x, y = y + 2, z = z, vx = (math.random() - 0.5) * 14, vy = 26 + math.random() * 16, vz = (math.random() - 0.5) * 14, t = 0, life = 0.55, col = { 1, 0.7, 0.3 }, size = 0.8, add = true } end -- cpfxp3: a spark
         local cx, cy, cz = at(0, 2, rec.bd.h + 2)
         M.fx[#M.fx + 1] = { kind = "puff", x = cx, y = cy, z = cz, vy = 16, vx = 3, t = 0, life = 2.2, col = { 0.35, 0.33, 0.32 }, size = 7, grow = 1.8 }
       elseif mc.fx == "water" then
         local x, y, z = at(-24 + (math.random() - 0.5) * 18, (math.random() - 0.5) * 6, 4 + math.random() * 18)
         M.fx[#M.fx + 1] = { kind = "chip", x = x, y = y, z = z, vx = (math.random() - 0.5) * 20, vy = 20, vz = (math.random() - 0.5) * 20, t = 0, life = 0.6, col = { 0.6, 0.8, 1 }, size = 2.6, add = true }
+        if require("src.colosseum.plus.fx.FieldFx").on() then -- cpfxp3: more, smaller drops off the paddles and a breath of spray at the trough (one large drop at a time)
+          M.fx[#M.fx].size = 1.5
+          for _ = 1, 3 do
+            local x2, y2, z2 = at(-24 + (math.random() - 0.5) * 18, (math.random() - 0.5) * 6, 4 + math.random() * 18)
+            M.fx[#M.fx + 1] = { kind = "chip", x = x2, y = y2, z = z2, vx = (math.random() - 0.5) * 24, vy = 12 + math.random() * 16, vz = (math.random() - 0.5) * 24, t = 0, life = 0.55, col = { 0.6, 0.8, 1 }, size = 0.8 + math.random() * 0.7, add = true }
+          end
+          local x3, y3, z3 = at(-24 + (math.random() - 0.5) * 16, (math.random() - 0.5) * 6, 3)
+          M.fx[#M.fx + 1] = { kind = "puff", x = x3, y = y3, z = z3, vy = 5, t = 0, life = 0.9, col = { 0.85, 0.93, 1 }, size = 6 }
+        end -- cpfxp3
       elseif mc.fx == "spark" then
         for _, sgn in ipairs({ -1, 1 }) do
           local x, y, z = at(-9, sgn * 4, 17)
@@ -923,7 +935,9 @@ function M.draw3d(st, f, vp, view, opts)
       elseif id == "radio" and rec.radio then local x, y, z = at(0, -3, 10.2); F.billboard(vp, x, y, z, 3, 1, 0.7, 0.3, 0.9, true) end
     end
   end
-  for _, e in ipairs(M.fx) do
+  local FX9 = require("src.colosseum.plus.fx.FieldFx") -- cpfxp2: machines' fire, smoke, sparks, drops, dust, hits: real pictures, one draw (each was a dot with its own draw)
+  if FX9.on() then FX9.list(M.fx) end -- cpfxp2
+  for _, e in ipairs(FX9.on() and FX9.NONE or M.fx) do -- cpfxp2 (was ipairs(M.fx))
     if e.kind == "chip" or e.kind == "puff" then
       local k = e.t / e.life
       local a = (e.kind == "puff") and (1 - k) * 0.8 or (1 - k)

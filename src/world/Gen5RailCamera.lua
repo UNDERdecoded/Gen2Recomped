@@ -171,6 +171,10 @@ function M.recordAt(F, at, x, y, z)
     if not (A[1] >= 5 and A[1] <= 7) then A = cam end
     if not (B[1] >= 5 and B[1] <= 7) then B = cam end
     local cx, cy, cz = mix(A[4], B[4], t) / FX - ox, mix(A[5], B[5], t) / FX, mix(A[6], B[6], t) / FX - oz
+    -- past the end of the line the view stands (Castelia's ring in the west:
+    -- the real game's eye stops at (175, 380)); the port's street runs on a few
+    -- tiles there, and the eye went with it into a building. -- bwlight3
+    if at.off and at.dx then x, z = at.x - at.dz * at.off, at.z + at.dx * at.off end
     return mix(A[2], B[2], t), bearing(x - cx, z - cz), mix(A[3], B[3], t) / FX, cx, cy, cz
   elseif kind == 8 then
     return cam[2], bearing(x - (cam[4] / FX - ox), z - (cam[5] / FX - oz)), cam[3] / FX, x, y, z
@@ -270,7 +274,7 @@ end
 -- a new map, or the same one set up again: the view is where it belongs
 function M.reset(def)
   local F = def and def.gen5RailCam
-  if F then F.view, F.line, F.at0 = nil, nil, nil end
+  if F then F.view, F.line, F.at0, F.lane = nil, nil, nil, nil end -- (lane: bwlight3)
 end
 
 -- ---- the keys -----------------------------------------------------------
@@ -305,13 +309,24 @@ function M.pressed(def, p, dir, open)
   if lineKey or bends and climb and (dir == climb or dir == AGAINST[climb]) and quarter ~= 0 or (bends and climb and curve and curve.kind == 1 and (dir == climb or dir == AGAINST[climb])) then
     local way = dir == climb and 1 or -1
     local best, bestScore
+    -- THE LANE IS KEPT, as the cartridge's rail keeps it. Every step used to
+    -- lean to the rail's middle: on Castelia's wide ring a held key took the
+    -- player from the shop fronts out into the street. Near the middle it
+    -- still leans there (a stair's tiles zigzag about it). -- bwlight3
+    local held = F.lane
+    if not held or held.dir ~= dir or held.line ~= at.line or math.abs(held.off - at.off) > 24 then
+      held = { dir = dir, line = at.line, off = at.off }
+      F.lane = held
+    end
+    local lane = math.abs(held.off) > M.LANE and held.off or 0
     for _, d in ipairs(KEYS) do
       local v = DIRS[d]
       local gain = (v[1] * at.dx + v[2] * at.dz) * way
       if gain > 0.2 and open(d) then
         local x, z = p.cellX * 16 + 8 + v[1] * 16, p.cellY * 16 + 8 + v[2] * 16
         local to = M.place(F, x, z, at.y, at.line)
-        local score = gain - (math.abs(to.off) - math.abs(at.off)) / 40
+        local score = gain - (math.abs(to.off - lane) - math.abs(at.off - lane)) / 40
+        if M.warpAt(def, p.cellX + v[1], p.cellY + v[2]) then score = score - 2 end -- a walk along the shop fronts goes past their doors
         if not bestScore or score > bestScore then best, bestScore = d, score end
       end
     end
@@ -336,7 +351,39 @@ function M.pressed(def, p, dir, open)
     if best then p.gen5StairFacing = dir return best end
   end
   local i = ({ up = 1, right = 2, down = 3, left = 4 })[dir]
-  return KEYS[(i - 1 - quarter) % 4 + 1]
+  local seen = KEYS[(i - 1 - quarter) % 4 + 1]
+  -- UNDER A SLANTED VIEW a key points between two of the grid's ways. Where the
+  -- first is a wall the other is walked: without it Dragonspiral's (6,8) could
+  -- be reached by no key at all, and a held one stuck on every step of a round
+  -- wall. Not where that way holds somebody, a door or a sign: a press at those
+  -- is meant for them. -- bwlight3
+  local lean = yaw - quarter * TURN / 4
+  if math.abs(lean) > TURN / 4 * M.SLIDE then
+    local free, why = open(seen)
+    if not free and why ~= "entity" and not M.atSomething(def, p, seen) then
+      local other = KEYS[(i - 1 - quarter - (lean > 0 and 1 or -1)) % 4 + 1]
+      if open(other) and not M.warpAt(def, p.cellX + DIRS[other][1], p.cellY + DIRS[other][2]) then p.gen5StairFacing = dir return other end
+    end
+  end
+  return seen
+end
+
+-- a door or a sign on the tile a press points at, or a way out underfoot -- bwlight3
+M.SLIDE = 0.25
+function M.warpAt(def, x, y)
+  for _, w in ipairs(def.warps or {}) do
+    if w.x == x and w.y == y then return true end
+  end
+  return false
+end
+function M.atSomething(def, p, dir)
+  local x, y = p.cellX, p.cellY
+  local nx, ny = x + DIRS[dir][1], y + DIRS[dir][2]
+  if M.warpAt(def, nx, ny) or M.warpAt(def, x, y) then return true end
+  for _, s in ipairs(def.signs or {}) do
+    if s.x == nx and s.y == ny then return true end
+  end
+  return false
 end
 
 -- the way the player is seen facing after a press along a bend

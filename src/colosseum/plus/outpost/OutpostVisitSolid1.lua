@@ -73,7 +73,7 @@ function M.install(st)
     if not fy then return nil, t end
     M.stats.floors = M.stats.floors + 1
     if onLand and abs(fy + e.datum - y) < 0.01 then return y, t end
-    return fy + e.datum, { nx = 0, ny = 1, nz = 0, attr = t and t.attr, kind = t and t.kind }
+    return fy + e.datum, { nx = 0, ny = 1, nz = 0, attr = t and t.attr, kind = t and t.kind, ob2 = (not onLand) or nil } -- obuild3: ob2 = a built surface, as OutpostWalk tags its own (a jump lands on a partner's foundation too)
   end; coll._obv1floor = coll.floorAt; Wk.WRAP[coll.floorAt] = oFloor end -- build14
   if needP then coll.pushWalls = function(self, x, y, z, r, h)
     x, z = oPush(self, x, y, z, r, h)

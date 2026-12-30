@@ -355,8 +355,10 @@ function M.flush()
   local g = love.graphics
   local cv = g.getCanvas()
   local cw, ch = cv and cv:getWidth() or g.getWidth(), cv and cv:getHeight() or g.getHeight()
+  local FB -- cpmap4: a + room's fires (fx/FlameFx), one mesh a picture
   for _, e in ipairs(q) do
-    M.drawVp(e.f, e.st, e.vp, cw, ch, e.game, true, e.noz24) -- xdopen24: + no depth compare for that system (Xd39Ptcl.NOZ24)
+    if e.batch and not FB then FB = require("src.colosseum.plus.fx.FlameBatch4"); FB.begin() end
+    if not (e.batch and FB.draw(M, e, cw, ch)) then M.drawVp(e.f, e.st, e.vp, cw, ch, e.game, true, e.noz24) end -- xdopen24: + no depth compare for that system (Xd39Ptcl.NOZ24)
     if e.game then M.stats.battle = M.stats.battle + 1 else M.stats.field = M.stats.field + 1 end
   end
 end

@@ -113,6 +113,8 @@ function P3.sendFrame(sh)
   if sh:hasUniform("ngPbrMask") then pcall(sh.send, sh, "ngPbrMask", P3.ALL) end
 end
 
+function P3.reset607(sh) if lastMask[sh] ~= P3.ALL then P3.sendFrame(sh) end end -- droid607 (GfxSend607: only when the last part left another mask)
+
 -- per draw (GfxSurface's binder, after GfxPbr1.sendDraw): the light mask of the part being drawn
 function P3.sendDraw(sh, st, part)
   local m = P3.ALL

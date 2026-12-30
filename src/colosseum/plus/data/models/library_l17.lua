@@ -9,7 +9,7 @@ return {
     { id = "lib_stone_sledge", file = "models/lib_stone_sledge_cpm4.glb", title = "LIB-L17: Cut stone on a log sledge" }, -- cpmodel4
     { id = "lib_wind_pump", file = "models/lib_wind_pump.glb", title = "LIB-L17: Ranch wind pump" },
     { id = "lib_first_pump", file = "models/lib_first_pump.glb", title = "LIB-L17: Phenac's first pump" },
-    { id = "lib_scaffold", file = "models/lib_scaffold.glb", title = "LIB-L17: Timber scaffolding" },
+    { id = "lib_scaffold", file = "models/lib_scaffold_cpm6.glb", title = "LIB-L17: Timber scaffolding" }, -- cpmodel6
     { id = "lib_adobe_wall", file = "models/lib_adobe_wall.glb", title = "LIB-L17: Half-built adobe wall" },
     { id = "lib_hay_bales", file = "models/lib_hay_bales_cpm2.glb", title = "LIB-L17: Stacked hay bales" }, -- cpmodel2: re-made (make_library_models_cpmodel2.py)
     { id = "lib_trough", file = "models/lib_trough_cpm2.glb", title = "LIB-L17: Plank water trough" }, -- cpmodel2

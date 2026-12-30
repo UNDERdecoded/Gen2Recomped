@@ -68,6 +68,7 @@ function M.buildWell(w)
 end
 
 function M.build(spec)
+  if spec.flight then return require("src.colosseum.plus.prologue.P1Stairs").build(spec.flight) end -- cpstair1: a proper flight (up or down) in place of the well's boxes
   if spec.kind == "well" then return M.buildWell(spec) end
   if spec.kind == "none" then return nil end -- (polish13: only an `around`)
   local K = M.KINDS[spec.kind or "dark"] or M.KINDS.dark
@@ -104,6 +105,7 @@ function M.tick(f)
   local spec = def and def.backdrop
   local room = f and f.room
   if not (spec and room) then return false end
+  if spec.flight then pcall(require("src.colosseum.plus.prologue.P1Stairs").keep, f, spec.flight) end -- cpstair1: an old save under the new steps
   -- polish13 (audit e VOID, p1_lounge: 62 % of the zoomed-out frame was the clear colour): `around` = a second backdrop
   -- drawn with the first (a "well" room still gets the dark ground and ring round it); "auto" = the disc collision's
   -- floor box (f.coll.floorMin / floorMax; retried each tick until the collision is up)

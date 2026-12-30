@@ -12,6 +12,7 @@ against the build-right bar:
            at once (walkway.tsv findings, walkway_rooms.tsv the per-town table)  -- townfit3
   sightline DISC rooms with an overlay: same-camera frames with / without our pieces - what they cover  -- townfit3
   floor    assembled rooms: does the ground read as repeating squares (repeat, tile lines, identical stains; no warp)  -- cpfloor1
+  (on its own, no app needed: python tools/colosseum_plus/buildright/collsize.py - a piece's solid box against its model)  -- cpcoll1
 
 PASS = no scan HIT, no sweep HIGH, no sweep "a REACH" MED, no "c SOUTH" MED, density inside the standard, no walkway HIGH
 or narrowed LANE, no sightline HIGH.

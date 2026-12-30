@@ -236,8 +236,8 @@ for id, r in pairs(c.rooms) do scan(r, function(v, k) if k == "fishArea" then fi
 for ref, t in pairs(c.encounters) do
   if t.method == "fish" and t.area and not live[ref] then
     local w
-    for rid in pairs(fishArea[t.area] or {}) do if linked[rid] then w = "fish@" .. rid end end
-    if not w then for x in pairs(areaLive[t.area] or {}) do w = "fish(area live)@" .. x; break end end
+    for rid in pairs(fishArea[t.area] or {}) do if linked[rid] and (not w or "fish@" .. rid < w) then w = "fish@" .. rid end end -- dexw1: (the first by name: the same answer every run)
+    if not w then for x in pairs(areaLive[t.area] or {}) do local v = "fish(area live)@" .. x; if not w or v < w then w = v end end end -- dexw1: (was the first of pairs)
     if w then live[ref] = { where = { [w] = true }, fishGuess = true } end
   end
 end
@@ -543,6 +543,7 @@ for ref, t in pairs(c.encounters) do if not live[ref] and not t.runtime then dea
 table.sort(dead)
 rep.unlinked, rep.dead, rep.daycare, rep.linkCord = unl, dead, daycareOk, linkCord
 rep.src = src
+rep.live, rep.linkedRooms, rep.trainerPlaced, rep.rowFielded, rep.roster, rep.content, rep.areaDef, rep.idx2dex, rep.itemHave = live, linked, trainerPlaced, rowFielded, roster, c, areaDef, idx2dex, itemHave -- dexw1: the parts the place table's tool reads (tools/colosseum_plus/dex/make_dex_places.lua)
 return rep
 end
 

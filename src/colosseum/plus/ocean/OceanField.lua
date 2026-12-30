@@ -213,6 +213,7 @@ function M.safeDist(room, tx, ty, tz, yaw, pitch, dist)
   local cp = math.cos(pitch)
   local dx, dy, dz = math.sin(yaw) * cp, math.sin(pitch), math.cos(yaw) * cp
   local steps = math.max(12, math.floor(dist / 6))
+  if room and type(room.ocean) == "table" and room.ocean.eyeOnly and not M.solid(room, tx + dx * dist, ty + dy * dist, tz + dz * dist) then return dist end -- cpmap6 (polish/RoomLook6: Skyfall's climb, whose rims are drawn low)
   for k = 0, steps do
     local t = 30 + (dist - 30) * k / steps
     local solid = M.solid(room, tx + dx * t, ty + dy * t, tz + dz * t)
@@ -252,7 +253,11 @@ function M.installGuard()
     if type(w) ~= "number" then w = want end
     local room = f and f.rec and f.rec.plusRoom
     if M.state and M.state.f == f and room and room.ocean and room.ocean._grid and c and type(w) == "number" then
-      local okS, safe = pcall(M.safeDist, room, c[1], c[2], c[3], f.camYaw or 0, f.camPitch or 0.6, w)
+      local C4 = require("src.colosseum.plus.ocean.OceanCam4") -- cpmap4: rock close behind Wes: the eye goes up, not in to his waist
+      local inScene = f.events and f.events.phase
+      local okS, safe
+      if C4.ON and not inScene then okS, safe = pcall(C4.guard, f, room, c, w, M.safeDist)
+      else okS, safe = pcall(M.safeDist, room, c[1], c[2], c[3], f.camYaw or 0, f.camPitch or 0.6, w) end
       if okS and safe < w - 0.5 then M.stats.camClips = (M.stats.camClips or 0) + 1; w = safe end
     end
     return w

@@ -122,6 +122,11 @@ M.UVBAKE = true
 local SKIP = { first = true, count = true, centroid = true, depth = true, src = true, _maStamp = true, _maRest = true,
   c23 = true, extent = true, near23 = true, reach3 = true, ext3 = true, _p3 = true, sorted = true, sky23 = true,
   dome1 = true } -- sky1: Sky23's dome measure (model space) is not render state
+-- droid605: droid60's part boxes (bb60) and droid604's notes of the last draw had come into the key since: no two models shared a
+-- draw any more. The batch's parts get boxes of their own (GfxPbr3.measure), used by GfxDroid60's cull. false = as it was (kit A/B)
+M.JOIN605 = true
+local SKIP605 = { bb60 = true, _and1Box = true, origLit = true, dt604 = true, dw604 = true, dh604 = true, _gxPlain = true, _gxR = true, _gxG = true, _gxB = true, _gxA = true }
+local function clean605(np) if M.JOIN605 then for k in pairs(SKIP605) do np[k] = nil end end end
 local function valKey(v)
   local t = type(v)
   if t == "number" then return ("%.5g"):format(v) end
@@ -141,7 +146,7 @@ end
 function M.partKey(p, uvBaked)
   local ks = {}
   for k in pairs(p) do
-    if type(k) == "string" and not SKIP[k] and not (uvBaked and (k == "uvScale" or k == "uvOffset")) then ks[#ks + 1] = k end
+    if type(k) == "string" and not SKIP[k] and not (M.JOIN605 and SKIP605[k]) and not (uvBaked and (k == "uvScale" or k == "uvOffset")) then ks[#ks + 1] = k end
   end
   table.sort(ks)
   local o = {}
@@ -236,11 +241,17 @@ function M.bake(members, dyn) -- batch2: dyn = a STREAMING batch (moving props, 
   if wfree then rot = nil end -- batch2: world normals: viewRot = the camera view itself
   -- material buckets across models (M.partKey), in first-seen order
   local buckets, korder, keyOf = {}, {}, {}
+  local at605 = { ways = {} } -- droid605
   for k, a in ipairs(order) do
     local baked = M.UVBAKE and vertexParts(a.m.mesh, srcs[a.m.mesh]) ~= nil
     for _, p in ipairs(a.m.mesh.parts) do
       local key = keyOf[p]
       if not key then key = M.partKey(p, baked); keyOf[p] = key end
+      if M.JOIN605 then -- droid605: a model's parts, and touching neighbours, keep their order (road/RoadMerge)
+        if at605.k ~= k then at605.k, at605.at = k, 1 end
+        at605.touch = at605.touch or RM().touch(function(i) return worldOf(order[i]) end)
+        key, at605.at = RM().inOrder(at605.ways, key, at605.touch.least(k, p, at605.at), #korder); at605.touch.note(k, at605.at)
+      end
       local bk = buckets[key]
       if not bk then bk = { rep = p, list = {}, baked = baked }; buckets[key] = bk; korder[#korder + 1] = key end
       bk.list[#bk.list + 1] = k
@@ -264,6 +275,7 @@ function M.bake(members, dyn) -- batch2: dyn = a STREAMING batch (moving props, 
     np.first, np.count, np.src = first + 1, w - first, bk.rep
     if bk.baked then np.uvScale, np.uvOffset = { 1, 1 }, { 0, 0 } end -- (baked into the vertices)
     np.centroid, np.depth, np.c23, np.extent, np.near23, np.reach3, np.ext3, np._p3 = nil, nil, nil, nil, nil, nil, nil, nil
+    clean605(np) -- droid605
     parts[#parts + 1] = np
   end
   -- the per-part measures in WORLD space (the source parts' are in their model's space)
@@ -277,7 +289,7 @@ function M.bake(members, dyn) -- batch2: dyn = a STREAMING batch (moving props, 
   if dyn then ibd:release() else vbd:release(); ibd:release() end -- batch2: a dyn batch keeps its vertex bytes (M.restream)
   local cm0 = order[1].m.mesh
   local obj = setmetatable({ info = cm0.info, parts = parts, mesh = mesh, vertices = nv, triangles = ni / 3, merged = true,
-    cross = true, batch1 = true, tevParts = cm0.tevParts, rot = rot, wfree = wfree }, CM) -- batch2: wfree
+    cross = true, batch1 = true, tevParts = cm0.tevParts, rot = rot, wfree = wfree, _bb60mesh = M.JOIN605 and not dyn and mesh or nil }, CM) -- batch2: wfree; droid605: _bb60mesh (the boxes above are this mesh's; never a batch that moves)
   if dyn then obj._vbd, obj._bases, obj._srcs, obj._nv = vbd, bases, srcs, nv end -- batch2
   return obj, { bx0, by0, bz0, bx1, by1, bz1 }, order
 end
@@ -430,6 +442,7 @@ roomMesh0 = function(cm) -- batch2
     np.first, np.count, np.src = first + 1, w - first, bk.rep
     np.uvScale, np.uvOffset, np.diffuse = { 1, 1 }, { 0, 0 }, { 1, 1, 1, 1 }
     np.centroid, np.depth, np.c23, np.extent, np.near23, np.reach3, np.ext3, np._p3, np.sky23 = nil, nil, nil, nil, nil, nil, nil, nil, nil
+    clean605(np) -- droid605
     parts[#parts + 1] = np
   end
   local function get(k) local v = ip[k]; if v and v < nv then return fp[v * 7], fp[v * 7 + 1], fp[v * 7 + 2] end end
@@ -442,8 +455,8 @@ roomMesh0 = function(cm) -- batch2
   mesh:setVertexMap(ibd, "uint32")
   vbd:release(); ibd:release()
   local obj = setmetatable({ info = cm.info, parts = parts, mesh = mesh, vertices = nv, triangles = ni / 3, merged = true,
-    cross = true, batch1 = true, b2room = true, tevParts = cm.tevParts }, CM)
-  local SKIPO = { mesh = true, parts = true, sorted = true, _mergeSrc = true, _b1vp = true, _b2room = true, _b2Free = true, vertices = true, triangles = true }
+    cross = true, batch1 = true, b2room = true, tevParts = cm.tevParts, _bb60mesh = M.JOIN605 and mesh or nil }, CM) -- droid605: _bb60mesh
+  local SKIPO = { _box60 = true, _warm60 = true, _out60 = true, _gxList = true, _ncl = true, --[[ droid605: notes of the original's own draws ]] mesh = true, parts = true, sorted = true, _mergeSrc = true, _b1vp = true, _b2room = true, _b2Free = true, vertices = true, triangles = true }
   for k, v in pairs(cm) do if obj[k] == nil and not SKIPO[k] then obj[k] = v end end -- the model's own flags (hasNoCast, ...) as on the original
   cm._b2room = obj
   M.roomWhy = "ok"
@@ -625,6 +638,19 @@ function M.prepare(f)
   if st.frame >= st.nextPlan then
     st.nextPlan = st.frame + M.PLAN_EVERY
     M.replan(st, f)
+  end
+  local pr6 = f.props -- (the game's own door models are drawn between the room and the batches: their soft edges would need what is behind)
+  local S64 = require("src.colosseum.render.gfx.GfxScene64") -- droid604
+  if S64.PRE and f.room and f.room.hmGround and not (pr6 and (pr6.ambient or S64.anySoft(pr6.list))) then S64.ahead(M.ahead604, st) end -- droid604
+end
+
+-- droid604: the batches M.draw will draw with this view -> list (render/gfx/GfxScene64: depth first; a batch lit one by one tonight
+-- stands on the same spots)
+function M.ahead604(st, view, list)
+  if M.OFF or M.state ~= st then return end
+  for _, g in ipairs(st.groups) do
+    local b = g.box
+    if not g.dead and g.obj and g.obj.mesh and not g.dyn and M.visible(view, b) and math.max(b[4] - b[1], b[5] - b[2], b[6] - b[3]) >= 24 then list[#list + 1] = g.obj end
   end
 end
 

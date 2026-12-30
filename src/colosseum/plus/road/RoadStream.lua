@@ -21,6 +21,8 @@
 
 local Terrain = require("src.colosseum.plus.road.Terrain")
 
+local Occ = require("src.colosseum.plus.road.RoadOcc") -- droid605: what stands wholly behind the land
+
 local RS = {}
 RS.BUILDS_PER_FRAME = 1
 RS.RINGS = { 1, 2, 4 }   -- mesh step by ring (Chebyshev chunk distance 0-1, 2, 3)
@@ -376,6 +378,15 @@ function RS.visible(view, cx, cz, y)
   return true
 end
 
+-- droid604: the chunks S:draw is about to draw with this view -> list (render/gfx/GfxScene64: depth first)
+function S:ahead604(view, list)
+  local y = RS.CULL and self.focusY or 0
+  for k, m in pairs(self.meshes) do
+    local cx, cz = k:match("^(-?%d+),(-?%d+)$")
+    if (not (RS.CULL and cx) or RS.visible(view, tonumber(cx), tonumber(cz), y)) and not (cx and Occ.chunk(view, k, tonumber(cx), tonumber(cz))) then list[#list + 1] = m end -- droid605: Occ
+  end
+end
+
 function S:draw(vp, opts)
   local calls = 0
   local view = RS.CULL and opts and opts.view and not opts.noCull and opts.view or nil
@@ -384,7 +395,7 @@ function S:draw(vp, opts)
   for k, m in pairs(self.meshes) do
     local cx, cz
     if view then cx, cz = k:match("^(-?%d+),(-?%d+)$") end
-    if view and cx and not RS.visible(view, tonumber(cx), tonumber(cz), y) then culled = culled + 1
+    if view and cx and (not RS.visible(view, tonumber(cx), tonumber(cz), y) or Occ.chunk(view, k, tonumber(cx), tonumber(cz))) then culled = culled + 1 -- droid605: + wholly behind the land
     else calls = calls + (m:draw(vp, opts) or 0) end
   end
   self.culled = culled

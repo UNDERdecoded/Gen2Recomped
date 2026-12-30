@@ -8,10 +8,10 @@ return {
     { id = "lib_gl_arch", file = "models/lib_gl_arch_cpm2.glb", title = "LIB-R7: glass doorway arch (60 u)" }, -- cpmodel2
     { id = "lib_gl_cage", file = "models/lib_gl_cage.glb", title = "LIB-R7: psi cage (six emitter posts, violet field)" },
     { id = "lib_gl_console", file = "models/lib_gl_console_cpm2.glb", title = "LIB-R7: tracker's field console, radar dish" }, -- cpmodel2
-    { id = "lib_gl_crates", file = "models/lib_gl_crates.glb", title = "LIB-R7: retrieval team supply crates" },
+    { id = "lib_gl_crates", file = "models/lib_gl_crates_cpm6.glb", title = "LIB-R7: retrieval team supply crates" }, -- cpmodel6
     { id = "lib_gl_dais", file = "models/lib_gl_dais_cpm3.glb", title = "LIB-R7: six-sided glass dais (84 u)" }, -- cpmodel3: re-made (make_library_models_cpmodel3.py)
     { id = "lib_gl_fulgurite", file = "models/lib_gl_fulgurite_cpm4.glb", title = "LIB-R7: fulgurite (lightning glass)" }, -- cpmodel4
-    { id = "lib_gl_lens", file = "models/lib_gl_lens.glb", title = "LIB-R7: the storm lens in its cradle" },
+    { id = "lib_gl_lens", file = "models/lib_gl_lens_cpm6.glb", --[[ cpmodel6 ]] title = "LIB-R7: the storm lens in its cradle" },
     { id = "lib_gl_node", file = "models/lib_gl_node_cpm2.glb", title = "LIB-R7: crystal node (receiver, dark)" }, -- cpmodel2
     { id = "lib_gl_node_lit", file = "models/lib_gl_node_lit_cpm2.glb", title = "LIB-R7: crystal node (receiver, lit)" }, -- cpmodel2
     { id = "lib_gl_mirror", file = "models/lib_gl_mirror_cpm2.glb", title = "LIB-R7: mirror pane in a fused-glass frame (40 u)" }, -- cpmodel2

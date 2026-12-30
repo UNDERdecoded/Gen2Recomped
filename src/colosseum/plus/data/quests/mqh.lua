@@ -82,7 +82,7 @@ return {
     { id = "go", text = "step_go", flag = "asked", where = { room = "plus:road_r5", x = 440, z = 13600 }, npc = "mqh_pim" },
     { id = "yard", text = "step_yard", flag = "crate", where = { room = "plus:bw_yard", x = 0, z = -150 } },
     { id = "hall", text = "step_hall", flag = "vented", where = { room = "plus:bw_hall", x = 0, z = -110 } },
-    { id = "nursery", text = "step_nursery", flag = "nursery", where = { room = "plus:bw_nursery", x = 0, z = -60 } },
+    { id = "nursery", text = "step_nursery", flag = "nursery", where = { room = "plus:bw_nursery", x = 0, z = 96 } }, -- cpmap5: where the step happens (was in the middle of the pods)
     { id = "lamp", text = "step_lamp", flag = "lamp_off", where = { room = "plus:bw_lamp", x = 0, z = -100 } },
     { id = "back", text = "step_back", flag = "done", where = { room = "plus:bw_lamp", x = 0, z = -60 } },
   },
