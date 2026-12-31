@@ -43,7 +43,7 @@
 --   72 (s, id, n) / 73 (s, id, x, y, z) / 74 (s, id, 0)  a path: begin, add, walk
 --   65 / 67 (s, id)  stand (stop the move, idle clip)
 --   63 / 64 (s, id, bits)  character flag bits clear / set (kept, not used)
---   76 / 77 (s, id)  the character's own behaviour paused / resumed (kept)
+--   76 / 77 (s, id)  the character's own behaviour paused / resumed (kept), and its walls + character collision off / on (field/Bits53, hold76)
 --   126 (1, on)      the partner follows the player (on / off)
 --   131 (s, id, k)   an exclamation mark over the character
 --   58 (0, 100, x1, z1, x2, z2)  is the player inside the box
@@ -610,7 +610,7 @@ function C:moveActor(a, dt)
     -- native 151 turned them off for this character; a walk a wall holds
     -- for STALL seconds is placed at its target (logged)
     local coll = self.f.coll
-    if C.chars53 and not a.noChars53 and not down3 then nx, nz = C.chars53(self, a, nx, nz) end -- r53: bit 0x400 = the other characters' circles (0x8010FDF8); colift1: not on a leg down under the floor
+    if C.chars53 and not a.noChars53 and not down3 and a.pathFree ~= tgt then nx, nz = C.chars53(self, a, nx, nz) end -- r53: bit 0x400 = the other characters' circles (0x8010FDF8); colift1: not on a leg down under the floor
     local through2 = (C.PATH_THROUGH and a.path and not a.move and a.through2 == tgt) or down3 -- cpflow2: this path leg goes on through the wall that held it; colift1: + a leg down under the floor
     if coll and not a.noWalls and not a.noWalls53 and C.WALK_WALLS and not through2 then -- r53: + bit 0x100 clear = no walls
       local px, pz = coll:pushWalls(nx, a.y, nz, a.radius or 4, a.height or 17)
@@ -638,6 +638,14 @@ function C:moveActor(a, dt)
       nx, nz = px, pz
     end
     a.x, a.z = nx, nz
+    -- hold76: a path leg another CHARACTER holds (a scene that did not take its actors' circles away with native 76) goes
+    -- on past them after C.PATH_FREE_T s: the wait for it lasted its whole cap (20 s) with everyone walking on the spot
+    if a.path and not a.move and C.PATH_FREE_T then
+      if d - math.sqrt((tgt.x - nx) ^ 2 + (tgt.z - nz) ^ 2) < stepLen * 0.25 then
+        a.heldT = (a.heldT or 0) + dt
+        if a.heldT > C.PATH_FREE_T then a.pathFree, a.heldT = tgt, 0; C.stats.pathFree = (C.stats.pathFree or 0) + 1 end
+      else a.heldT = 0 end
+    end
     if down3 then a.y = a.y + (tgt.y - a.y) * math.min(1, stepLen / d) -- colift1: the straight 3D line down
     elseif not a.noFloor53 then a.y = self:floorY(a.x, a.y, a.z) end -- r53: bit 0x200 clear = no floor step
     if h64x and C.heading64.after(self, a, tgt, d) then -- story64: farther than before the step -> on the target, the walk ends (0x80185B2C)
@@ -654,6 +662,7 @@ C.KEEP_FACING63 = true -- story63: native 61's mode argument (0 = walk without t
 C.STALL = 1.0
 C.PATH_THROUGH = true    -- cpflow2: a held path leg goes on through the wall (see moveActor)
 C.PATH_THROUGH_T = 0.15  -- cpflow2: seconds held before it does (RECONSTRUCTED)
+C.PATH_FREE_T = 1.0       -- hold76: seconds a path leg may be held by another character
 C.PATH_DOWN = true       -- colift1: a path leg to a point under the floor walks its 3D line down (see moveActor)
 C.PATH_DOWN_DY = 12      -- colift1: u under the floor (and under the walker) that makes a leg go down (more than a raised floor's 8)
 

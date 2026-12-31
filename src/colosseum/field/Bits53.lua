@@ -20,6 +20,12 @@
 --     character's entry in the field object list (0x8010FFC4: bit 1 = off) - whether OTHER characters collide with
 --     this one. Round 8 read it as the character's own walls; the scripts pair it with 64 / 63 (.., 0x700) around
 --     a walk (M2_out fns 33 / 34, M4_out, M4_bottom_1F fns 9 / 10, M4_subway_B2_1), so both were off together.
+-- * hold76 (user report: Phenac, the mayor's house: "the red green and blue characters were walking out of the house for
+--     almost a full month before the scene moved forward"): natives 76 / 77 (0x80183350 / 0x80183018) are not only the
+--     behaviour's pause. 76 CLEARS 0x100 and 0x400 in the character's word (0x8018FBAC) and sets 0x80000000; 77 puts them
+--     back (0x8018FBBC). A scene (29 rooms) gives 76 to its actors first and 77 at its end, so they walk through each
+--     other and through walls. In the mayor's house four people take one door to points 5 u apart (radii 4 + 4): with the
+--     circles on, the three behind SILVA could never arrive and each 62 waited its whole cap (20 s).
 -- PORT: the word is kept per character of the room (Wes, Rui, a row by number; a new room starts every word at
 -- 0x700); FieldCutscene's scripted walk asks this module before each step (C.bits53) and skips what the word has
 -- cleared; with 0x400 set the walker is pushed out of the other characters' circles (radius sum), leaving out
@@ -33,6 +39,7 @@ local M = {}
 M.ON = true
 M.NEW = 0x700
 M.WALLS, M.FLOOR, M.CHARS = 0x100, 0x200, 0x400
+M.HOLD76 = true -- hold76: natives 76 / 77 switch walls + characters off / on (false: the old reading)
 M.HEIGHT = 17
 M.stats = { set = 0, clear = 0, list = 0, pushes = 0, ghostSteps = 0 }
 
@@ -153,6 +160,15 @@ function M.install(scripts, t)
   end
   t[63] = wrap(o63, true)  -- 0x8018C7C8 sets
   t[64] = wrap(o64, false) -- 0x8018C69C clears
+  local function hold(orig, set) -- hold76
+    return function(vm, th, a, recv)
+      local r = orig and orig(vm, th, a, recv) or 0
+      local _, kind, row = cut:who(a[2], a[3])
+      if M.HOLD76 then M.apply(scripts, keyOf(kind, row), M.WALLS + M.CHARS, set); M.stats.hold76 = (M.stats.hold76 or 0) + 1 end
+      return r
+    end
+  end
+  t[76], t[77] = hold(t[76], false), hold(t[77], true)
   t[151] = function(vm, th, a, recv)
     -- the counter round 8's handler kept, without its walls reading
     if scripts.s8 and scripts.s8.calls then scripts.s8.calls[151] = (scripts.s8.calls[151] or 0) + 1 end
