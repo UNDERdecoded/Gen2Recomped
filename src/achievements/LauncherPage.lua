@@ -20,16 +20,17 @@ local M = { SECTION = "achievements" }
 
 -- summaries read files: kept for a moment
 local cache = {}
-function M.summary(game)
+function M.summary(game, saveKey) -- achsave1: saveKey = one save alone
   local now = love.timer.getTime()
-  local hit = cache[game]
+  local id = game .. (saveKey and "|" .. saveKey or "")
+  local hit = cache[id]
   if hit and now - hit.t < 3 then return hit.sum end
-  local sum = A.summary(game)
+  local sum = A.summary(game, false, saveKey)
   if sum then sum.sorted = View.order(sum.rows) end
-  cache[game] = { t = now, sum = sum }
+  cache[id] = { t = now, sum = sum }
   return sum
 end
-function M.forget() cache = {} end
+function M.forget() cache = {}; M._names = nil end
 
 -- ach4: the lists a game's page shows. Heart of Orre's page has an id of its own
 -- that only the sidebar knows; Colosseum's page shows both (one disc, two games)
@@ -39,9 +40,33 @@ function M.barsOf(version)
   return version
 end
 
-local function games()
+-- hide1: a game hidden in the launcher has no tile here either
+local function hidden(self, game)
+  return require("src.import.LauncherHidden").is(self:_settings(), game == "cplus" and "colosseumplus" or game)
+end
+local function games(self)
   local out = {}
-  for _, v in ipairs(Lists.ORDER) do if Lists.FILES[v] then out[#out + 1] = v end end
+  for _, v in ipairs(Lists.ORDER) do if Lists.FILES[v] and not hidden(self, v) then out[#out + 1] = v end end
+  return out
+end
+
+-- achsave1: what a save is called here: the player's name (read from the save slot) and the slot, else the slot and the
+-- day it was last played. Two that would read the same get their day too
+function M.saveLabels(game, saves)
+  local names = M._names and M._names.game == game and M._names.t
+  if not names then
+    local ok, t = pcall(function() return require("src.core.GameVersion").isPokemon(game) and require("src.achievements.Gen15").slotNames(game) or {} end)
+    names = ok and t or {}
+    M._names = { game = game, t = names }
+  end
+  local out, seen = {}, {}
+  for i, r in ipairs(saves) do
+    local nm = names[r.key]
+    local slot = r.slot and Strings(r.slot) or Strings("Save")
+    out[i] = nm and nm ~= "" and (nm .. "  -  " .. slot) or slot
+    seen[out[i]] = (seen[out[i]] or 0) + 1
+  end
+  for i, r in ipairs(saves) do if seen[out[i]] > 1 and r.t > 0 then out[i] = out[i] .. "  -  " .. View.date(r.t) end end
   return out
 end
 
@@ -73,7 +98,8 @@ function M.install(RI)
   end
 
   local function open(self, game)
-    self.achGame, self.pageScroll, self._achAt = game, 0, nil
+    self.achGame, self.pageScroll, self._achAt, self.achSave = game, 0, nil, nil
+    M._names = nil
   end
 
   local function chip(self, x, y, label, on)
@@ -86,7 +112,7 @@ function M.install(RI)
     local top = y
     g.setFont(F.body); g.setColor(C.dim)
     local on = A.enabled()
-    local note = Strings("Earned while you play, on every platform. Saves you already have count too.")
+    local note = Strings("Every save earns its own. Saves you already have count too.")
     local sw = F.body:getWidth(Strings(on and "ACHIEVEMENTS: ON" or "ACHIEVEMENTS: OFF")) + 26 * s
     self._ach.switch = chip(self, x, y, on and "ACHIEVEMENTS: ON" or "ACHIEVEMENTS: OFF", on)
     local ch = self._ach.switch and self._ach.switch.height or 30 * s
@@ -96,12 +122,14 @@ function M.install(RI)
     local _, ls = F.body:getWrap(note, nw)
     for i, l in ipairs(ls) do g.print(l, nx, ny + (i - 1) * F.body:getHeight()) end
     y = math.max(y + ch, ny + #ls * F.body:getHeight()) + 14 * s
+    local list = games(self)
+    if #list == 0 then g.print(Strings("Every game is hidden."), x, y); return y - top + 40 * s end
     local cols = math.max(1, math.floor((w + 14 * s) / (340 * s)))
     local gap = 14 * s
     local cw = (w - gap * (cols - 1)) / cols
     local pad = 14 * s
     local h = pad * 2 + F.title:getHeight() + 10 * s + F.body:getHeight() + 13 * s
-    for i, v in ipairs(games()) do
+    for i, v in ipairs(list) do
       local sum = M.summary(v)
       local cx, cy = x + ((i - 1) % cols) * (cw + gap), y + math.floor((i - 1) / cols) * (h + gap)
       local r = { x = cx, y = cy, width = cw, height = h, game = v }
@@ -117,12 +145,19 @@ function M.install(RI)
       end
       self._ach.tiles[#self._ach.tiles + 1] = r
     end
-    return y - top + math.ceil(#games() / cols) * (h + gap)
+    y = y + math.ceil(#list / cols) * (h + gap)
+    self._ach.resetAll = self:_chipButton(x, y, "RESET ALL GAMES", { kind = "danger" })
+    return y - top + (self._ach.resetAll and self._ach.resetAll.height or 0) + 14 * s
   end
 
   local function drawGame(self, x, y, w, C)
     local g, s, F = love.graphics, self._s, fonts(self)
-    local sum = M.summary(self.achGame)
+    local all = M.summary(self.achGame)
+    -- achsave1: a save that is gone from the list (reset, or another device's) = all saves again
+    local at
+    for i, r in ipairs(all and all.saves or {}) do if r.key == self.achSave then at = i end end
+    if not at then self.achSave = nil end
+    local sum = at and M.summary(self.achGame, self.achSave) or all
     if not sum then self.achGame = nil return 0 end
     local top = y
     self._ach.back = chip(self, x, y, "ALL GAMES")
@@ -131,6 +166,31 @@ function M.install(RI)
     g.setFont(F.title); g.setColor(C.ink)
     g.print(View.fit(F.title, sum.name, w - bw - 14 * s), x + bw + 14 * s, y + (bh - F.title:getHeight()) / 2)
     y = y + bh + 12 * s
+    -- the saves: all of them together, or one alone; then RESET for what is shown
+    local px, gapx = x, 8 * s
+    local function put(label, kind)
+      label = View.fit(self.hintFont, label, w - 26 * s)
+      local cw = self.hintFont:getWidth(label) + 26 * s
+      if px > x and px + cw > x + w then px, y = x, y + bh + gapx end
+      local r = self:_chipButton(px, y, label, { w = cw, h = bh, kind = kind })
+      px = px + cw + gapx
+      return r
+    end
+    self._ach.saves = {}
+    if #all.saves > 0 then
+      local labels = M.saveLabels(self.achGame, all.saves)
+      local r = put(Strings("ALL SAVES"), at and "neutral" or "accent")
+      if r then r.save = false; self._ach.saves[1] = r end
+      for i, sv in ipairs(all.saves) do
+        r = put(labels[i], at == i and "accent" or "neutral")
+        if r then r.save = sv.key; self._ach.saves[#self._ach.saves + 1] = r end
+      end
+      px, y = x, y + bh + gapx
+      self._ach.label = at and labels[at] or nil
+    end
+    if sum.got > 0 then self._ach.reset = put(at and Strings("RESET THIS SAVE") or Strings("RESET THIS GAME"), "danger") end
+    if at and all.saves[at].skip then self._ach.recheck = put(Strings("COUNT WHAT IT HAS DONE"), "neutral") end
+    if px > x then y = y + bh + 12 * s end
     y = y + View.totals(sum, x, y, w, F, C, s) + 14 * s
     local cols = w >= 820 * s and 2 or 1
     local gap = 10 * s
@@ -185,6 +245,7 @@ function M.install(RI)
   local origBack = RI._sbBack
   RI._sbBack = function(self, ...)
     if self.section == M.SECTION then
+      if self.achSave then self.achSave, self.pageScroll = nil, 0 return true end
       if self.achGame then open(self, nil) return true end
       return false
     end
@@ -203,6 +264,22 @@ function M.install(RI)
     if a and self.section == M.SECTION then
       if inside(a.back, x, y) then open(self, nil) return true end
       if inside(a.switch, x, y) then toggle(self) return true end
+      for _, r in ipairs(a.saves or {}) do if inside(r, x, y) then self.achSave, self.pageScroll = r.save or nil, 0 return true end end
+      local Ask = require("src.achievements.ResetAsk")
+      local keep = Strings("Your saves are not touched. What a save has already done does not come back by itself; a new game can earn everything again.")
+      if inside(a.reset, x, y) then
+        local name = Lists.get(self.achGame).name
+        Ask.open(self, { games = { self.achGame }, key = self.achSave, title = Strings("Reset achievements?"),
+          text = (self.achSave and Strings("%s, %s: its achievements are cleared.", name, tostring(a.label)) or Strings("%s: the achievements of all its saves are cleared.", name)) .. " " .. keep })
+        return true
+      end
+      if inside(a.resetAll, x, y) then
+        local list = {}
+        for _, v in ipairs(Lists.ORDER) do if Lists.FILES[v] then list[#list + 1] = v end end
+        Ask.open(self, { games = list, title = Strings("Reset every game?"), text = Strings("The achievements of every game are cleared, hidden games too.") .. " " .. keep })
+        return true
+      end
+      if inside(a.recheck, x, y) then A.recheck(self.achGame, self.achSave); M.forget() return true end
       for _, r in ipairs(a.tiles) do if inside(r, x, y) then open(self, r.game) return true end end
     elseif self.section == "games" and self.gamesView == "game" and (inside(self._achBar, x, y) or inside(self._achBar2, x, y)) then -- ach4: bar 2
       local game = (inside(self._achBar, x, y) and self._achBar or self._achBar2).game
@@ -214,8 +291,8 @@ function M.install(RI)
 
   local origKey = RI.keypressed
   RI.keypressed = function(self, key, ...)
-    if self.sidebarMode and self.section == M.SECTION then
-      local list = games()
+    if self.sidebarMode and self.section == M.SECTION and not (self._achReset or self._quit1) then
+      local list = games(self)
       local step = ({ up = -1, down = 1 })[key]
       if self.achGame then
         local max = self._pageMax or 0
@@ -235,6 +312,7 @@ function M.install(RI)
   RI._drawGamePanel = function(self, version, x, y, w, h, ...)
     self._achBar, self._achBar2 = nil, nil
     local list, second = M.barsOf(version) -- ach4
+    if second and hidden(self, second) then second = nil end -- hide1
     if not (self.sidebarMode and self.section == "games" and Lists.FILES[list] and A.enabled()) then
       return origPanel(self, version, x, y, w, h, ...)
     end

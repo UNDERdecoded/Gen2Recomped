@@ -100,7 +100,7 @@ function Q.install(RI)
     if not self.sidebarMode or self.workState == "working" then return false end
     if self._rename or self._indexPrompt or self._modConfirm or self._modVersions or self._modReleaseNotes
       or self._findDetails or self._genMenuOpen or self._findSearchFocus or self._modSearchFocus
-      or self._gcSave or self._coloPlus or self._cloudFlow or self.pickPending then return false end
+      or self._gcSave or self._achReset or self._hidGames or self._coloPlus or self._cloudFlow or self.pickPending then return false end
     local sec = self.section
     if sec == "games" then return self.gamesView == "consoles" end
     if sec == "tools" then return self.toolFlow == nil end
@@ -198,6 +198,7 @@ function Q.install(RI)
     local cancelR = button(self, dx + 24 * s + bw + gap, by, bw, bh, "CANCEL", "cancel", q.sel == 2, s)
     g.pop()
     self._q1 = { quit = quitR, cancel = cancelR }
+    q.rects, q.guard = { quitR, cancelR }, true; require("src.import.PopupPointer").follow(self, q) -- ptr1
     return r0
   end
 

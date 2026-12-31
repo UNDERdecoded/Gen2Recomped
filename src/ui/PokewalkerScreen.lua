@@ -413,8 +413,9 @@ function P:drawHero(x, y, w, h, f)
     end
   else
     g.setFont(f.title); setc(INK)
-    g.printf("Nobody is out walking", x, y + h * 0.22, w, "center")
-    self:button(x + w / 2 - 150, y + h * 0.22 + f.title:getHeight() + 16, 300, f.body:getHeight() + 26,
+    local ty = y + h * (w < 600 and 0.36 or 0.22) -- upright1: clear of the counters on a phone held upright
+    g.printf("Nobody is out walking", x, ty, w, "center")
+    self:button(x + w / 2 - 150, ty + f.title:getHeight() + 16, 300, f.body:getHeight() + 26,
       "Send a Pokemon", function() self.tab = "walk"; self.panel = "pickGame" end, "accent", f.body)
   end
   g.setStencilTest()

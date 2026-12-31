@@ -59,7 +59,8 @@ Sidebar.CONSOLES = {
 
 -- The game TYPE a version belongs to. Every registered game is a Pokemon game;
 -- the two community hacks are kept apart so the official games read as a set.
-Sidebar.HACKS = { prism = true, polishedcrystal = true, renegadeplatinum = true }
+Sidebar.HACKS = { adventure_red = true, prism = true, -- hide1: Adventure Red Chapter is a FireRed hack: beside FireRed's console, under "Pokemon ROM hacks"
+                   polishedcrystal = true, renegadeplatinum = true }
 -- Zelda sits right after Pokemon, so a console that has both (the GBA) shows
 -- the Zelda card next to the Pokemon one. A version names its own series and
 -- console (`info.series`, `info.console`); the generation is only the
@@ -660,10 +661,11 @@ function Sidebar.install(RI)
     -- the foot: N of X games ready
     if not compact then
       local n, total = 0, 0
-      for _, v in ipairs(GameVersion.ORDER) do
+      local hid = require("src.import.LauncherHidden") -- hide1
+      for _, v in ipairs(hid.visible(options(self), GameVersion.ORDER)) do
         if GameVersion.VERSIONS[v] then total = total + 1; if self.ready[v] then n = n + 1 end end
       end
-      for _, e in ipairs(Sidebar.EXTRAS) do total = total + 1; if self.ready[e.id] then n = n + 1 end end -- launcher1: extra entries count
+      for _, e in ipairs(Sidebar.EXTRAS) do if not hid.is(options(self), e.id) then total = total + 1; if self.ready[e.id] then n = n + 1 end end end -- launcher1: extra entries count
       g.setFont(self.readyFont or self.hintFont)
       col(P.warning, 0.8)
       g.printf(Strings("%d of %d games ready", n, total), x + 10 * s,
@@ -679,7 +681,7 @@ function Sidebar.install(RI)
     local logo = self.gen2Logo or self.logo
     local lw, lh = 1, 1
     if logo then lw, lh = logo:getDimensions() end
-    local sc = math.min(math.min(w - 32 * s, 300 * s) / lw, clamp(height * 0.09, 44 * s, 86 * s) / lh)
+    local sc = math.min(math.min(w - 32 * s, 300 * s) / lw, (self._upright and 52 * s or clamp(height * 0.09, 44 * s, 86 * s)) / lh)
     local barH = stripH + 10 * s + lh * sc + 10 * s
     col(P.bgTop or P.bgBot, 0.96)
     g.rectangle("fill", x, y, w, barH)
@@ -825,17 +827,21 @@ function Sidebar.install(RI)
       return r
     end
     if self.section == "games" then
-      -- on a game's page IMPORT ROMS sits on the About card instead
-      if self.gamesView ~= "game" then self.romBatchRect = chip("IMPORT ROMS", "accent") end
-      -- the background's music, one press away
-      local on = self:_sbMusicOn()
-      self._sb.music = chip("     MUSIC", on and "accent" or "neutral")
-      if self._sb.music then
-        col(on and P.ink or P.warning)
-        icon(on and "speaker" or "speakerOff", self._sb.music.x + 17 * s,
-             self._sb.music.y + self._sb.music.height / 2, 7 * s, s)
-      end
-      if self.gamesView == "game" and Sidebar.isGame(self.tab) then -- launcher1: extras too
+      -- hide1: the ones that matter most first (a narrow window drops the last): on a list IMPORT ROMS, HIDDEN GAMES (n)
+      -- and the music; on a game's page HIDE, the star, the music (src/import/LauncherHidden)
+      local LH = require("src.import.LauncherHidden")
+      self._sb.hiddenBelow = nil
+      if self.gamesView ~= "game" then
+        -- on a game's page IMPORT ROMS sits on the About card instead
+        self.romBatchRect = chip("IMPORT ROMS", "accent")
+        local n = #LH.list(options(self))
+        if n > 0 then
+          self._sb.hidden = chip(Strings("HIDDEN GAMES (%d)", n))
+          if not self._sb.hidden then self._sb.hiddenBelow = n end -- no room: _sbGames puts it over the list
+        end
+      elseif Sidebar.isGame(self.tab) then -- launcher1: extras too
+        self._sb.hide = chip(LH.is(options(self), self.tab) and "UNHIDE" or "HIDE")
+        if self._sb.hide then self._sb.hide.version = self.tab end
         local fav = Sidebar.isFavorite(options(self), self.tab)
         self._sb.fav = chip(fav and "     FAVORITE" or "     FAVORITE", fav and "accent" or "neutral")
         if self._sb.fav then
@@ -843,6 +849,14 @@ function Sidebar.install(RI)
           col(fav and P.gold or P.warning)
           icon(fav and "star" or "starOff", self._sb.fav.x + 18 * s, self._sb.fav.y + self._sb.fav.height / 2, 7 * s, s)
         end
+      end
+      -- the background's music, one press away (upright1: on the first page only: the others need the room for their title)
+      local on = self:_sbMusicOn()
+      if not self._upright or self.gamesView == "consoles" then self._sb.music = chip("     MUSIC", on and "accent" or "neutral") end
+      if self._sb.music then
+        col(on and P.ink or P.warning)
+        icon(on and "speaker" or "speakerOff", self._sb.music.x + 17 * s,
+             self._sb.music.y + self._sb.music.height / 2, 7 * s, s)
       end
     elseif self.section == "mods" then
       local onFind = self.tab == "find"
@@ -853,11 +867,14 @@ function Sidebar.install(RI)
     end
     -- the title / breadcrumb
     local parts = crumbs(self)
-    g.setFont(self.gameNameFont)
-    local text = table.concat(parts, "  ›  ")
-    text = ellipsize(self.gameNameFont, text, math.max(40 * s, right - cx - 10 * s))
+    local titleF = self.gameNameFont
+    local text = self._upright and parts[#parts] or table.concat(parts, "  ›  ") -- upright1: where you are; the arrow leads back
+    local tw = math.max(40 * s, right - cx - 10 * s)
+    if self._upright and titleF:getWidth(text) > tw then titleF = self.headFont end -- upright1
+    text = ellipsize(titleF, text, tw)
+    g.setFont(titleF)
     col(P.ink)
-    printB(text, cx, y + (h - self.gameNameFont:getHeight()) / 2)
+    printB(text, cx, y + (h - titleF:getHeight()) / 2)
   end
 
   -- ------------------------------------------------------ shared pieces
@@ -932,7 +949,7 @@ function Sidebar.install(RI)
     end
     local best, bestT
     local opts = options(self)
-    for _, v in ipairs(GameVersion.ORDER) do
+    for _, v in ipairs(require("src.import.LauncherHidden").visible(opts, GameVersion.ORDER)) do -- hide1
       if self.ready[v] then
         local active = opts.saveSlots and opts.saveSlots[v] and opts.saveSlots[v].active or "slot1"
         for _, rel in ipairs({ "saves/" .. v .. "/" .. tostring(active) .. ".lua",
@@ -953,12 +970,13 @@ function Sidebar.install(RI)
     local s, P, g = self._s, PAL(), love.graphics
     local recent = Sidebar.recent(options(self))
     local v
-    for _, r in ipairs(recent) do if self.ready[r.v] then v = r.v break end end
+    for _, r in ipairs(recent) do if self.ready[r.v] and not require("src.import.LauncherHidden").is(options(self), r.v) then v = r.v break end end
     -- nothing recorded yet (a launcher from before Recent existed): the game
     -- whose save was written last
     if not v then v = self:_sbLastSaved() end
     if not v then return 0 end
-    local h = 96 * s
+    local up = self._upright -- upright1: the button under the name, both the card's width
+    local h = up and 158 * s or 96 * s
     card(self, x, y, w, h)
     neonGlow(x, y, w, h, 14 * s, P.playTop, 0.35)
     g.setFont(self.labelFont or self.hintFont)
@@ -974,20 +992,23 @@ function Sidebar.install(RI)
     if pf:getWidth(label) + 64 * s > maxBw then btnName = "" end
     local bw = math.min(pf:getWidth("Play " .. btnName) + 64 * s, maxBw)
     local textW = math.max(40 * s, w - bw - 18 * s * 3)
-    g.setFont(self.gameNameFont)
+    if up then textW, bw, btnName = w - 36 * s, w - 36 * s, "" end
+    local nameF = self.gameNameFont
+    if up and nameF:getWidth(nameOf(v)) > textW then nameF = self.headFont end
+    g.setFont(nameF)
     col(P.ink)
-    printB(ellipsize(self.gameNameFont, nameOf(v), math.min(w * 0.6, textW)), x + 18 * s, y + 30 * s)
+    printB(ellipsize(nameF, nameOf(v), up and textW or math.min(w * 0.6, textW)), x + 18 * s, y + 30 * s)
     local row = activeSlotRow(v)
     if row then
       g.setFont(self.hintFont)
       col(P.detail)
       local line = tostring(row.label or row.name or "") .. (row.meta and ("  ·  " .. metaText(row.meta)) or "")
-      g.print(ellipsize(self.hintFont, line, math.min(w * 0.6, textW)), x + 18 * s, y + h - self.hintFont:getHeight() - 12 * s)
+      g.print(ellipsize(self.hintFont, line, up and textW or math.min(w * 0.6, textW)), x + 18 * s, up and y + 34 * s + self.gameNameFont:getHeight() or y + h - self.hintFont:getHeight() - 12 * s)
     end
     local bh = 46 * s
     -- _playButton files its rect as playButtonRect (the game page's Play);
     -- taken off there so that handler cannot fire for this one
-    self:_playButton(x + w - bw - 18 * s, y + (h - bh) / 2, bw, bh, btnName, true, false)
+    self:_playButton(x + w - bw - 18 * s, up and y + h - bh - 16 * s or y + (h - bh) / 2, bw, bh, btnName, true, false)
     self._sb.continue, self.playButtonRect = self.playButtonRect, nil
     if self._sb.continue then self._sb.continue.version = v end
     return h + 16 * s
@@ -1025,15 +1046,21 @@ function Sidebar.install(RI)
   function RI:_sbGames(x, y, w, h)
     local s, P, g = self._s, PAL(), love.graphics
     local top = y
+    if self._sb.hiddenBelow then -- hide1: a narrow window: over the list
+      local dh = math.max(30 * s, self.hintFont:getHeight() + 14 * s)
+      self._sb.hidden = self:_chipButton(x, y, Strings("HIDDEN GAMES (%d)", self._sb.hiddenBelow), { h = dh })
+      y = y + dh + 14 * s
+    end
     if self.gamesView == "consoles" then
       y = y + self:_sbContinueCard(x, y, w)
       local favs = {}
-      for _, v in ipairs(Sidebar.allGames()) do -- launcher1: extras too (was GameVersion.ORDER)
+      local LH = require("src.import.LauncherHidden") -- hide1
+      for _, v in ipairs(LH.visible(options(self), Sidebar.allGames())) do -- launcher1: extras too (was GameVersion.ORDER)
         if Sidebar.isFavorite(options(self), v) then favs[#favs + 1] = v end
       end
       y = y + self:_sbChipRow("FAVORITES", favs, x, y, w)
       local rec = {}
-      for _, r in ipairs(Sidebar.recent(options(self))) do rec[#rec + 1] = r.v end
+      for _, r in ipairs(Sidebar.recent(options(self))) do if not LH.is(options(self), r.v) then rec[#rec + 1] = r.v end end
       y = y + self:_sbChipRow("RECENT", rec, x, y, w)
       g.setFont(self.labelFont or self.hintFont); col(P.warning)
       g.print(Strings("CONSOLES"), x, y)
@@ -1041,9 +1068,12 @@ function Sidebar.install(RI)
       local cols = (w > 760 * s) and 2 or 1
       local gap = 14 * s
       local cw = (w - gap * (cols - 1)) / cols
-      local ch = 112 * s
-      for i, c in ipairs(Sidebar.CONSOLES) do
-        local list = Sidebar.gamesFor(c.id)
+      local ch = self._upright and 84 * s or 112 * s
+      local consoles = {} -- hide1: a console whose games are all hidden goes too
+      for _, c in ipairs(Sidebar.CONSOLES) do local l = LH.visible(options(self), Sidebar.gamesFor(c.id)); if #l > 0 then consoles[#consoles + 1] = { c, l } end end
+      if #consoles == 0 then g.setFont(self.hintFont); col(P.detail); g.print(Strings("Every game is hidden."), x, y) end
+      for i, cl in ipairs(consoles) do
+        local c, list = cl[1], cl[2]
         local n = countReady(self, list)
         local cx = x + ((i - 1) % cols) * (cw + gap)
         local cy = y + math.floor((i - 1) / cols) * (ch + gap)
@@ -1051,29 +1081,30 @@ function Sidebar.install(RI)
         local hot = self:_hover(r)
         card(self, cx, cy, cw, ch, n == 0)
         if hot then col(P.white, 0.06); g.rectangle("fill", cx, cy, cw, ch, 14 * s, 14 * s) end
-        g.setFont(self.gameNameFont); col(P.ink, n > 0 and 1 or 0.55)
+        local nameF = self._upright and self.headFont or self.gameNameFont
+        g.setFont(nameF); col(P.ink, n > 0 and 1 or 0.55)
         printB(Strings(c.name), cx + 18 * s, cy + 14 * s)
         g.setFont(self.hintFont); col(P.detail, n > 0 and 1 or 0.6)
-        g.print(Strings("%d of %d games imported", n, #list), cx + 18 * s, cy + 14 * s + self.gameNameFont:getHeight() + 6 * s)
+        g.print(Strings("%d of %d games imported", n, #list), cx + 18 * s, cy + 14 * s + nameF:getHeight() + 6 * s)
         if n == 0 then
           local lbl = "Import a ROM"
           local bw = self.hintFont:getWidth(Strings(lbl)) + 26 * s
-          local ib = self:_chipButton(cx + cw - bw - 16 * s, cy + ch - 46 * s, lbl, { w = bw, kind = "accent" })
+          local ib = self:_chipButton(cx + cw - bw - 16 * s, self._upright and cy + (ch - self.hintFont:getHeight() - 10 * s) / 2 or cy + ch - 46 * s, lbl, { w = bw, kind = "accent" })
           if ib then self._sb.importButtons[#self._sb.importButtons + 1] = ib end
         end
         self._sb.consoles[#self._sb.consoles + 1] = r
       end
-      y = y + math.ceil(#Sidebar.CONSOLES / cols) * (ch + gap)
+      y = y + math.ceil(#consoles / cols) * (ch + gap)
       return y - top
     end
     if self.gamesView == "series" then
       local cols = (w > 760 * s) and 2 or 1
       local gap = 14 * s
       local cw = (w - gap * (cols - 1)) / cols
-      local ch = 100 * s
+      local ch = self._upright and 84 * s or 100 * s
       local i = 0
       for _, sr in ipairs(Sidebar.SERIES) do
-        local list = Sidebar.gamesFor(self.browseConsole, sr.id)
+        local list = require("src.import.LauncherHidden").visible(options(self), Sidebar.gamesFor(self.browseConsole, sr.id)) -- hide1
         if #list > 0 then
           i = i + 1
           local n = countReady(self, list)
@@ -1083,17 +1114,17 @@ function Sidebar.install(RI)
           local hot = self:_hover(r)
           card(self, cx, cy, cw, ch, n == 0)
           if hot then col(P.white, 0.06); g.rectangle("fill", cx, cy, cw, ch, 14 * s, 14 * s) end
-          g.setFont(self.gameNameFont); col(P.ink, n > 0 and 1 or 0.55)
+          g.setFont(self._upright and self.headFont or self.gameNameFont); col(P.ink, n > 0 and 1 or 0.55)
           printB(Strings(sr.name), cx + 18 * s, cy + 14 * s)
           g.setFont(self.hintFont); col(P.detail)
           g.print(Strings("%d games  ·  %d imported", #list, n), cx + 18 * s, cy + ch - self.hintFont:getHeight() - 14 * s)
           self._sb.series[#self._sb.series + 1] = r
         end
       end
-      return math.ceil(i / cols) * (ch + gap)
+      return y - top + math.ceil(i / cols) * (ch + gap)
     end
     if self.gamesView == "list" then
-      local list = Sidebar.gamesFor(self.browseConsole, self.browseSeries)
+      local list = require("src.import.LauncherHidden").visible(options(self), Sidebar.gamesFor(self.browseConsole, self.browseSeries)) -- hide1
       local cols = math.max(1, math.floor((w + 14 * s) / (300 * s)))
       local gap = 14 * s
       local cw = (w - gap * (cols - 1)) / cols
@@ -1103,7 +1134,7 @@ function Sidebar.install(RI)
         local cy = y + math.floor((i - 1) / cols) * (ch + gap)
         self._sb.tiles[#self._sb.tiles + 1] = self:_sbGameTile(v, cx, cy, cw, ch)
       end
-      return math.ceil(#list / cols) * (ch + gap)
+      return y - top + math.ceil(#list / cols) * (ch + gap)
     end
     return 0
   end
@@ -1390,7 +1421,7 @@ function Sidebar.install(RI)
       local cw = (w - gap * (cols - 1)) / cols
       local ch = 76 * s
       local i = 0
-      for _, v in ipairs(GameVersion.ORDER) do
+      for _, v in ipairs(require("src.import.LauncherHidden").visible(options(self), GameVersion.ORDER)) do -- hide1
         if GameVersion.VERSIONS[v] then
           i = i + 1
           local okUse, why = self:_sbToolUsable(f.tool, v)
@@ -1564,7 +1595,7 @@ function Sidebar.install(RI)
     g.setFont(self.hintFont)
     local q = self.modSearch or ""
     if q == "" and not focus then
-      col(P.warning, 0.7); g.print(Strings("Search mods (name, description, tag)"), sb.x + 12 * s, sb.y + (bh - self.hintFont:getHeight()) / 2)
+      col(P.warning, 0.7); g.print(ellipsize(self.hintFont, Strings("Search mods (name, description, tag)"), sb.width - 24 * s), sb.x + 12 * s, sb.y + (bh - self.hintFont:getHeight()) / 2)
     else
       col(P.ink)
       local caret = (focus and (math.floor((love.timer and love.timer.getTime() or 0) * 2) % 2 == 0)) and "|" or ""
@@ -1628,11 +1659,20 @@ function Sidebar.install(RI)
     local sb = self._sb
     if not sb then return false end
     for _, r in ipairs(sb.nav or {}) do
-      if inside(r, x, y) then self:_sbGo(r.id); return true end
+      if inside(r, x, y) then
+        if r.id == "more" then require("src.import.LauncherUpright").open(self) else self:_sbGo(r.id) end
+        return true
+      end
     end
     if inside(sb.back, x, y) then self:_sbBack(); return true end
     if self.section == "walker" and self.walker and self.walker:mousepressed(x, y) then return true end
     if self.section == "hub" and self.hubScreen and self.hubScreen:mousepressed(x, y) then return true end
+    if inside(sb.hidden, x, y) then require("src.import.LauncherHidden").open(self); return true end -- hide1
+    if inside(sb.hide, x, y) then -- hide1
+      local LH = require("src.import.LauncherHidden")
+      if LH.is(options(self), sb.hide.version) then LH.unhide(self, sb.hide.version) else LH.hide(self, sb.hide.version) end
+      return true
+    end
     if inside(sb.fav, x, y) then
       local opts = options(self)
       Sidebar.toggleFavorite(opts, sb.fav.version); saveOptions(self, opts)
@@ -1759,6 +1799,9 @@ function Sidebar.install(RI)
 
   local origKey = RI.keypressed
   RI.keypressed = function(self, key, ...)
+    if self._hidGames and require("src.import.LauncherHidden").keypressed(self, key) then return end -- hide1
+    if self._sbMore and require("src.import.LauncherUpright").keypressed(self, key) then return end -- upright1
+    if self._achReset and require("src.achievements.ResetAsk").keypressed(self, key) then return end -- achsave1
     if self._gcSave then local okG, usedG = pcall(function() return require("src.ui.GcSaveUI").keypressed(self, key) end); if okG and usedG then return end end -- gcsave2: the GameCube save modal takes Esc / Enter before the sidebar's back / page keys
     if self.sidebarMode and self.section == "walker" and self.walker and self.walker:keypressed(key) then return end
     if self.sidebarMode and self.section == "hub" and self.hubScreen and self.hubScreen:keypressed(key) then return end
@@ -1776,7 +1819,7 @@ function Sidebar.install(RI)
     end
     if self.sidebarMode and key == "escape" and not (self._rename or self._indexPrompt or self._modConfirm
         or self._modVersions or self._modReleaseNotes or self._findDetails or self._genMenuOpen
-        or self._findSearchFocus) then
+        or self._findSearchFocus or self._hidGames) then -- hide1
       if self:_sbBack() then return end
     end
     -- Enter plays / imports only from a game's own page
@@ -1830,6 +1873,7 @@ function Sidebar.install(RI)
 
   local origUpdate2 = RI.update
   RI.update = function(self, dt, ...)
+    pcall(require("src.import.LauncherHidden").update, self, dt) -- hide1
     self.sidebarMode = options(self).launcherLayout ~= "classic" and options(self).launcherClassic ~= true
     -- the Pokewalker: its screen ticks while open; otherwise the phone's
     -- steps are still collected now and then (WalkerSteps), so a walk's

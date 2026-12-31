@@ -65,6 +65,7 @@ function View.status(row)
   if u then
     parts[#parts + 1] = u.earlier and Strings("Earned earlier") or Strings("Earned %s", View.date(u.t))
     if u.casual then parts[#parts + 1] = Strings("Casual") end
+  elseif row.skip then parts[#parts + 1] = Strings("Done before the reset") -- achsave1
   elseif row.cur then parts[#parts + 1] = ("%d / %d"):format(row.cur, row.want)
   else parts[#parts + 1] = Strings("Not earned yet") end
   if e.bonus then parts[#parts + 1] = Strings("Bonus") end

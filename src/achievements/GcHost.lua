@@ -240,6 +240,9 @@ function M.saveId(game, tid) return tid and (game .. "|" .. tostring(tid)) or ni
 
 M.adapter = {
   saveKey = function(v) return M.saveId(v.game, v.tid) end,
+  saveName = function(v) -- achsave1
+    return v.game == "cplus" and v.slot and ("Slot " .. tostring(v.slot)) or nil
+  end,
   flag = function(v, id)
     if type(id) == "number" then return set(v, id) end
     if v.xd then return xdFlag(v, id) end -- ach4
@@ -302,6 +305,7 @@ function M.fill(v, h, f)
   end
   local okC, card = pcall(function() return require("src.colosseum.field.FieldCard").get(f) end)
   v.tid = okC and card and card.tid or nil
+  v.slot = h.plus and h.plus.slot or nil -- achsave1
   return true
 end
 
@@ -383,7 +387,7 @@ end
 function M.progressText()
   local S = A.session()
   if not (S and A.enabled()) then return "-" end
-  return ("%d/%d"):format(count(S.store.unlocked), #S.list.achievements)
+  return A.count()
 end
 
 function M.setEnabled(on)

@@ -6165,6 +6165,9 @@ function RomImporter:gamepadpressed(_, button)
   -- (sticks and dpad are position-independent) and click on nothing.
   local action = GamepadMap.mapGamepadButton(button)
   do local okD, usedD = pcall(function() return require("src.ui.online.DiscordBadge").gamepadpressed(self, button) end); if okD and usedD then return end end -- discord1: D-pad / A / B in the Discord menu
+  if self._sbMore and require("src.import.LauncherUpright").gamepadpressed(self, button) then return end -- upright1: the More sheet
+  if self._achReset and require("src.achievements.ResetAsk").gamepadpressed(self, button) then return end -- achsave1
+  if self._hidGames and require("src.import.LauncherHidden").gamepadpressed(self, button) then return end -- hide1: the HIDDEN GAMES pop-up
   do local okG, usedG = pcall(function() return require("src.ui.GcSaveUI").gamepadpressed(self, button) end); if okG and usedG then return end end -- gcsave2: the GameCube save import / export modal
   do local okP, usedP = pcall(function() return require("src.ui.colosseum.plus.PlusLauncher").gamepadpressed(self, button) end); if okP and usedP then return end end -- plus: COLOSSEUM+ modal / Y opens it
   if action == "a" then
@@ -6621,6 +6624,8 @@ function RomImporter:draw()
   local fullW, fullH = love.graphics.getDimensions()
   local ox, oy, width, height = SafeArea.rect()
   local s = clamp(height / 768, 0.7, 1.6)
+  self._upright = require("src.import.LauncherUpright").want(self, width, height) -- upright1: a phone held upright (src/import/LauncherUpright)
+  if self._upright then s = require("src.import.LauncherUpright").scale(width, height) end
   local pulse = self.pulse
   self._s = s
 
@@ -6641,7 +6646,7 @@ function RomImporter:draw()
   -- Fonts + size-dependent scenery, rebuilt only when the window / safe
   -- area changes (rotation, resize, inset changes).
   local launcherFont=require("src.translation.Service").launcherFont
-  local fontKey = ("%dx%d@%d,%d"):format(fullW, fullH, ox, oy)..tostring(launcherFont)
+  local fontKey = ("%dx%d@%d,%d/%.3f"):format(fullW, fullH, ox, oy, s)..tostring(launcherFont)
   if self.fontKey ~= fontKey then
     self.fontKey = fontKey
     local function f(px)
@@ -6769,7 +6774,15 @@ function RomImporter:draw()
     sbTopH = self:_sbDrawTopBar(ox, oy, width, s, height)
     pcall(function() require("src.ui.online.DiscordBadge").bar(self, ox, oy, width, sbTopH) end) -- discord1: the Discord chip sits top right of this bar
     local sbW, sbCompact = self:_sbWidth(width, s)
+    if self._upright then -- upright1: the bar along the bottom; the page ends above it
+      sbW = 0
+      local navH = require("src.import.LauncherUpright").barHeight(s)
+      height = height - navH
+      require("src.import.LauncherUpright").drawBar(self, ox, oy + height, width, navH, s, PAL, col)
+      self._sbContentRect = { x = ox, y = oy + sbTopH, w = width, h = height - sbTopH }
+    else
     self:_sbDrawRail(ox, oy + sbTopH, sbW, height - sbTopH, s, sbCompact)
+    end
     appW = math.min(width - sbW, 1440 * s)
     appX = ox + sbW + (width - sbW - appW) / 2
     padH = clamp(appW * 0.03, 12 * s, 26 * s)
@@ -7853,6 +7866,9 @@ function RomImporter:draw()
   end
 
   pcall(function() require("src.ui.colosseum.plus.PlusLauncher").draw(self) end) -- plus: the COLOSSEUM+ slot modal
+  if self._sbMore then pcall(require("src.import.LauncherUpright").draw, self) end -- upright1
+  if self._achReset then pcall(require("src.achievements.ResetAsk").draw, self) end -- achsave1
+  if self._hidGames or self._hidToast then pcall(require("src.import.LauncherHidden").draw, self) end -- hide1
   pcall(function() require("src.ui.GcSaveUI").draw(self) end) -- gcsave2: the GameCube save import / export modal
   pcall(function() require("src.ui.online.DiscordBadge").draw(self) end) -- discord1: Discord chip (top right) + its menu
   -- Gamepad virtual cursor (drawn last so it sits above the CRT overlay).
@@ -7935,6 +7951,9 @@ end
 
 function RomImporter:mousepressed(x, y, button)
   do local okD, usedD = pcall(function() return require("src.ui.online.DiscordBadge").mousepressed(self, x, y, button) end); if okD and usedD then return end end -- discord1: Discord chip / menu
+  if self._sbMore and require("src.import.LauncherUpright").mousepressed(self, x, y, button) then return end -- upright1: the More sheet
+  if self._achReset and require("src.achievements.ResetAsk").mousepressed(self, x, y, button) then return end -- achsave1
+  if self._hidGames and require("src.import.LauncherHidden").mousepressed(self, x, y, button) then return end -- hide1: the HIDDEN GAMES pop-up
   do local okG, usedG = pcall(function() return require("src.ui.GcSaveUI").mousepressed(self, x, y, button) end); if okG and usedG then return end end -- gcsave2: the GameCube save import / export modal
   do local okP, usedP = pcall(function() return require("src.ui.colosseum.plus.PlusLauncher").mousepressed(self, x, y, button) end); if okP and usedP then return end end -- plus: COLOSSEUM+ button / modal
   if self._rename then return end -- the rename modal swallows all clicks
@@ -8557,6 +8576,9 @@ function RomImporter:_glassyButton(x, y, w, h, label, font, enabled)
   label=Strings(label)
   local s = self._s
   local r = 10 * s
+  for _, f in ipairs({ self.hintFont, self.warningFont }) do -- upright1: one line, never wrapped out of the button
+    if font:getWidth(label) > w - 10 * s and f:getHeight() < font:getHeight() then font = f end
+  end
   love.graphics.setFont(font)
   if enabled == false then
     col(PAL.disabled, 0.25)
@@ -8678,14 +8700,18 @@ function RomImporter:_playButton(x, y, w, h, gameName, ready, locked)
     end
     buttonShine(x, y, w, h, r, (pulse % 2.8) / 2.8)
     local label = "Play " .. gameName
-    local tw = self.playFont:getWidth(label)
     local tri = self.playFont:getHeight() * 0.55
+    local playFont = self.playFont -- upright1: a long name in a smaller font, else just "Play"
+    if playFont:getWidth(label) + tri + 36 * s > w then playFont = self.stateFont or playFont end
+    if playFont:getWidth(label) + tri + 36 * s > w then label, playFont = Strings("Play"), self.playFont end
+    love.graphics.setFont(playFont)
+    local tw = playFont:getWidth(label)
     local groupW = tri + 12 * s + tw
     local gx = x + (w - groupW) / 2
     local gy = y + h / 2
     col(PAL.playInk)
     love.graphics.polygon("fill", gx, gy - tri / 2, gx, gy + tri / 2, gx + tri * 0.9, gy)
-    printB(label, gx + tri + 12 * s, y + (h - self.playFont:getHeight()) / 2)
+    printB(label, gx + tri + 12 * s, y + (h - playFont:getHeight()) / 2)
     self.playButtonRect = rect
   else
     col(PAL.disabled, 0.3)
@@ -9246,11 +9272,15 @@ function RomImporter:_drawGamePanel(version, x, y, w, h, paged)
                    or tostring(version)
   local ready = (not locked) and self.ready[version] or false
 
-  -- header: name + status pill
-  love.graphics.setFont(self.gameNameFont)
+  -- header: name + status pill (upright1: the name leaves room for the pill)
+  local pillText = experimental and stage or ready and "GOOD TO GO" or locked and "COMING SOON" or "ROM REQUIRED"
+  local nameRoom, nameFont = w - self.pillFont:getWidth(pillText) - 40 * s, self.gameNameFont
+  for _, f in ipairs({ self.headFont, self.stateFont }) do if nameFont:getWidth(gameName) > nameRoom then nameFont = f end end
+  local shownName = ellipsize(nameFont, gameName, nameRoom)
+  love.graphics.setFont(nameFont)
   col(PAL.ink)
-  printB(gameName, x, y)
-  local nameW = self.gameNameFont:getWidth(gameName)
+  printB(shownName, x, y + (self.gameNameFont:getHeight() - nameFont:getHeight()) / 2)
+  local nameW = nameFont:getWidth(shownName)
   local pill
   -- BETA outranks GOOD TO GO: a finished import does not stop the version
   -- being unproven, and the pill is the one thing read at a glance.
@@ -11085,6 +11115,8 @@ end
 -- global love.wheelmoved in new(); see the chain there).  Clamped to the last
 -- content extent draw computed for that version.
 function RomImporter:wheelmoved(_, dy)
+  if self._achReset or self._sbMore then return end -- achsave1
+  if self._hidGames and require("src.import.LauncherHidden").wheelmoved(self, dy) then return end -- hide1
   local step = 48 * (self._s or 1)
   -- An open modal owns the wheel: the page behind it is not what the player is
   -- looking at, and a long description is the one thing here that needs it.
@@ -11835,12 +11867,14 @@ function RomImporter:_drawModsPanel(x, y, w, h, paged)
   local countX = x + nameW + 14 * s
   love.graphics.print(countText, countX,
     y + (headerH - self.hintFont:getHeight()) / 2)
+  local upright = self._upright -- upright1: the buttons get rows of their own under the heading
 
   local btnLabel = "Import mod .zip"
   local btnH = math.max(38 * s, self.saveBtnFont:getHeight() + 20 * s)
   local btnW = math.min(w * 0.5, self.saveBtnFont:getWidth(btnLabel) + 40 * s)
   local btnX = x + w - btnW
   local btnY = y + (headerH - btnH) / 2
+  if upright then btnW, btnX, btnY = w, x, y + headerH + 10 * s end
   self.modImportRect =
     self:_glassyButton(btnX, btnY, btnW, btnH, btnLabel, self.saveBtnFont, true)
 
@@ -11889,6 +11923,7 @@ function RomImporter:_drawModsPanel(x, y, w, h, paged)
       c.w = self.hintFont:getWidth(c.label) + 24 * s
     end
     local room = btnX - (countX + self.hintFont:getWidth(countText) + bulkGap)
+    if upright then room, bulkY = w + bulkGap * 2, btnY + btnH + 10 * s; headerH = bulkY + bulkH - y end
     local function span(list)
       local total = 0
       for _, c in ipairs(list) do total = total + c.w + bulkGap end
@@ -11905,7 +11940,7 @@ function RomImporter:_drawModsPanel(x, y, w, h, paged)
       for i, c in ipairs(shown) do if i ~= at then kept[#kept + 1] = c end end
       shown = kept
     end
-    local cx2 = btnX - bulkGap
+    local cx2 = upright and x + span(shown) - 2 * bulkGap or btnX - bulkGap
     for i = #shown, 1, -1 do
       local c = shown[i]
       cx2 = cx2 - c.w
@@ -12126,6 +12161,7 @@ function RomImporter:_drawModsPanel(x, y, w, h, paged)
     local genRowW = genW * ModGens.COUNT + genGap * (ModGens.COUNT - 1)
     local clusterW = math.max(chipW, tw, genRowW)
     local leftW = math.max(40 * s, innerW - clusterW - 14 * s)
+    if upright then leftW = innerW end -- upright1: the text takes the card's width, the switch row goes under it
     local descH = 0
     if m.description ~= "" then
       love.graphics.setFont(self.hintFont)
@@ -12133,6 +12169,8 @@ function RomImporter:_drawModsPanel(x, y, w, h, paged)
       descH = math.max(1, #dl) * self.hintFont:getHeight()
     end
     local clusterH = chipH + 6 * s + th + 6 * s + genH
+    local rowH = upright and th + 12 * s or 0
+    if upright then clusterH = 0 end
     local metaH = self.hintFont:getHeight() + 2 * s
     if checkLine then
       metaH = metaH + self.hintFont:getHeight() + 2 * s
@@ -12154,7 +12192,7 @@ function RomImporter:_drawModsPanel(x, y, w, h, paged)
       metaH = metaH + self.hintFont:getHeight() + 2 * s + descH
     end
     local bodyH = math.max(nameH + 4 * s + metaH, clusterH)
-    local cardH = padV * 2 + bodyH + 10 * s + btnH
+    local cardH = padV * 2 + bodyH + rowH + 10 * s + btnH
     layout[i] = { h = cardH, leftW = leftW, clusterW = clusterW,
       genW = genW, genH = genH, genGap = genGap, genRowW = genRowW,
       chipText = chipText, chipW = chipW, delW = delW,
@@ -12264,6 +12302,7 @@ function RomImporter:_drawModsPanel(x, y, w, h, paged)
       local clusterY = cy + padV
       local _, chipColor = modStatusChip(m.status)
       local chipX = clusterX + (L.clusterW - L.chipW) / 2
+      if upright then clusterY = cy + padV + L.bodyH + 12 * s + (th - chipH) / 2; chipX = x + padH end
       col(chipColor, 0.1)
       love.graphics.rectangle("fill", chipX, clusterY, L.chipW, chipH, chipH / 2, chipH / 2)
       love.graphics.setLineWidth(1)
@@ -12277,6 +12316,7 @@ function RomImporter:_drawModsPanel(x, y, w, h, paged)
       -- toggle switch (ON = green gradient + glow, knob right; OFF = gray, left)
       local tx = clusterX + (L.clusterW - tw) / 2
       local ty = clusterY + chipH + 6 * s
+      if upright then tx, ty = x + w - padH - tw, cy + padV + L.bodyH + 12 * s end
       local rr = th / 2
       local trect = { x = tx - 6 * s, y = ty - 6 * s,
         width = tw + 12 * s, height = th + 12 * s, id = m.id }
@@ -12300,6 +12340,7 @@ function RomImporter:_drawModsPanel(x, y, w, h, paged)
       -- readable while the mod is parked.
       local gx2 = clusterX + (L.clusterW - L.genRowW) / 2
       local gy2 = ty + th + 6 * s
+      if upright then gx2, gy2 = x + padH + L.chipW + 12 * s, ty + (th - L.genH) / 2 end
       local gens = m.gens or { true, true, true }
       -- A CHIP THE MOD SAYS IT CANNOT FILL.  `supportedGens` is the manifest's
       -- own claim; a chip outside it is not something the player can usefully
@@ -12746,7 +12787,7 @@ function RomImporter:_drawSettingsPanel(x, y, w, h, paged)
     top = top + math.max(1, #lines) * self.hintFont:getHeight() + 8 * s
   end
 
-  local rowH = 34 * s
+  local rowH = (self._upright and 42 or 34) * s -- upright1: a thumb's height
   local cy = top
   for _, entry in ipairs(entries) do
     if entry.kind == "section" then

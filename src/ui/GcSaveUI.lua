@@ -603,7 +603,10 @@ function M.draw(imp)
   g.setColor(0.8, 0.85, 1, 1)
   g.printf(sub, px + 16 * s, y, pw - 32 * s, "center")
   y = y + subH + 14 * s
+  m.guard = m.state == "confirm" or m.state == "overwrite"
   m.rects = {}
+  for i = 1, #rows do m.rects[i] = { x = px + 20 * s, y = y + (i - 1) * (rowH + 8 * s), width = pw - 40 * s, height = rowH } end
+  require("src.import.PopupPointer").follow(imp, m, m.state) -- ptr1
   for i, r in ipairs(rows) do
     local rect = { x = px + 20 * s, y = y, width = pw - 40 * s, height = rowH }
     m.rects[i] = rect
@@ -612,11 +615,11 @@ function M.draw(imp)
     g.rectangle("fill", rect.x, rect.y, rect.width, rect.height, 10 * s, 10 * s)
     g.setFont(rowF)
     g.setColor(sel and 0.04 or 1, sel and 0.06 or 1, sel and 0.15 or 1, 1)
-    g.print(r.label, rect.x + 16 * s, rect.y + 8 * s)
+    g.print(require("src.achievements.View").fit(rowF, r.label, rect.width - 32 * s), rect.x + 16 * s, rect.y + 8 * s)
     if r.detail then
       g.setFont(hintF)
       g.setColor(sel and 0.08 or 0.75, sel and 0.1 or 0.8, sel and 0.25 or 0.95, 1)
-      g.print(r.detail, rect.x + 16 * s, rect.y + 10 * s + rowF:getHeight())
+      g.print(require("src.achievements.View").fit(hintF, r.detail, rect.width - 32 * s), rect.x + 16 * s, rect.y + 10 * s + rowF:getHeight())
     end
     y = y + rowH + 8 * s
   end

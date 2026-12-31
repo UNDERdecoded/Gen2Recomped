@@ -13,7 +13,15 @@
 --   { format = 1, game = "red",
 --     unlocked = { [key] = { t = os.time, earlier = true?, casual = true?, save = "hash"? } },
 --     counters = { [key] = n },
---     casual   = { ["save hash"] = "imported" } }
+--     casual   = { ["save hash"] = "imported" },
+--     saves    = { [save hash] = { slot = "Slot 1", t = last played, unlocked = {..}, counters = {..},
+--                  resetAt = os.time?, base = true?, skip = { [key] = true }? } },          (achsave1)
+--     resetAt  = os.time? }
+--
+-- PER SAVE (achsave1): `saves` holds what each playthrough earned; `unlocked` stays what the player earned in any of them.
+-- RESET: a reset empties a record (or all of them) and notes when. What that save had already done is not handed back at
+-- the next load: `base` = "look once and only note it", `skip` = what was noted. Two devices' files are merged by time, so
+-- a reset is not undone by the other device's older copy.
 --
 -- Written with SaveSafety.atomicWrite (temp file, read back, .bak kept). An
 -- unreadable file falls back to its .tmp / .bak; one written by a newer
@@ -35,8 +43,9 @@ function Store.path(game) return Store.DIR .. "/" .. game .. ".lua" end
 local function validId(game) return type(game) == "string" and game:match("^[%w_]+$") ~= nil end
 
 function Store.blank(game)
-  return { format = Store.FORMAT, game = game, unlocked = {}, counters = {}, casual = {} }
+  return { format = Store.FORMAT, game = game, unlocked = {}, counters = {}, casual = {}, saves = {} }
 end
+function Store.blankSave() return { unlocked = {}, counters = {}, t = 0 } end
 
 -- bytes -> a clean table, or nil. Every field is checked: the file can come
 -- back from a sync folder.
@@ -47,6 +56,21 @@ function Store.decode(bytes, game)
   if game and t.game ~= game then return nil end
   local out = Store.blank(t.game)
   out.format = tonumber(t.format) or 1
+  out.resetAt = tonumber(t.resetAt)
+  local function text(v) return type(v) == "string" and #v <= 80 and v or nil end
+  for key, r in pairs(type(t.saves) == "table" and t.saves or {}) do -- achsave1
+    if type(key) == "string" and type(r) == "table" then
+      local s = Store.blankSave()
+      s.slot, s.t = text(r.slot), tonumber(r.t) or 0
+      s.resetAt, s.base = tonumber(r.resetAt), r.base == true or nil
+      for k, u in pairs(type(r.unlocked) == "table" and r.unlocked or {}) do
+        if type(k) == "string" and type(u) == "table" then s.unlocked[k] = { t = tonumber(u.t) or 0, earlier = u.earlier == true or nil, casual = u.casual == true or nil } end
+      end
+      for k, n in pairs(type(r.counters) == "table" and r.counters or {}) do if type(k) == "string" and type(n) == "number" and n == n and n >= 0 then s.counters[k] = n end end
+      if type(r.skip) == "table" then s.skip = {}; for k, v in pairs(r.skip) do if type(k) == "string" and v == true then s.skip[k] = true end end end
+      out.saves[key] = s
+    end
+  end
   for k, u in pairs(t.unlocked) do
     if type(k) == "string" and type(u) == "table" then
       out.unlocked[k] = {
@@ -157,12 +181,57 @@ end
 function Store.merge(a, b)
   local out = Store.blank(a.game)
   out.format = math.max(a.format or 1, b.format or 1)
+  -- achsave1: the later reset wins over anything older than it, whichever device holds it
+  local function later(x, y) return x and y and math.max(x, y) or x or y end
+  out.resetAt = later(a.resetAt, b.resetAt)
   for _, s in ipairs({ a, b }) do
-    for k, u in pairs(s.unlocked) do out.unlocked[k] = better(out.unlocked[k], u) end
+    for key, r in pairs(s.saves or {}) do
+      local o = out.saves[key]
+      if not o then o = Store.blankSave(); out.saves[key] = o end
+      if (r.t or 0) >= (o.t or 0) then o.slot, o.t = r.slot or o.slot, r.t or 0 end
+      o.resetAt = later(o.resetAt, r.resetAt)
+    end
+  end
+  local function cut(key) local r = key and out.saves[key]; return math.max(out.resetAt or 0, r and r.resetAt or 0) end
+  for _, s in ipairs({ a, b }) do
+    for key, r in pairs(s.saves or {}) do
+      local o, from = out.saves[key], cut(key)
+      for k, u in pairs(r.unlocked) do if (u.t or 0) >= from then o.unlocked[k] = better(o.unlocked[k], u) end end
+      if math.max(s.resetAt or 0, r.resetAt or 0) >= from then -- this side knows of the reset: its counts and notes are good
+        for k, n in pairs(r.counters) do o.counters[k] = math.max(o.counters[k] or 0, n) end
+        for k in pairs(r.skip or {}) do o.skip = o.skip or {}; o.skip[k] = true end
+        if r.base and not next(r.unlocked) and o.base ~= false then o.base = true elseif not r.base then o.base = false end
+      end
+    end
+  end
+  for _, o in pairs(out.saves) do o.base = o.base or nil end
+  for _, s in ipairs({ a, b }) do
+    for k, u in pairs(s.unlocked) do if (u.t or 0) >= cut(u.save) then out.unlocked[k] = better(out.unlocked[k], u) end end
     for k, n in pairs(s.counters) do out.counters[k] = math.max(out.counters[k] or 0, n) end
     for k, w in pairs(s.casual) do out.casual[k] = out.casual[k] or w end
   end
   return out
+end
+
+-- achsave1: RESET one save's record (key), or everything this game has (key = nil). Returns the changed table (not written)
+function Store.reset(t, key, now)
+  now = now or os.time()
+  local function wipe(r) r.unlocked, r.counters, r.skip, r.resetAt, r.base = {}, {}, nil, now, true end
+  if not key then
+    for _, r in pairs(t.saves) do wipe(r) end
+    t.unlocked, t.counters, t.resetAt = {}, {}, now
+    return t
+  end
+  local r = t.saves[key]
+  if not r then return t end
+  local had = r.unlocked
+  wipe(r)
+  for k in pairs(had) do -- the game's own list keeps what another save has earned too
+    local other, from
+    for id, o in pairs(t.saves) do if o.unlocked[k] and (not other or (o.unlocked[k].t or 0) < (other.t or 0)) then other, from = o.unlocked[k], id end end
+    t.unlocked[k] = other and { t = other.t, earlier = other.earlier, casual = other.casual, save = from } or nil
+  end
+  return t
 end
 
 -- CloudSync.syncVersions: the same file in the cloud store, merged both ways
@@ -172,7 +241,7 @@ function Store.syncCloud(store, game)
   local mine = Store.load(game)
   local theirs = Store.decode(store.read(rel), game)
   local both = theirs and Store.merge(mine, theirs) or mine
-  if next(both.unlocked) == nil and next(both.casual) == nil then return end
+  if next(both.unlocked) == nil and next(both.casual) == nil and next(both.saves) == nil and not both.resetAt then return end
   local bytes = SaveSerializer.encode(both)
   if bytes ~= SaveSerializer.encode(mine) then Store.save(both) end
   if not theirs or bytes ~= SaveSerializer.encode(theirs) then store.write(rel, bytes) end

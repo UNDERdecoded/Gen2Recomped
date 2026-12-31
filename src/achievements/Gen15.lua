@@ -52,6 +52,10 @@ end
 
 M.adapter = {
   saveKey = id,
+  saveName = function(s) -- achsave1: what the launcher calls this playthrough
+    local slot = require("src.core.SaveData").activeSlot(s.version)
+    return slot and (slot:gsub("^slot(%d+)$", "Slot %1")) or nil
+  end,
   flag = function(s, name) return s.flags ~= nil and s.flags[name] == true end,
   badge = function(s, b) return require("src.inventory.Badges").has(s, { id = b }) end,
   badges = function(s) return require("src.inventory.Badges").count(running and running.data, s, s.version) or 0 end, -- ach2: Gen 3-5 sets are in the data
@@ -119,6 +123,20 @@ function M.setEnabled(game, on)
   elseif not A.session() and begin(game) then subscribe(game); A.saveLoaded() end
 end
 
+-- achsave1: the playthroughs in this game's save slots: { [record key] = the player's name } (read from the saves when asked)
+function M.slotNames(version)
+  local out, SD = {}, require("src.core.SaveData")
+  local ok, rows = pcall(SD.listSlots, version)
+  for _, r in ipairs(ok and type(rows) == "table" and rows or {}) do
+    local okS, s = pcall(SD.readSlot, version, r.id)
+    if okS and type(s) == "table" and type(s.player) == "table" then
+      s.version = s.version or version
+      out[A.hash(id(s))] = tostring(s.player.name or "")
+    end
+  end
+  return out
+end
+
 -- a save table changed outside the game (editor, imported .sav): casual from now on
 function M.markSave(game, save, reason)
   return A.markSave(game, id(save), reason)
@@ -148,7 +166,7 @@ function M.optionRows(game)
       value = function()
         local S = A.session()
         if not (S and A.enabled()) then return "-" end
-        return ("%d/%d"):format(count(S.store.unlocked), #S.list.achievements)
+        return A.count()
       end,
       step = function() return false end,
       activate = function(g) pcall(M.openList, g) end },

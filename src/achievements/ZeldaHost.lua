@@ -79,6 +79,7 @@ M.VALUES = {
 M.adapter = {
   -- the same file whatever the player renames: the game, the slot, the file's name
   saveKey = function(v) return v.game .. "|" .. tostring(v.slot) .. "|" .. tostring(v.name) end,
+  saveName = function(v) return v.slot and ("File " .. tostring(v.slot)) or nil end, -- achsave1
   flag = function(v, id)
     if type(id) == "number" then
       local g
@@ -194,7 +195,7 @@ function M.rows(rows)
   rows[#rows + 1] = { id = "ach", label = "ACHIEVEMENTS", value = A.enabled() and "ON" or "OFF" }
   local S = A.session()
   if S and A.enabled() then
-    rows[#rows + 1] = { id = "achList", label = "ACHIEVEMENT LIST", value = ("%d/%d"):format(set(S.store.unlocked), #S.list.achievements) }
+    rows[#rows + 1] = { id = "achList", label = "ACHIEVEMENT LIST", value = A.count() }
   end
 end
 
