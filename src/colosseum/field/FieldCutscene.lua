@@ -554,13 +554,19 @@ function C:moveActor(a, dt)
     if a.role == "walk" or a.role == "run" then a:setRole("idle") end
     return
   end
-  if C.bits53 then C.bits53(self, a) end -- r53: the walker's +0x24 bits 0x100 walls / 0x200 floor / 0x400 characters (field/Bits53)
+  -- hold76xd: Colosseum's walker rules (Bits53's circles, Stall63, Heading64) are switched on for good by the first
+  -- Colosseum / Heart of Orre room; XD played after it in the same launcher session took them too, and its scenes jammed at
+  -- doors (a fresh XD session never had them). XD has its own nets (Xd10Field / Xd20Story); its 35.58 / 35.59 are natives
+  -- 76 / 77 (flags 0x100 / 0x400 off / back, 0x80298F80): a held actor passes the walls
+  local xd = self.f and self.f.index and self.f.index.game == "xd"
+  if xd then a.noWalls53, a.noFloor53, a.noChars53 = a.hold22 and true or nil, nil, true end
+  if C.bits53 and not xd then C.bits53(self, a) end -- r53: the walker's +0x24 bits 0x100 walls / 0x200 floor / 0x400 characters (field/Bits53)
   local k = a.speedK or 1
   local role = k >= 1.5 and "run" or "walk"
   local code44 = C.speed44 and C.speed44(a, k) -- round 44: speed + clip from the game's code (field/Path44)
   if code44 then role = code44.role end
   if a.role ~= "script" or not a.oneShot then
-    local shown = C.stallRole63 and C.stallRole63(a, role) or role -- story63: a held walker shows the idle clip (field/Stall63)
+    local shown = C.stallRole63 and not xd and C.stallRole63(a, role) or role -- story63: a held walker shows the idle clip (field/Stall63)
     if a.role ~= shown then a.role = nil; a:setRole(shown) end
   end
   local speed = (a.clipIx and Actor.clipSpeed(a.m, a.clipIx) or Actor.DEFAULT_SPEED[role] or 30)
@@ -570,7 +576,7 @@ function C:moveActor(a, dt)
   local d = math.sqrt(dx * dx + dz * dz)
   local stepLen = speed * dt
   local h64x, h64z, h64w -- story64: a native-61 walk steps along its start yaw (field/Heading64)
-  if C.heading64 and a.move then h64x, h64z, h64w = C.heading64.dir(a) end
+  if C.heading64 and not xd and a.move then h64x, h64z, h64w = C.heading64.dir(a) end
   if d > 1e-3 then
     local want = h64w or math.deg(math.atan2(dx, dz)) -- story64: + the walk's yaw
     if not a.turnTo and not (a.move and a.move.keepFacing63) then -- story63: + a native-61 mode-0 walk does not turn
@@ -615,7 +621,7 @@ function C:moveActor(a, dt)
     if coll and not a.noWalls and not a.noWalls53 and C.WALK_WALLS and not through2 then -- r53: + bit 0x100 clear = no walls
       local px, pz = coll:pushWalls(nx, a.y, nz, a.radius or 4, a.height or 17)
       local ex, ez = tgt.x - px, tgt.z - pz
-      if not (C.stall63 and a.move) and math.sqrt(ex * ex + ez * ez) > d - stepLen * 0.25 then -- story63: a native-61 walk (a.move) takes the game's rule instead (paths: no counter in 0x8018524C)
+      if not (C.stall63 and a.move and not xd) and math.sqrt(ex * ex + ez * ez) > d - stepLen * 0.25 then -- story63: a native-61 walk (a.move) takes the game's rule instead (paths: no counter in 0x8018524C)
         a.stallT = (a.stallT or 0) + dt
         -- cpflow2 (RECONSTRUCTED): a scripted PATH (74) held by a wall ran in place with its run clip, then popped to the
         -- point after C.STALL s (Pyrite building 4F fn 9: the two hunters at the secret stair, collision object 5 -
@@ -651,7 +657,7 @@ function C:moveActor(a, dt)
     if h64x and C.heading64.after(self, a, tgt, d) then -- story64: farther than before the step -> on the target, the walk ends (0x80185B2C)
       a.move = nil
       if not a.path then a.role = nil; a:setRole("idle") end
-    elseif C.stall63 and a.move and C.stall63(self, a, ox63, oy63, oz63, tgt, dt) then -- story63: held > 60 frames -> placed at the target, the walk ends (0x801858C4)
+    elseif C.stall63 and a.move and not xd and C.stall63(self, a, ox63, oy63, oz63, tgt, dt) then -- story63: held > 60 frames -> placed at the target, the walk ends (0x801858C4)
       if a.move then a.move = nil elseif a.path then a.pathIx = a.pathIx + 1; if a.pathIx > #a.path then a.path = nil end end
       if not a.move and not a.path then a.role = nil; a:setRole("idle") end
     end

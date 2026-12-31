@@ -7,8 +7,8 @@
   - Everything below the line NOT IN THIS RELEASE waits until it is moved above it.
 -->
 
-## Colosseum and Heart of Orre
+## XD: Gale of Darkness
 
-- Fixed: people in story scenes could block each other at a door and walk on the spot, freezing the scene for up to a minute. It was easy to see in the mayor's house in Phenac City, before Folly speaks. The cause affected scenes in 29 places.
+- Fixed: if you played Colosseum or Heart of Orre and then started XD without closing the launcher, people in XD's scenes could block each other and freeze the scene for a while.
 
 <!-- NOT IN THIS RELEASE -->
