@@ -360,6 +360,29 @@ function M.hills(cfg, W, H, metaAt)
   return h, kind
 end
 
+-- THE ROCK OF EACH SHEET.  Both outdoor primaries draw the same mountains with their own numbers, and some secondaries add a rock of their own:
+-- `flat` = rock that is no line (level with what it touches), `soft` = snow that may also lie on the plain ground, `top` = the flat rock of a
+-- family (a line tile's own number tells which), `step` / `railL` / `railR` = the stone flights, `face` = plain rock for a flight's cheeks.
+local rockMemo = {}
+local function rockSheet(map)
+  local id = tostring(map.tileset and map.tileset.id)
+  if rockMemo[id] then return rockMemo[id] end
+  local new, sec = id:find("TILESET_08C7BF4", 1, true) ~= nil, id:match("_(%x+)$")
+  local r = new and { flat = { 14, 31 }, face = 14, step = { 233 }, railL = { 232 }, railR = { 234 } }
+                or { flat = { 321, 77, 729 }, face = 321, step = { 308 }, railL = { 307 }, railR = { 309 } }
+  local own = sec == "02D4D94" and 827 or new and (sec == "02D4B6C" and 739 or sec == "02D4E24" and 671) or nil
+  local function add(k, l) for _, v in ipairs(l) do r[k][#r[k] + 1] = v end end
+  r.soft = {}
+  if sec == "02D4D94" then add("flat", new and { 827, 846, 871, 875, 879 } or { 827, 846 }); add("step", { 851 }); add("railL", { 850 }); add("railR", { 852 })
+  elseif new and sec == "02D4B6C" then add("flat", { 739, 735 }); add("railL", { 760 }); add("railR", { 761 })
+  elseif new and sec == "02D4E24" then r.soft = { 671, 672, 673, 680, 681, 690, 704, 759, 810, 811 }; add("flat", r.soft) end
+  for _, k in ipairs({ "flat", "soft", "step", "railL", "railR" }) do r[k] = asSet(r[k]) end
+  r.outdoor = new or id:find("TILESET_02D4A94", 1, true) ~= nil
+  r.topOf = function(mt) if (mt or 0) < 640 then return r.face end; return own end
+  rockMemo[id] = r
+  return r
+end
+
 --- `S`, `map`, the build's 8px-tile range, and the phase ("claim" | "stand").
 --- `ctx` carries the Structures helpers this module may not reach itself:
 ---   keyOf(tx, ty), geom = { perRow, atlasW, atlasH }, metaAt(cx, cy),
@@ -413,12 +436,41 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
     end
     local placed = M.find(list, metaAt, cx0, cx1, cy0, cy1)
     placed = M.releaseEdited(placed, map.def)
+    -- NO ROCK HIDES A FOOTBRIDGE.  A cliff that falls away under a deck was read as one that climbs in front of it, and stood 48 high
+    -- between the eye and whoever crossed (Rind Island's nest).  In the later maps' sheet it lies level, the plank ends with it.
+    local elev = map.def.elevationCells
+    if elev and tostring(map.tileset and map.tileset.id):find("TILESET_08C7BF4", 1, true) then
+      local W, H, coll = map.def.width, map.def.height, map.def.collisionCells or {}
+      local ROCK, taken = asSet({ 506, 778, 15, 14, 13, 22, 21, 23, 293 }), {}
+      for _, p in ipairs(placed) do for _, c in ipairs(p.cells) do taken[c[2] * 8192 + c[1]] = true end end
+      local pat = { name = "deckrock", flat = true, shut = true }
+      for i = 1, W * H do
+        local m = elev[i] == 4 and coll[i] == 0 and ctx.metaAt((i - 1) % W, math.floor((i - 1) / W))
+        if m == 504 or m == 505 then
+          for j = #placed, 1, -1 do local p = placed[j]      -- (the mountain rule gives those cells up)
+            if p.pattern.mass and #p.cells == 1 and p.ax == (i - 1) % W and p.ay > math.floor((i - 1) / W) then
+              local free = true
+              for y = math.floor((i - 1) / W) + 1, p.ay do free = free and coll[y * W + p.ax + 1] ~= 0 and ROCK[ctx.metaAt(p.ax, y)] end
+              if free then taken[p.ay * 8192 + p.ax] = nil; table.remove(placed, j) end
+            end
+          end      -- (planks: a plateau of rock has the same level number)
+          local x, y = (i - 1) % W, math.floor((i - 1) / W) + 1
+          while y < H and coll[y * W + x + 1] ~= 0 and ROCK[ctx.metaAt(x, y)] and not taken[y * 8192 + x] do
+            taken[y * 8192 + x] = true
+            placed[#placed + 1] = { pattern = pat, ax = x, ay = y, ox = x, oy = y, cells = { { x, y } } }
+            y = y + 1
+          end
+        end
+      end
+    end
     -- `upright` patterns (a flower bed the volume pass stood up as a wall): kept only
     -- where the cell was really built upright; a flat flower bed is left alone
     do
       local kept = {}
       for _, p in ipairs(placed) do
         local keep = true
+        -- (`rows`: only on that map, and only from that row down)
+        if p.pattern.rows and p.ay < (p.pattern.rows[tostring(map.id)] or math.huge) then goto next end
         if p.pattern.upright then
           local sh = S.shapeAt[keyOf(p.ax * 2, p.ay * 2)]
           if p.pattern.shut then
@@ -523,6 +575,7 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
           S.setpieces[#S.setpieces + 1] = { model = m, name = p.pattern.name,
                                             ox = p.ox, oy = p.oy, walk = p.pattern.walk, upper = p.pattern.upper,
                                             ring = not inBody }
+          p.sp = S.setpieces[#S.setpieces]
           if inBody then body = body + 1 else ring = ring + 1 end
         end
       end
@@ -563,6 +616,44 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
     -- a map with none of the primary's plain ground on it at all (an island of conifers on sand, Orange's shores) still
     -- grows its trees on meadow: the first id of the list.  Without it the cells had no floor and the sky showed through.
     local meadow = not mapGround and floorFirst
+    -- A BOULDER, A STALAGMITE OR A CRYSTAL ON TOP OF A CAVE'S ROCK (the group it lies in is shut in by rock on every side): its cells are
+    -- rock like the rest, and it stands on that. Claimed like one on the floor it became a pit in the rock with the thing at the bottom.
+    if not S.outdoor then
+      local ON_ROCK = { boulder = true, stalagmite = true, crystal = true }
+      local rockAt = {}
+      for _, p in ipairs(accepted) do if ON_ROCK[p.pattern.name] and p.sp then for _, c in ipairs(p.cells) do rockAt[c[2] * 8192 + c[1]] = p end end end
+      local coll, seen = map.def.collisionCells or {}, {}
+      for k0 in pairs(rockAt) do if not seen[k0] then
+        local group, shut, from, i = { k0 }, true, nil, 1
+        seen[k0] = true
+        local function join(nk) if not seen[nk] then seen[nk] = true; group[#group + 1] = nk end end
+        while group[i] do
+          local x, y = group[i] % 8192, math.floor(group[i] / 8192)
+          for _, c in ipairs(rockAt[group[i]].cells) do join(c[2] * 8192 + c[1]) end   -- (a thing of several cells goes up whole)
+          for _, d in ipairs(ctx.dirs4) do
+            local nx, ny = x + d[1], y + d[2]
+            local nk, tk = ny * 8192 + nx, keyOf(nx * 2, ny * 2)
+            local beyond = nx < 0 or ny < 0 or nx >= W or ny >= H   -- (the edge of the map says neither yes nor no)
+            if beyond then
+            elseif rockAt[nk] then join(nk)
+            else
+              local ns = S.shapeAt[tk]
+              if coll[ny * W + nx + 1] == 0 or S.setpiece[tk] or not ns or ns.flat or ns.class == "void" or ns.class == "water" then shut = false
+              elseif not from or ny * 8192 + nx < from[2] * 8192 + from[1] then from = { nx, ny } end   -- (the same cell every time, whatever order pairs() gives)
+            end
+          end
+          i = i + 1
+        end
+        if shut and from then for _, k in ipairs(group) do
+          local x, y, p = k % 8192, math.floor(k / 8192), rockAt[k]
+          for dy = 0, 1 do for dx = 0, 1 do
+            local tk, nk = keyOf(x * 2 + dx, y * 2 + dy), keyOf(from[1] * 2 + dx, from[2] * 2 + dy)
+            S.shapeAt[tk], S.tileAt[tk], S.skip[tk], S.ground[tk], S.setpiece[tk] = S.shapeAt[nk], S.tileAt[nk], nil, nil, nil
+          end end
+          p.sp.onRock, p.onRock = from, true
+        end end
+      end end
+    end
     for _, p in ipairs(accepted) do
       -- a pattern may say its floor is whatever lies beside it (`anyFloor`: a
       -- boulder on sand): then the vote counts every flat ground tile (the meadow
@@ -585,7 +676,7 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
           end
         end end end
       end
-      for _, c in ipairs(p.cells) do
+      for _, c in ipairs(p.onRock and {} or p.cells) do
         -- the paling's vote: the commonest flat tile within three tiles
         local votes, best, bestN = {}, nil, 0
         for r = 1, 3 do
@@ -626,7 +717,7 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
         -- (painted as ground they stood as a square plinth of still water).
         local wt, ws
         if p.pattern.water then
-          for r = 1, 6 do
+          for r = 1, p.pattern.water == "deep" and 48 or 6 do
             for _, dd in ipairs(ctx.dirs4) do
               local nk = keyOf(c[1] * 2 + dd[1] * r, c[2] * 2 + dd[2] * r)
               local ns = S.shapeAt[nk]
@@ -635,12 +726,21 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
           end
         end
         -- LAVA AND ITS LIKE (`flat`): blocked ground the volume pass would raise into a wall. It keeps its own picture and lies level.
+        -- (`level`: people walk that high over it, on the model itself: the liner's deck over the sea)
+        if p.pattern.level then S.walkAt = S.walkAt or {}; S.walkAt[c[2] * 8192 + c[1]] = { flat = p.pattern.level } end
         if p.pattern.shut then S.arShut = S.arShut or {}; S.arShut[#S.arShut + 1] = c end
         if p.pattern.name == "matfoot" then
           S.arMat = S.arMat or {}
           for d = 0, 3 do S.arMat[keyOf(c[1] * 2 + d % 2, c[2] * 2 + math.floor(d / 2))] = true end
         end
-        if p.pattern.flat then
+        -- (`under`: what the thing is drawn in front of keeps standing, in its own clean picture: a plant before a machine)
+        local under = p.pattern.under and p.pattern.under[ctx.metaAt(c[1], c[2])]
+        if under then
+          for dy = 0, 1 do for dx = 0, 1 do
+            local tk = keyOf(c[1] * 2 + dx, c[2] * 2 + dy)
+            S.tileAt[tk], S.skip[tk], S.ground[tk] = under * 4 + dy * 2 + dx, nil, nil
+          end end
+        elseif p.pattern.flat then
           local fs
           -- (`flat = "water"`: it lies in the water round it, at the water's own level)
           local wet = p.pattern.flat == "water"
@@ -705,6 +805,17 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
               end
             end
             if type(home) == "table" then home = home[ctx.metaAt(c[1], c[2])] end
+            -- (`home = "walk"`: the nearest floor one walks on, for a table many cells wide)
+            if home == "walk" then
+              home = nil
+              for r = 1, 8 do
+                for _, dd in ipairs(ctx.dirs4) do
+                  local x, y = c[1] + dd[1] * r, c[2] + dd[2] * r; local ns = S.shapeAt[keyOf(x * 2, y * 2)]
+                  if not home and x >= 0 and y >= 0 and x < W and y < H and map:isWalkableCell(x, y) and ns and ns.flat and ns.class == "ground" and not S.setpiece[keyOf(x * 2, y * 2)] then home = ctx.metaAt(x, y) end
+                end
+                if home then break end
+              end
+            end
             home = home and home * 4 + dy * 2 + dx
             S.ground[tk] = home or best or (meadow and meadow * 4 + dy * 2 + dx) or S.ground[tk] or false
           end
@@ -794,7 +905,9 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
   if S.bankCells and next(S.bankCells) then
     local STEP, TOP = 16, 104
     local W, H, coll = map.def.width, map.def.height, map.def.collisionCells or {}
-    local FLAT = asSet({ 321, 77, 729 })
+    local SHEET = rockSheet(map)
+    local FLAT = SHEET.flat
+    local function isStep(id) return id and (SHEET.step[id] or SHEET.railL[id] or SHEET.railR[id]) and true or false end
     local floorMemo = {}
     S.arFloor = function(x, y)      -- the floor at a cell that is no rock: its own, or that of the nearest cell one can walk on
       x, y = math.max(0, math.min(W - 1, x)), math.max(0, math.min(H - 1, y))
@@ -825,7 +938,7 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
       if not (c and c.mesa) or c.low or c.steps then return false end
       -- (a landing one row deep, a flight above it and a flight below it, is a terrace as well)
       local up, dn = ctx.metaAt(x, y - 1), ctx.metaAt(x, y + 1)
-      if c.mt == 321 and up and dn and up >= 307 and up <= 309 and dn >= 307 and dn <= 309 then return true end
+      if c.mt == SHEET.topOf(c.mt) and isStep(up) and isStep(dn) then return true end
       if c.mouth then return true end
       -- (part of the mountain wherever a block of two by two cells of rock has it in it; rock off the map is the edge cell beside it)
       local function rock(ax, ay)
@@ -855,7 +968,7 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
           local x, y = k % 8192, math.floor(k / 8192)
           for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }) do
             local b = S.bankCells[(y + d[2]) * 8192 + x + d[1]]
-            if b and b.mesa and not b.low and ctx.metaAt(x + d[1], y + d[2]) == 321 then rim[#rim + 1] = c; break end
+            if b and b.mesa and not b.low and b.mt == SHEET.topOf(b.mt) and ctx.metaAt(x + d[1], y + d[2]) == b.mt then rim[#rim + 1] = c; break end
           end
         end
       end
@@ -891,8 +1004,10 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
         local nx, ny = x + dx, y + dy
         local id = ctx.metaAt(nx, ny)
         -- (a flight of steps in the rock is no floor the mountain rises from)
-        local stepped = id and id >= 307 and id <= 309 and S.setpiece[keyOf(nx * 2, ny * 2)]
-        if nx >= 0 and ny >= 0 and nx < W and ny < H and not mass[ny * 8192 + nx] and not stepped then put(x, y, S.arFloor(nx, ny) + S.bankCells[k].mesa) end
+        local stepped = isStep(id) and S.setpiece[keyOf(nx * 2, ny * 2)]
+        if nx >= 0 and ny >= 0 and nx < W and ny < H and not mass[ny * 8192 + nx] and not stepped then
+          put(x, y, S.arFloor(nx, ny) + (SHEET.soft[S.bankCells[k].mt] and 0 or S.bankCells[k].mesa))
+        end
       end end
     end
     for b = 0, math.ceil(TOP / 8) do
@@ -920,17 +1035,28 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
       for sy = -1, 1, 2 do for sx = -1, 1, 2 do held = math.max(held, math.min(own, hz(x + sx, y), hz(x, y + sy), hz(x + sx, y + sy))) end end
       S.bankCells[k].z = math.min(own, held > 0 and held + 8 or own)
     end
+    -- THE SUMMIT IS PLAIN ROCK.  Past the greatest height the lines that are still drawn step no further, and their art lay on the level
+    -- top as a floor of long planks.
+    for k in pairs(mass) do
+      local c, x, y = S.bankCells[k], k % 8192, math.floor(k / 8192)
+      if c.z == TOP and not c.mouth and not FLAT[c.mt] then
+        local level = true
+        for dy = -1, 1 do for dx = -1, 1 do if hz(x + dx, y + dy) < TOP then level = false end end end
+        if level then c.mt = SHEET.topOf(c.mt) or c.mt end
+      end
+    end
   end
   -- STONE STEPS ON A HILL (rail, step, rail).  They stand at the level of the floor they lead to, and where that is one level below and
   -- another above they climb from the one to the other as the caves' flights do.  A flight in the rock found no plain ground beside it and
   -- stood at 0, at the bottom of a shaft in the hillside, or level at the top of a wall.
   -- (every flight of the drawing, two to four steps wide, with or without its rails)
-  if S.bankCells and next(S.bankCells) and tostring(map.tileset and map.tileset.id):find("TILESET_02D4A94", 1, true) then
+  if S.bankCells and next(S.bankCells) and rockSheet(map).outdoor then
     local W, H, coll = map.def.width, map.def.height, map.def.collisionCells or {}
+    local SHEET = rockSheet(map)
     local function run(x, y)          -- the steps' run beginning here: its last cell, or nil
-      if y < 0 or y >= H or ctx.metaAt(x, y) ~= 308 or (x > 0 and ctx.metaAt(x - 1, y) == 308) then return nil end
+      if y < 0 or y >= H or not SHEET.step[ctx.metaAt(x, y) or -1] or (x > 0 and SHEET.step[ctx.metaAt(x - 1, y) or -1]) then return nil end
       local x1 = x
-      while x1 + 1 < W and ctx.metaAt(x1 + 1, y) == 308 do x1 = x1 + 1 end
+      while x1 + 1 < W and SHEET.step[ctx.metaAt(x1 + 1, y) or -1] do x1 = x1 + 1 end
       return x1
     end
     local gone = {}
@@ -960,8 +1086,8 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
         n, st = n or st, st or n
         if n and math.max(n, st) > 0.5 then
           for y = y0, y1 do
-            local a = ctx.metaAt(x0 - 1, y) == 307 and x0 - 1 or x0
-            local b = ctx.metaAt(x1 + 1, y) == 309 and x1 + 1 or x1
+            local a = SHEET.railL[ctx.metaAt(x0 - 1, y) or -1] and x0 - 1 or x0
+            local b = SHEET.railR[ctx.metaAt(x1 + 1, y) or -1] and x1 + 1 or x1
             for x = a, b do
               gone[y * 8192 + x] = true
               S.bankCells[y * 8192 + x] = { mt = ctx.metaAt(x, y), lift = 0, name = "stairs", steps = "ns", ends = { n, st } }
@@ -1058,6 +1184,10 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
       if sy < 0 and sy + fh > 0 then sy = -fh end
       if sy < mh and sy + fh > mh and sy >= mh - fh then sy = mh end
       wx, wz = sx * 16, sy * 16
+    end
+    if sp.onRock and ctx.topAt then
+      local okT, h = pcall(ctx.topAt, sp.ox * 2, sp.oy * 2)
+      base = okT and tonumber(h) or base
     end
     sp.wx, sp.wz, sp.base = wx, wz, base -- where it finally stands (BattleArena keeps the battle lens out of it)
   end
@@ -1260,7 +1390,7 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
           if side and not side.steps and side.z and not side.low then
             local X = sgn < 0 and wx or wx + 16
             local foot = math.min(h0, h1) - 4
-            local face = cell.hill and side.mt or 321      -- (plain rock: the edge tiles have grass in their corners)
+            local face = cell.hill and side.mt or rockSheet(map).topOf(side.mt) or side.mt      -- (plain rock: the edge tiles have grass in their corners)
             for t = 0, 1 do
               local y0, y1 = side.z, (cy == b and t == 1) and h1 or side.z
               local ua, va = uvOf(face, t * 8, 1, t, 0)
@@ -1556,7 +1686,7 @@ function M.build(S, map, x0, x1, y0, y1, phase, ctx)
             local nb = S.bankCells[nk]
             if nb and nb.z and not nb.low and not nb.side and nb.z > math.min(at(X0), at(X1)) + 0.5 then
               -- (cut into a mountain: rock from the treads up to the terrace beside it)
-              local function rock(px, v) local u, w = uvOf(321, px - cx * 16, v, qx, 0); return { u, w } end
+              local function rock(px, v) local u, w = uvOf(rockSheet(map).face, px - cx * 16, v, qx, 0); return { u, w } end
               local c = { { X0, at(X0), z }, { X1, at(X1), z }, { X1, nb.z, z }, { X0, nb.z, z } }
               local w = { rock(X0, 8), rock(X1, 8), rock(X1, 0), rock(X0, 0) }
               put(c, w, 0.75); put({ c[4], c[3], c[2], c[1] }, { w[4], w[3], w[2], w[1] }, 0.75)
@@ -2020,8 +2150,9 @@ function M.interior(S, map, x0, x1, y0, y1, phase, ctx)
     for _, w in ipairs(plan.walls) do w.h = runWin[w.a .. ":" .. w.wl] and WALL_H_WIN or WALL_H end
     -- a front block stands from the first art row that is not the wall drawn
     -- behind it (compared with the nearest pure back_wall cell on the same row)
+    -- (12 cells each way: Trovita's library is 22 wide, a row of bookcases with bare wall only at its ends)
     local function refWall(cx, cy)
-      for d = 1, 6 do
+      for d = 1, 12 do
         for _, x in ipairs({ cx - d, cx + d }) do
           if kindAt(x, cy) == "back_wall" then return x end
         end

@@ -69,6 +69,9 @@ M.list = {
   { name = 'b_silph', secondary = '02D4B9C', home = 1, rowHome = true, win = silph(6) },
   { name = 'b_silph2', secondary = '02D4B9C', home = 1, win = { { 792, 800, 808, 816, 826, 825, 824 }, { 827, 722, 723, 724, 725, 726, 828 }, { 728, 730, 723, 724, 725, 734, 735 }, { 736, 738, 739, 740, 741, 742, 743 },
       { 744, 746, 747, 748, 749, 750, 751 }, { 752, 754, 755, 756, 757, 757, 759 }, { 760, 762, 763, 764, 765, 766, 767 }, { 768, 770, 771, 8, 771, 773, 775 } } },
+  -- (Shangjuan Island's, standing on open grass; one of them has a door.  New ones go last: building_edges.lua counts places in this list)
+  { name = 'b_purple', secondary = '02D4B0C', home = 2, win = { { 851, 852, 852, 853 }, { 649, 650, 650, 651 }, { 657, 658, 659, 660 }, { 823, 666, 667, 831 } } },
+  { name = 'b_purple_door', secondary = '02D4B0C', home = 2, win = { { 851, 852, 852, 853 }, { 649, 650, 650, 651 }, { 657, 658, 659, 660 }, { 823, 214, 667, 831 } } },
 }
 
 function M.build(E)
@@ -195,12 +198,12 @@ function M.build(E)
     sheet4(m, D(x0 + w, z1 - w), D(x1 - w, z1 - w), D(x1 - w, z0 + w), D(x0 + w, z0 + w))
     for k = 1, 4 do local a, b = i[k], i[k % 4 + 1]; both(m, a, b, { b[1], Y - 4, b[3], b[4], b[5] }); both(m, a, { b[1], Y - 4, b[3], b[4], b[5] }, { a[1], Y - 4, a[3], a[4], a[5] }) end
   end
-  B.b_purple = function()
-    local m = start('b_purple', 'purple house')
+  for _, name in ipairs({ 'b_purple', 'b_purple_door' }) do B[name] = function()
+    local m = start(name, 'purple house')
     walls(m, 2, 62, 6, 50, 0, 20, 0, { 2, 62, 48, 63 }, { 13, 28, 48.5, 63 })
     decked(m, 0.5, 63.5, 4, 53, 19, 9, plan(4, 53, 3, 41, 2, 62), { 42, 47.5 }, { 8, 55, 14, 33 }, 7)
     return m
-  end
+  end end
   for n = 1, 3 do
     local name = 'b_saffron' .. n
     B[name] = function()

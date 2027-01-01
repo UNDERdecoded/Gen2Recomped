@@ -1878,6 +1878,11 @@ function OverworldState:setMap(mapId, x, y, facing, opts)
     local ps = Game.save and Game.save.player
     if ps and ps.surfing ~= nil then
       self.player.surfing = ps.surfing and true or false
+      -- a save made while walking on the sea (the hole crossConnection had at Pallet Town) wakes up swimming, so it can land
+      if not self.player.surfing and GameVersion.get() == "adventure_red" and self.map.cellElevation and self.map:isWaterCell(x, y)
+         and ({ [0x10] = true, [0x11] = true, [0x12] = true, [0x15] = true })[self.map:cellBehaviour(x, y)] then
+        self.player.surfing = true
+      end
     else
       -- saves written before #536 carry no flag.  Map:isWaterCell alone is
       -- not self-sufficient (see src/world/Map.lua: water and shore share
@@ -4667,6 +4672,11 @@ function OverworldState:update(dt)
     local here = self.map:cellElevation(self.player.cellX, self.player.cellY)
     if here and here ~= 0 and here ~= 15 then
       self.player.elevation = here
+    elseif here == 0 and require("src.core.GameVersion").get() == "adventure_red" then
+      -- a SCRIPTED step onto a 0 (the step out of a cave mouth) frees the level like a walked one does in
+      -- Map:elevationAfter: outside the cave on Orange Route 7 the player kept the doorway's 3 between two 4s, shut in
+      local from = self.elevationFrom
+      if not (from and from.map == self.map and self.map:isUnderBridgeCell(from.x, from.y)) then self.player.elevation = 0 end
     end
   end
   -- BLACK / WHITE: A SCRIPTED WALK INTO ANOTHER ZONE'S CHUNK hands over once
@@ -5612,6 +5622,9 @@ function OverworldState:handleInput()
   local latch = self.joyLatch
   self.joyLatch = nil
 
+  -- Adventure Red: "Press B on a light patch to emerge from the water" (094D07E4 asks on the B press)
+  if input:wasPressed("b") and self.player.moving ~= true and GameVersion.get() == "adventure_red"
+     and self:gen3DiveHere() == "emerge" and self:tryDiveOW() then return end
   if input:wasPressed("a") or (latch and latch.a and input:isDown("a")) then
     self:interact()
     return
@@ -6580,6 +6593,14 @@ function OverworldState:crossConnection(dir, conn, scripted)
   if not scripted and not Map.defPassable(dest, ts, x, y, p.surfing) then
     return false
   end
+  -- ...AND THE NEIGHBOUR'S WATER.  On a Gen 3 map the sea is passable ground one level down, and only the elevation test
+  -- keeps a walker out of it.  Inside a map Collision asks it; a step over the seam never did.
+  -- Reported from play: "pallet town when you walk south on the water body... you can walk on the water without even surf".
+  -- (Coming ashore stays open, so nobody who is out there already is shut in.  Kept to Adventure Red.)
+  if not scripted and not p.surfing and GameVersion.get() == "adventure_red" and dest.elevationCells
+     and p.elevation and p.elevation ~= 0 and p.elevation ~= 1 and Map.defIsWaterCell(dest, ts, x, y) then
+    return false
+  end
   -- keepMusic: defer PlayMapMusic until the seam step lands.  Starting a
   -- new chip song inside setMap used to hitch the render thread (~200ms)
   -- so FixedStep catch-up ate the walk frames (issue #93).  Threaded synth
@@ -6914,6 +6935,10 @@ local function partyKnowsVanilla(moveId)
   -- the water's script (081A6AC8 -> 094416F5) asks for HM03 and shows the first party member; who knows SURF is not asked
   if moveId == "SURF" and GameVersion.get() == "adventure_red" then
     return (tonumber((Game.save.inventory or {}).HM03) or 0) > 0 and Game.save.party[1] or nil
+  end
+  -- DIVE too (094D04AA): HM08 in the bag, and the line names the second party member (its slot is the item check's answer, 1)
+  if moveId == "DIVE" and GameVersion.get() == "adventure_red" then
+    return (tonumber((Game.save.inventory or {}).HM08) or 0) > 0 and (Game.save.party[2] or Game.save.party[1]) or nil
   end
   for _, mon in ipairs(Game.save.party) do
     for _, mv in ipairs(mon.moves) do
@@ -7940,6 +7965,12 @@ function OverworldState:interact()
      and (tonumber(npc.def.script) or 0) == 0 and self.map:signAtCell(fx, fy) then
     npc = nil
   end
+  -- Adventure Red: an object with no script does not answer, and A goes on to the ground (GetInteractedObjectEventScript is NULL).
+  -- One lies on the deep patch north of Pumello, over the way down.
+  if npc and npc.def and not npc.pikachuFollower and GameVersion.get() == "adventure_red" and npc.def.trainerType
+     and (tonumber(npc.def.script) or 0) == 0 then
+    npc = nil
+  end
   if npc then
     if npc.pikachuFollower then
       -- the companion answers directly (TalkToPikachu), no map text id --
@@ -8126,6 +8157,12 @@ function OverworldState:interact()
   -- gym statues / trash cans (data/events/hidden_events.asm)
   if self:tryHiddenObject(fx, fy) then
     interacted(self, fx, fy, "hidden")
+    return
+  end
+
+  -- Adventure Red's whirlpools: its table of metatile scripts, the same slot
+  if GameVersion.isAdventureRed() and (self:tryAdventureRedWhirlpool(fx, fy) or self:tryAdventureRedMetatileLine(fx, fy)) then
+    interacted(self, fx, fy, "metatile")
     return
   end
 
@@ -10028,6 +10065,54 @@ function OverworldState:checkFRLGSpin()
   return true
 end
 
+-- The same table (081A3000) gives two more behaviours a line and nothing else: $FF, the barricades (094D1663), and $FD,
+-- the bombs (096C7819), where the player says it, with portrait 2 on the right.
+local METATILE_LINES = {
+  [0xFF] = { text = "Maybe there's a switch or key to\nunlock this barricade." },
+  [0xFD] = { text = "%s: It's a bomb!", portrait = { index = 2, side = 1 } },
+}
+function OverworldState:tryAdventureRedMetatileLine(fx, fy)
+  local line = METATILE_LINES[self.map:cellBehaviour(fx, fy) or 0]
+  if not line then return false end
+  local text = Strings(line.text)
+  if line.portrait then
+    self.adventureRedPortrait = { index = line.portrait.index, side = line.portrait.side, fresh = true }
+    local player = Game.save.player or {}
+    text = text:format(player.name or Game.save.playerName or "")
+  end
+  Game.stack:push(TextBox.new(Game, text, function() if line.portrait then self.adventureRedPortrait = nil end end))
+  return true
+end
+
+-- ADVENTURE RED'S WHIRLPOOLS.  The hack keeps a table of A-press scripts by
+-- metatile behaviour (081A3000) and gives $FE the script at 096BAC70: without
+-- HM02 in the bag nothing at all, with it a question, "used Whirlpool!" and
+-- three fast steps the way the player faces, across the two-cell swirl (the
+-- cells are solid, and a scripted step does not ask).  No Pokemon has to know
+-- the move; the name in the line is the party's second, since the script
+-- hands the bag check's answer (1) on as the slot.
+local WHIRLPOOL, WHIRLPOOL_ITEM, WHIRLPOOL_STEPS = 0xFE, "HM02", 3
+function OverworldState:tryAdventureRedWhirlpool(fx, fy)
+  if self.map:cellBehaviour(fx, fy) ~= WHIRLPOOL then return false end
+  local save, p = Game.save, self.player
+  if (save.inventory[WHIRLPOOL_ITEM] or 0) < 1 then return false end
+  local mon = save.party[2] or save.party[1]
+  local def = mon and Game.data.pokemon[mon.species]
+  local name = mon and (mon.nickname or (def and def.name) or mon.species) or ""
+  Game.stack:push(TextBox.new(Game,
+    Strings("It's a huge swirl of water. Would\nyou like to use Whirlpool?"), nil,
+    { choice = function(yes)
+      if not yes then return end
+      Game.stack:push(TextBox.new(Game, Strings("%s used Whirlpool!", name), function()
+        self:gen3ShowFieldMove(mon, function()
+          pcall(function() require("src.core.Sound").play(Game.data, "SONG_0C0") end)
+          self:scriptMove(p, p.facing, WHIRLPOOL_STEPS, nil, nil, 0.5)
+        end)
+      end))
+    end }))
+  return true
+end
+
 -- the metatile scripts only C names (GetInteractedMetatileScript)
 function OverworldState:tryFRLGMetatileScript(fx, fy)
   local B = self:frlgBehaviours()
@@ -11176,8 +11261,13 @@ end
 
 function OverworldState:tryFieldMoveOW(fx, fy)
   if GameVersion.isGen2() and self:tryCutOW(fx, fy) then return true end
-  if not self.map:inBounds(fx, fy) then return false end
   local move
+  if not self.map:inBounds(fx, fy) then
+    -- the water may begin on the NEXT map (Pallet Town's south shore): the cartridge reads the neighbour's strip and asks
+    -- all the same.  Kept to Adventure Red.
+    if GameVersion.get() ~= "adventure_red" or self.player.surfing or not self:facingIsShoreOrWater() then return false end
+    move = "SURF"
+  end
   -- GEN2_OW_TILES is a list of GSC COLLISION CLASSES, and a Gen 3 cell's
   -- `tile` is its metatile BEHAVIOUR byte -- different numbers meaning
   -- different things.  Reading one as the other offers HEADBUTT at a
@@ -11570,6 +11660,7 @@ local FRLG_FIELD_MOVE_TEXT = {
   STRENGTH = { ask = 0x1BE19A, used = 0x1BE1FA },
   ROCK_SMASH = { ask = 0x1BE09C },
   CUT = { ask = 0x1BDFE2, used = 0x1BDF94 },
+  DIVE = { ask = 0x1BE469, used = 0x1BE49B, cannot = 0x1BE42B, askUnder = 0x1BE4EF, cannotUnder = 0x1BE4A9 },   -- (Adventure Red)
 }
 
 function OverworldState:gen3FieldText(moveId, slot)
@@ -11614,6 +11705,15 @@ end
 
 function OverworldState:gen3DiveHere()
   if not GameVersion.isGen3() then return nil end
+  if GameVersion.get() == "adventure_red" then
+    local here, me = self.map, self.player
+    local patch = here and me and here:divePatch(me.cellX, me.cellY)
+    if not patch then return nil end
+    local under, links = here.def.mapType == "UNDERWATER", here.def.connections or {}
+    if under and patch == "emerge" and links.emerge then return "emerge", links.emerge.map end
+    if not under and patch == "dive" and me.surfing and links.dive then return "dive", links.dive.map end
+    return nil
+  end
   local rule = Game.data.constants and Game.data.constants.gen3Dive
   local def = self.map and self.map.def
   local p = self.player
@@ -14512,8 +14612,10 @@ function OverworldState:onStepComplete()
   if stepHook and stepHook(self, p.cellX, p.cellY) then return end
 
   -- hand-ported step triggers (Pallet intro, Saffron gate guards, ...)
+  -- (FireRed's TryStartStepBasedScript asks the coord event BEFORE the warp.  Adventure Red leans on it once: the Orange
+  -- blimp's door is a warp to the Vermilion pier with a script on it that picks the island the blimp has reached.)
   local hooks = mapScripts.get(self.map.id)
-  if not warpFirst and hooks and hooks.onStep then
+  if (not warpFirst or GameVersion.get() == "adventure_red") and hooks and hooks.onStep then
     if hooks.onStep(Game, self, p.cellX, p.cellY) then
       return
     end
@@ -17302,6 +17404,11 @@ function OverworldState:updateScriptMoves()
         -- off the map is let through, so one walked OUT of it (Twinleaf's
         -- guitarist, above) is still refused.
         if offMapStep and GameVersion.isGen4() and not self.map:inBounds(e.cellX, e.cellY) then
+          offMapStep = false
+        end
+        -- ADVENTURE RED walks people over a border that has another map behind it: Blue leaves Mandarin's west side to the
+        -- right, into the next map, and stopped one step short of it. Where nothing lies behind the border it is still refused.
+        if offMapStep and GameVersion.isAdventureRed() and self.map.connection and self.map:connection(COMPASS[mv.dir]) then
           offMapStep = false
         end
         if offMapStep then

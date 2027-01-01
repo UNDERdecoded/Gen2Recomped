@@ -3062,10 +3062,13 @@ function VoxelScene.render(state, w, h, vw, vh, paletteFor, eyes)
   -- so the tuft rows keep exactly the characters' own depth handicap
   local lean = math.max(leanAngle(), 0.05)
   local pull = VoxelScene.pull(lean)
-  Voxel3D.draw(ChunkMesher.grass(state.map), atlasFor(state.map), nil, pull)
+  -- (Adventure Red's round clumps, Structures.buildAdventureRedGrass, are judged like the flowers below)
+  local gpull = pull
+  if require("src.core.GameVersion").get() == "adventure_red" then gpull = math.max(0, pull - 8 * math.sin(lean)) end
+  Voxel3D.draw(ChunkMesher.grass(state.map), atlasFor(state.map), nil, gpull)
   for _, nb in ipairs(state.neighbors or {}) do
     Voxel3D.draw(ChunkMesher.grass(nb.map), atlasFor(nb.map),
-                 Mat4.translate(nb.ox, 0, nb.oy), pull)
+                 Mat4.translate(nb.ox, 0, nb.oy), gpull)
   end
   -- flower billboards: pulled like the characters and the grass, MINUS
   -- the depth of 8 world pixels along the view (8 sin a -- the camera

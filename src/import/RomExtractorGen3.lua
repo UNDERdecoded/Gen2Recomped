@@ -7896,8 +7896,10 @@ function RomExtractorGen3:extractFont()
   -- anyway; what is lost is the small-caps rendering of POKeBLOCK in the few
   -- strings that use it, and what is gained is every other word in Hoenn.
   local ligature = self:ligatureCodes()
+  -- (self:charmap(), not the bare manifest table: Adventure Red's decoder knows five characters more, and without
+  -- their rows here "façade" and every arrow on a road sign were drawn as a gap)
   local charmap, dropped = {}, 0
-  for key, seq in pairs(self.manifest.charmap or {}) do
+  for key, seq in pairs(self:charmap()) do
     local code = tonumber(key)
     if code and code < count and seq ~= "" then
       if ligature[code] then
@@ -12363,7 +12365,7 @@ function RomExtractorGen3:extractFieldEffects()
                 .. "healing machine", distinct, heal)
 end
 
--- ADVENTURE RED HAS 120 TMs AND 6 HMs.  ItemIdToBattleMoveId (08125A78) jumps to 094A4860: the number is item - 289, or
+-- ADVENTURE RED HAS 120 TMs AND 8 HMs (437-444).  ItemIdToBattleMoveId (08125A78) jumps to 094A4860: the number is item - 289, or
 -- item - 317 from item 375 on, into its own move table.  CanMonLearnTMHM (08043C2C) jumps to 094C7BE8: 16 bytes a species.
 -- Both jumps are checked, so a build without them falls back to the stock layout (and its own "do not match" warning).
 function RomExtractorGen3:machineLayout()
@@ -12371,7 +12373,7 @@ function RomExtractorGen3:machineLayout()
   local ok = self:isAdventureRedSlice() and rom:u32(0x125A7C) == 0x094A4861 and rom:u32(0x043C44) == 0x094C7BE9
   if not ok then return { moves = nil, learn = nil, tms = 50, count = 58, stride = 8 } end
   local moves, learn = rom:u32(0x14A4884) - 0x08000000, rom:u32(0x14C7C2C) - 0x08000000
-  return { moves = moves, learn = learn, tms = 120, count = 126, stride = 16 }
+  return { moves = moves, learn = learn, tms = 120, count = 128, stride = 16 }
 end
 
 function RomExtractorGen3:extractMachines()
@@ -27649,6 +27651,9 @@ function RomExtractorGen3:extractTilesets()
         -- ADVENTURE RED: which wild list each metatile rolls (attribute bits 24-26: 0 none, 1 land, 2 water), one digit per
         -- metatile.  Its caves, mansion floors and sea floor do not follow the behaviour byte (see encounterTiles below).
         local kinds = self:isAdventureRedSlice() and {} or nil
+        -- ...and its DIVE patches.  The hack's own code (094D0840 and 094D07E4) reads bits 8-15 of the metatile under the
+        -- player: $23 is a deep patch you may dive from, $24 a light patch you may surface from.  1 and 2 here, 0 for the rest.
+        local dives = kinds and {} or nil
         for m = 0, metatiles - 1 do
           for t = 0, 7 do
             local v = rom:u16(metaAt + m * 16 + t * 2)
@@ -27671,6 +27676,10 @@ function RomExtractorGen3:extractTilesets()
                           % ((A.layerMask or 3) + 1)
             av = beh + layer * 4096
             if kinds then kinds[m + 1] = tostring(math.floor(raw32 / 2 ^ 24) % 8) end
+            if dives then
+              local patch = math.floor(raw32 / 256) % 256
+              dives[m + 1] = patch == 0x23 and "1" or patch == 0x24 and "2" or "0"
+            end
             -- ADVENTURE RED DRAWS THREE LAYERS where an attribute's top nibble
             -- is 3: the hack's engine then takes the FIRST four tiles of the
             -- NEXT metatile as a third layer above the sprites (metatile 750 is
@@ -27712,6 +27721,7 @@ function RomExtractorGen3:extractTilesets()
           metatiles = table.concat(comp),
           attributes = table.concat(attrs),
           encounterKinds = kinds and table.concat(kinds) or nil,
+          divePatches = dives and table.concat(dives) or nil,
           callback = rom:u32(a + (attrAt == rom:pointer(a + 16) and 20 or 16)),
           image = "assets/generated/tilesets/" .. key:lower() .. ".png",
           source = ("ROM:Tileset@%07X"):format(a),
@@ -27806,6 +27816,7 @@ function RomExtractorGen3:extractTilesets()
         -- what tells Map:cellTile to index it that way.
         local collision = {}
         local kinds = primary.encounterKinds and {} or nil
+        local dives = primary.divePatches and {} or nil
         for id = 0, metatiles - 1 do
           -- the same split, for the same reason: an id at or above the
           -- boundary is the secondary's, counted from the boundary
@@ -27818,6 +27829,10 @@ function RomExtractorGen3:extractTilesets()
           if kinds then
             local k = (src.encounterKinds or ""):sub(local_ + 1, local_ + 1)
             kinds[id + 1] = k ~= "" and k or "0"
+          end
+          if dives then
+            local k = (src.divePatches or ""):sub(local_ + 1, local_ + 1)
+            dives[id + 1] = k ~= "" and k or "0"
           end
           if src.attributes and at + 1 <= #src.attributes then
             word = src.attributes:byte(at) + src.attributes:byte(at + 1) * 256
@@ -27934,6 +27949,7 @@ function RomExtractorGen3:extractTilesets()
           encounterTiles = frlg and { 0x02, 0x03, 0x06, 0x08, 0x0B, 0x24, 0x5A }
                            or { 0x02, 0x03, 0x06, 0x08, 0x0B, 0x24 },
           encounterKinds = kinds and table.concat(kinds) or nil,
+          divePatches = dives and table.concat(dives) or nil,
           -- 2x2 tiles per metatile, and the metatile IS the collision cell
           blockTiles = 2,
           blockCells = 1,
@@ -27996,6 +28012,13 @@ function RomExtractorGen3:extractTilesets()
     read("noRunBehaviours")
     for _, pair in pairs(pairs_) do
       if type(pair) == "table" and pair.collision then pair.warpHoleBehaviours = { 0x66 } end
+    end
+    -- the ROM's own DIVE lines (scripts 081BE38B, 081BE3D4 and 081BE412, run by the hack's code and not by any map)
+    if self:isAdventureRedSlice() and type(self._text) == "table" then
+      for _, at in ipairs({ 0x1BE42B, 0x1BE469, 0x1BE49B, 0x1BE4A9, 0x1BE4EF }) do
+        self._text[("TEXT_%X"):format(at)] = (self:readText(at, 256))
+      end
+      self:write("text", self._text)
     end
     pairs_._romInfo = { source = "RomExtractorGen3", pairCount = pairCount }
     self:write("tilesets", pairs_)

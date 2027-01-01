@@ -104,8 +104,14 @@ function Bag.stackLimit(id,data)
  return 99
 end
 
+-- Adventure Red's Orange Islands badges are ordinary key items (gItems 171-174):
+-- they are carried in the bag, and the Orange League checks for them there.
+local CARRIED_BADGES = { STAR_BADGE = true, SPIKE_BADGE = true,
+  RUBY_BADGE = true, CORAL_BADGE = true }
+
 local function isBadge(id)
   return type(id) == "string" and id:find("BADGE", 1, true) ~= nil
+    and not CARRIED_BADGES[id]
 end
 
 -- exported so item lists that share save.inventory (e.g. the PC deposit

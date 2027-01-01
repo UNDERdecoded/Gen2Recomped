@@ -574,7 +574,7 @@ function Commands.g3_field_tint(ctx, value)
   if ctx.overworld then ctx.overworld.fieldTintNext = tonumber(value) or 0 end
 end
 
--- ADVENTURE RED: the harbour while the Orange Islands are not made yet (AdventureRedJournal.ORANGE_READY)
+-- ADVENTURE RED: the harbour while the Orange Islands are closed (AdventureRedJournal.ORANGE_READY = false)
 function Commands.ar_coming_soon(ctx)
   Commands.show_text(ctx, require("src.core.Strings")("The boat to the Orange Islands does not sail yet.\fThe Orange Islands Saga is\ncoming soon!"))
   local back = { up = "down", down = "up", left = "right", right = "left" }

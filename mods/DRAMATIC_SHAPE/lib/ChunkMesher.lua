@@ -1847,6 +1847,7 @@ local function runGeometry(map, bodyOnly, masks, sink, waterSink, stampsOnly)
           -- top are one continuous coping the whole way round the room.
           local roomTop = nil
           if S.isGen3 and not S.outdoor and S.gen3RoomWallTop
+             and ty < (S.gen3RoomWallTop.rows or math.huge)
              and not run.gen3RoofRows and s.class == "wall" then
             roomTop = S.gen3RoomWallTop[(ty % 2) * 2 + (tx % 2) + 1]
           end
@@ -2236,6 +2237,7 @@ local function runGeometry(map, bodyOnly, masks, sink, waterSink, stampsOnly)
                   -- the last row or stretching to reach.
                   local roomWall = nil
                   if S.isGen3 and not S.outdoor and S.gen3RoomWallTop
+                     and ty < (S.gen3RoomWallTop.rows or math.huge)
                      and not run.gen3RoofRows and s.class == "wall" then
                     roomWall = S.gen3RoomWallTop
                   end

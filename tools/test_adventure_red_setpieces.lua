@@ -340,8 +340,8 @@ do
 end
 
 -- the buildings the player reported broken: each stands as a model where the map draws it
-for id, want in pairs({ MAP_G03_N06 = { flats = 2, hotel = 1, arcade = 2, gymhall = 1 },
-                        MAP_G03_N110 = { gate2_s = 1 }, MAP_G06_N13 = { gate2_n = 1 } }) do
+for id, want in pairs({ MAP_G03_N06 = { flats = 2, hotel = 1, arcade = 2, gymhall = 1 }, MAP_G03_N48 = { hotel = 3 }, MAP_G03_N79 = { flats = 1 },
+                        MAP_G03_N96 = { gate2_s = 1, greenroof = 3 }, MAP_G06_N29 = { gate2_s = 1, greenroof = 6 }, MAP_G03_N97 = { gate2_n = 1 } }) do
   local v = maps[id]
   local blocks, W, H = grid(v)
   local got = {}
@@ -359,9 +359,9 @@ local SCRIPT = { MAP_G04_N01 = { ['6,4'] = 655, ['7,4'] = 663 } }
 -- measured 2026-10-14 (MEASURE=1)
 local EXPECT_INT = {
   MAP_G04_N00 = { plant = 4, stair_up = 1, stool = 3, table = 1 },
-  MAP_G04_N01 = { bed = 1, pc = 1, stairwell = 1, stool = 1, tv = 1 },
+  MAP_G04_N01 = { bed = 1, furniture = 3, pc = 1, stairwell = 1, stool = 1, tv = 1 },
   MAP_G04_N02 = { plant = 4, stool = 4, table = 1 },
-  MAP_G04_N03 = { plant = 10 },
+  MAP_G04_N03 = { cabinet = 1, furniture = 7, labdesk = 9, plant = 10, server = 1 },
   MAP_G04_N07 = { plant = 4, stool = 4, table = 1 },
   MAP_G04_N08 = { plant = 5, stool = 4, table = 1 },
   MAP_G04_N09 = { balcony = 1, healer = 1, pcdesk = 1, pcstairs = 1, pctable = 2, pcterm = 2, plant = 6, stool = 8 },
@@ -416,7 +416,7 @@ do
   local names = {}
   for _, pat in ipairs(ln or {}) do names[pat.name] = (names[pat.name] or 0) + 1 end
   check(names.bed == nil and names.tv == nil, 'the bed and TV patterns are limited to their own pair')
-  check((names.plant or 0) >= 2 and names.stair_up == 2 and names.table == 1 and (names.stool or 0) >= 2, 'the primary patterns apply on every interior pair')
+  check((names.plant or 0) >= 2 and names.stair_up == 2 and names.table == 2 and (names.stool or 0) >= 2, 'the primary patterns (two tables: the usual one and the long one of Trovita) apply on every interior pair')
   local c74 = SP.patternsFor('TILESET_02D4BB4_02D4C74', prof)
   local got = {}
   for _, pat in ipairs(c74 or {}) do got[pat.name] = true end

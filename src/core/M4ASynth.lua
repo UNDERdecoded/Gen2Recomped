@@ -114,8 +114,10 @@ function M4A.walk(read, start, visit, pointerAt)
   -- pattern's PEND for the end of the track -- which hid the GOTO that says
   -- the song loops, and had two thirds of Hoenn's map themes filed as
   -- one-shot sound effects.
-  local function strand(pc)
-    local stack, running = {}, nil
+  -- (the cartridge keeps the last command across a GOTO: a loop point may
+  -- begin with an argument byte)
+  local function strand(pc, running)
+    local stack = {}
     while true do
       if not pc or seen[pc] then return end
       local c = read(pc)
@@ -185,7 +187,7 @@ function M4A.walk(read, start, visit, pointerAt)
         -- is still measured
         local target = pointerAt and pointerAt(at)
         if target and not seen[target] then
-          local okJump, atJump, whyJump = strand(target)
+          local okJump, atJump, whyJump = strand(target, running)
           if not okJump and atJump then return nil, atJump, whyJump end
         end
         return
@@ -691,7 +693,6 @@ function Engine:step(track)
       return false
     end
     track.pc = target
-    track.running = nil
     self.looped = true
     return true
   end

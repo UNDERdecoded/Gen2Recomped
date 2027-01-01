@@ -1,5 +1,6 @@
 -- ADVENTURE RED'S JOURNAL SCREEN (Start menu > JOURNAL): how far the story is and what to do next.
--- LEFT/RIGHT turn the page (Kanto, Orange Islands, Bonus, Tips), UP/DOWN pick a chapter, A shows its place on the map, B closes.
+-- LEFT/RIGHT turn the page (Kanto, Orange Islands, Bonus, Tips), UP/DOWN pick a chapter, A shows its place on the map (a bonus
+-- chapter: its guide, src/ui/ArBonusGuide.lua), B closes.
 -- Everything shown comes from src/world/AdventureRedJournal.lua, which reads the save's own story flags.
 local Font = require("src.render.Font")
 local S = require("src.ui.ArStyle")
@@ -55,6 +56,8 @@ function ArJournal:follow()
   self.top = math.max(1, math.min(self.top, math.max(1, n - v + 1)))
 end
 
+function ArJournal:guided(row) return row.bonus ~= nil and row.state ~= "later" and Journal.GUIDE[row.bonus] ~= nil end
+
 function ArJournal:uiSize() return 240, 160 end
 
 function ArJournal:update()
@@ -67,6 +70,9 @@ function ArJournal:update()
   elseif input:wasPressed("right") or input:wasPressed("r") then self:turn(self.page + 1)
   elseif input:wasPressed("up") then self.index = self.index > 1 and self.index - 1 or n; self:follow()
   elseif input:wasPressed("down") then self.index = self.index < n and self.index + 1 or 1; self:follow()
+  elseif input:wasPressed("a") and self:guided(self.rows[self.index]) then
+    require("src.core.Sound").play(self.game.data, "Press_AB")
+    self.game.stack:push(require("src.ui.ArBonusGuide").new(self.game, self.rows[self.index]))
   elseif input:wasPressed("a") and self.rows[self.index].place then
     require("src.core.Sound").play(self.game.data, "Press_AB")
     self.game.stack:push(require("src.ui.Gen3RegionMap").new(self.game, { at = self.rows[self.index].place }))
@@ -148,8 +154,11 @@ function ArJournal:draw()
   local badge = BADGE[row.state] or BADGE.locked
   S.card(S.CARD, S.EDGE, 5, 112, 230, 46, 3)
   S.chip(TAG[row.state] or TAG.locked, badge[2], 11, 106)
-  if row.place then S.small(function() S.dark("A: map", 230 - Font.width("A: map"), 113) end) end
-  for i, line in ipairs(ArJournal.wrap(row.text, TEXT_W)) do
+  local key = self:guided(row) and "A: GUIDE" or row.place and "A: MAP"
+  if key then S.chip(key, S.shade(tone, 0.8), 219 - Font.width(key), 106) end
+  local lines = ArJournal.wrap(row.text, TEXT_W)
+  if #lines > 3 then lines[3] = lines[3]:gsub("%s*%S+$", "") .. " ..." end   -- (the whole step is in the guide)
+  for i, line in ipairs(lines) do
     if i <= 3 then S.dark(line, 11, TEXT_Y + (i - 1) * 13) end
   end
   love.graphics.setColor(1, 1, 1, 1)
