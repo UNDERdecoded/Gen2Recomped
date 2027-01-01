@@ -27,6 +27,7 @@
 
 ## Colosseum and Heart of Orre
 
+- Fixed in Heart of Orre: the egg in the thieves' camp by the Outskirt Stand could not be picked up later if your party was full when you dug it out. If that happened to you, it is still there: make room and press A at the pit.
 - Heart of Orre: big buildings on the roads are solid all round now, among them the Coilstone Tower, the fossil lab with its garage, the buried inn, the wind temple, the sand ship, truck wrecks and big rocks.
 - Heart of Orre: the rib skeletons, fossils, shell boulders and broken columns in the Coilstone Tower and the fossil lab are now solid along their whole shape.
 - Fixed: Heart of Orre could stop with an error while you walk, for example in Phenac after the fight outside the stadium.

@@ -130,7 +130,7 @@ return {
   obstacles = {
     -- SQ11: the ANTLION PIT where the second egg rolled (TYPE PUZZLE: GROUND digs it out)
     { id = "pit", kind = "type", thing = "sand_mound", x = -120, y = 0, z = -150, f = 0, w = 30, d = 24, h = 14, flag = "sq11.dug",
-      solvedScript = "sq11.egg", item = 109, n = 1, look = "sq11.pit_look", hint = "sq11.pit_hint", solvedLine = "sq11.pit_solved", doneLook = "sq11.pit_done" }, -- (no `when`: obstacles are built on entry - round 8 play: shown only after the crate, it was missing until the room was re-entered)
+      solvedScript = "sq11.egg", left = "sq11.done", item = 109, n = 1, look = "sq11.pit_look", hint = "sq11.pit_hint", solvedLine = "sq11.pit_solved", doneLook = "sq11.pit_done" }, -- (no `when`: obstacles are built on entry - round 8 play: shown only after the crate, it was missing until the room was re-entered)
     { id = "camp_sign", kind = "sign", x = -34, y = 0, z = 66, f = 0, look = "i1.camp_sign", piece = "original3.signpost_old" },
   },
   npcs = {

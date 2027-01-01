@@ -10068,7 +10068,7 @@ end
 -- The same table (081A3000) gives two more behaviours a line and nothing else: $FF, the barricades (094D1663), and $FD,
 -- the bombs (096C7819), where the player says it, with portrait 2 on the right.
 local METATILE_LINES = {
-  [0xFF] = { text = "Maybe there's a switch or key to\nunlock this barricade." },
+  [0xFF] = { text = Strings.source("Maybe there's a switch or key to\nunlock this barricade.") }, -- translated where it is said
   [0xFD] = { text = "%s: It's a bomb!", portrait = { index = 2, side = 1 } },
 }
 function OverworldState:tryAdventureRedMetatileLine(fx, fy)

@@ -695,6 +695,9 @@ function M.script(session, f, st, o)
     local tname = M.typeName(want[1])
     if #want > 1 then local n = {}; for _, t in ipairs(want) do n[#n + 1] = M.typeName(t) end; tname = table.concat(n, " or ") end
     local vars = { type = tname }
+    -- pitegg2 (player: "party was full, come back when you have space ... wasn't able to be picked up"): what was left in the dug-out
+    -- pit waits there: until the flag `left` is set, A on it starts the same script again (it only ever ran once, right after the digging)
+    if o.solved and d.solvedScript and d.left and not session.store:flag(d.left) then session._afterScript = d.solvedScript; return end
     if o.solved then p.say(d.doneLook or ("tp." .. d.thing .. "_done"), vars); return end
     p.say(d.look or ("tp." .. d.thing .. "_look"), vars)
     p.say(d.hint or ("tp." .. d.thing .. "_hint"), vars)
