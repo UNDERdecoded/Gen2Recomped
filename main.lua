@@ -1591,6 +1591,7 @@ function love.run()
         local d = (love.timer.getTime() - slowT0) * 1000
         if d >= 250 then BootTrace.mark(("slow draw %d ms"):format(math.floor(d))) end
       end
+      pcall(require("src.core.GfxStack").beforePresent) -- canvasleak1: a canvas left set would stop the game here
       local closeP = FrameProfile.section("present (GPU wait / vsync)")
       love.graphics.present()
       closeP()

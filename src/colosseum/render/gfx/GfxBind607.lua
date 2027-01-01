@@ -20,6 +20,8 @@ local M = { ON = true, TRIES = 400 }
 M.stats = { hit = 0, keep = 0, epochs = 0 }
 
 local WEAK = { __mode = "k" }
+-- roadleak1: the model an answer was made for is named weakly: it holds the part, the part is the key, so neither ever went (Lua 5.1)
+local WEAKV = { __mode = "v" }
 local memo = setmetatable({}, WEAK) -- part -> picture -> its answers
 M.memo = memo
 local V, now = {}, 0
@@ -60,7 +62,7 @@ end
 function M.hit(sh, st, part, img, m, sc, lastBd)
   local r = memo[part]
   r = r and r[img] -- (by picture too: people of one model blink on their own, each blink another picture)
-  if not r or r.m ~= m or r.env ~= st.drawEnv or r.model ~= st.drawModel or r.ep ~= M.epoch(st) or r.gen ~= H.gen607 or (m and r.nrm ~= m.nrm)
+  if not r or r.m ~= m or r.env ~= st.drawEnv or r.model[1] ~= st.drawModel or r.ep ~= M.epoch(st) or r.gen ~= H.gen607 or (m and r.nrm ~= m.nrm)
     or r.xlu ~= part.translucent or r.zb ~= part.zBias or r.cut ~= part.alphaCut or r.lay ~= part.layers or r.nta ~= part.noTexAlpha or r.mask ~= part.mask then return false end
   if not r.fin then -- its kind can still change with its height map or its colour
     local d = part.diffuse
@@ -132,7 +134,7 @@ function M.keep(st, part, img, m, sc, bd, kind, on, map, rec, wrapM, g1, g2, g3,
   if n > M.TRIES then return end -- (its answers keep changing: not worth keeping)
   local r = { n = n, fin = fin } -- (always a new one: a shader may still name the old one as what it holds)
   if not fin then r.hm, r.df, r.d1, r.d2, r.d3, r.d4 = H.maps[img], df, df[1], df[2], df[3], df[4] end
-  r.m, r.env, r.model, r.ep, r.gen = m, st.drawEnv, st.drawModel, M.epoch(st), H.gen607
+  r.m, r.env, r.model, r.ep, r.gen = m, st.drawEnv, setmetatable({ st.drawModel }, WEAKV), M.epoch(st), H.gen607
   r.xlu, r.zb, r.cut, r.lay, r.nta, r.mask = part.translucent, part.zBias, part.alphaCut, part.layers, part.noTexAlpha, part.mask
   r.nrm, r.orm, r.wrapM = m and m.nrm, m and m.orm or nil, wrapM
   r.sky, r.bd = c23 and c23.sky23 or false, bd

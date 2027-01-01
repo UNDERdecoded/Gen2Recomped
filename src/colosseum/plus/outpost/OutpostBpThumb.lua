@@ -82,7 +82,7 @@ local function render(f, c, bp, ang)
   local proj = MM.perspective(math.rad(36), w / h, 0.5, dist * 4 + 80)
   local PV = MM.mul4(proj, view)
   local lights = { amb = { 0.55, 0.55, 0.55 }, inf = { { 0.4, 0.7, 0.5, 0.78, 0.74, 0.66 } } }
-  G.push("all")
+  require("src.core.GfxStack").run(function() -- canvasleak1
   G.origin(); G.setScissor()
   G.setCanvas({ c, depth = true })
   G.clear(0, 0, 0, 0, true, 1)
@@ -100,8 +100,7 @@ local function render(f, c, bp, ang)
       M.stats.pieces = M.stats.pieces + 1
     end
   end
-  G.setCanvas()
-  G.pop()
+  end)
 end
 
 -- the canvas of blueprint `bp` (cached under `key`); spin = turning now

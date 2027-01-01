@@ -823,10 +823,11 @@ function M.shellData(b, rx0, landY, uncutY, toWorld, tint)
   return { verts = verts, sections = secs, mouths = { first = mouthFirst, n = #verts + 1 - mouthFirst } }
 end
 
-local cache = setmetatable({}, { __mode = "k" })
+-- roadleak1: kept on the road's own state. It was a weak table keyed by it, but a shell's data names the state again through its closures:
+-- Lua 5.1 never lets such a pair go, so every road ever visited stayed in memory with all its models (70 MB each)
 local function shellFor(st, b)
-  local c = cache[st]
-  if not c then c = {}; cache[st] = c end
+  local c = st._shells11
+  if not c then c = {}; st._shells11 = c end
   if c[b.id] ~= nil then return c[b.id] or nil end
   c[b.id] = false
   local seg, fr = st.seg, st.frame

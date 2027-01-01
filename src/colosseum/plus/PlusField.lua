@@ -652,11 +652,28 @@ function P:speakerOf(e)
   return { name = name, npc = e.id, face = e.face }
 end
 
+-- handin1 (user 2027-01-01: "can't give Corra the notebook"): a quest's things are handed over through a walk-in box beside the person
+-- (script "<quest>.hand_in"), and talking to them never looked at it. A live one whose quest names this person -> its script
+function P:handInFor(e)
+  local f = self:field()
+  local set = f and self:roomSet(f)
+  local quests = self:content().quests or {}
+  for _, t in ipairs(set and set.triggers or {}) do
+    local ns = type(t.script) == "string" and t.script:match("^([^%.]+)%.hand_in$")
+    local q = ns and quests[ns]
+    if q and self:cond(t.when, f) then
+      for _, sp in pairs(q.speakers or {}) do if sp.npc == e.id then return t.script, t.id end end
+    end
+  end
+  return nil
+end
+
 -- talk to a + NPC: its script, or the generic trainer flow (trainer = "ns.id")
 function P:startNpc(e, why)
   local runner = self.s.runner
   local sp = self:speakerOf(e)
   pcall(function() require("src.colosseum.plus.ux.QuestGivers").noteTalk(self.s, e) end) -- cpqflow1: talking to a quest's person gives it (the journal lists it from now: ux/QuestGivers)
+  do local okH, hs, hid = pcall(self.handInFor, self, e); if okH and hs then return runner:start(hs, { interactive = true, npc = e.id, speaker = sp, arg = { trigger = hid } }) end end -- handin1
   if e.talk then return runner:start(e.talk, { interactive = true, npc = e.id, speaker = sp }) end
   local t = self:content().trainers[e.trainer]
   if not t then self.s:toast("no + trainer " .. tostring(e.trainer), 4); return nil end

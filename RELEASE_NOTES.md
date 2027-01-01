@@ -27,6 +27,10 @@
 
 ## Colosseum and Heart of Orre
 
+- Heart of Orre: CORRA in Phenac takes her ROUTE BOOK when you talk to her. Before, you had to walk onto one exact spot beside her. Six other quests with a hand-over work the same way now.
+- Xbox: saving in Colosseum, Heart of Orre and XD no longer depends on a system call the Xbox does not have. Progress could go unsaved.
+- Heart of Orre: every road you visited stayed in memory, about 70 MB each time. That could slow down or stop long sessions, above all on Xbox and phones.
+- Fixed: a model that could not be drawn in the outpost menu stopped the game, and stayed missing until a restart.
 - Fixed in Heart of Orre: the egg in the thieves' camp by the Outskirt Stand could not be picked up later if your party was full when you dug it out. If that happened to you, it is still there: make room and press A at the pit.
 - Heart of Orre: big buildings on the roads are solid all round now, among them the Coilstone Tower, the fossil lab with its garage, the buried inn, the wind temple, the sand ship, truck wrecks and big rocks.
 - Heart of Orre: the rib skeletons, fossils, shell boulders and broken columns in the Coilstone Tower and the fossil lab are now solid along their whole shape.

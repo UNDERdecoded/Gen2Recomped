@@ -77,6 +77,15 @@ local function win()
     if not ok2 then return W end
   end
   local C = ffi.C
+  -- xbsave1 (user's Xbox: "cannot resolve symbol 'GetFileAttributesW'"): an Xbox / UWP app does not get every Win32 call, and a
+  -- missing one raised at its first use: the save worker died, its rescue raised too, and the save was not written. Every call is
+  -- looked up here once: one of the core set missing = the plain io way below; only GetFileAttributesW missing = exists() opens.
+  local function have(name) return not (M._missing and M._missing[name]) and (pcall(function() return C["sw55_" .. name] end)) end
+  for _, name in ipairs({ "MultiByteToWideChar", "CreateFileW", "WriteFile", "ReadFile", "FlushFileBuffers", "CloseHandle", "GetFileSizeEx",
+    "MoveFileExW", "DeleteFileW", "CreateDirectoryW", "RemoveDirectoryW", "GetLastError", "Sleep" }) do
+    if not have(name) then M.stats.noWin = name; return W end
+  end
+  local hasAttr = have("GetFileAttributesW")
   local INVALID = ffi.cast("void *", -1)
   local function wide(s)
     local n = C.sw55_MultiByteToWideChar(65001, 0, s, #s, nil, 0)
@@ -126,7 +135,13 @@ local function win()
   function W.replace(from, to) return C.sw55_MoveFileExW(wide(from), wide(to), 0x1 + (M.DURABLE and 0x8 or 0)) ~= 0 end -- REPLACE_EXISTING | WRITE_THROUGH (story56: tests without)
   function W.rename(from, to) return C.sw55_MoveFileExW(wide(from), wide(to), M.DURABLE and 0x8 or 0) ~= 0 end
   function W.remove(path) return C.sw55_DeleteFileW(wide(path)) ~= 0 end
-  function W.exists(path) return C.sw55_GetFileAttributesW(wide(path)) ~= 0xFFFFFFFF end
+  function W.exists(path)
+    if hasAttr then return C.sw55_GetFileAttributesW(wide(path)) ~= 0xFFFFFFFF end
+    local h = C.sw55_CreateFileW(wide(path), 0x80000000, 3, nil, 3, 0x80, nil) -- xbsave1
+    if h == INVALID or h == nil then return false end
+    C.sw55_CloseHandle(h)
+    return true
+  end
   function W.mkdir(path) return C.sw55_CreateDirectoryW(wide(path), nil) ~= 0 end
   function W.rmdir(path) return C.sw55_RemoveDirectoryW(wide(path)) ~= 0 end
   function W.sleep(s) C.sw55_Sleep(math.floor(s * 1000)) end
@@ -206,7 +221,7 @@ function M.read(path)
 end
 function M.exists(path)
   local w = win()
-  if w then return w.exists(path) end
+  if w then local okE, r = pcall(w.exists, path); if okE then return r end end -- xbsave1
   local h = io.open(path, "rb")
   if h then h:close(); return true end
   return false
@@ -252,8 +267,42 @@ function M.valid(name, bytes)
 end
 
 -- ---- the write ---------------------------------------------------------------------------------------
+-- xbsave1: THE LAST WAY, for a system where neither the Win32 calls nor plain renames work in the save folder (Xbox): LOVE's own
+-- file calls. The save that is there is copied to .bak55 first and read back, so a write cut half way is put right at the next start.
+function M.loveWrite(dir, name, data)
+  local fs = love and love.filesystem
+  if not (fs and fs.write and fs.read and fs.getSaveDirectory) then return false, "no love.filesystem" end
+  local root = tostring(fs.getSaveDirectory()):gsub("\\", "/"):gsub("/+$", "")
+  local d = tostring(dir):gsub("\\", "/"):gsub("/+$", "")
+  if d:sub(1, #root):lower() ~= root:lower() then return false, "not the save folder" end
+  local rel = d:sub(#root + 2)
+  rel = (rel ~= "" and rel .. "/" or "") .. name
+  local old = fs.getInfo and fs.getInfo(rel) and fs.read(rel) or nil
+  if type(old) == "string" and M.valid(name, old) then
+    if not fs.write(rel .. M.BAK, old) or fs.read(rel .. M.BAK) ~= old then return false, "love bak" end
+  end
+  if not fs.write(rel, data) or fs.read(rel) ~= data then
+    if type(old) == "string" then fs.write(rel, old) end
+    return false, "love write"
+  end
+  if fs.remove then fs.remove(rel .. M.BAK); fs.remove(rel .. M.TMP) end
+  M.stats.loveWrites = (M.stats.loveWrites or 0) + 1
+  return true
+end
+
 -- returns true (written), or false + reason; opt (tests): fault / stepDelay / progress / forceBak
 function M.put(dir, name, data, opt)
+  local okP, r, why = pcall(M.put0, dir, name, data, opt) -- xbsave1: never an error out of here
+  if okP and (r or why == "fault") then return r, why end
+  if not okP then M.stats.lastError = tostring(r) end
+  if IS_WIN and not (opt and opt.fault) then
+    local okL, l, lw = pcall(M.loveWrite, dir, name, data)
+    if okL and l then return true end
+    if okL and not okP then why = lw end
+  end
+  return false, okP and why or why or tostring(r)
+end
+function M.put0(dir, name, data, opt)
   opt = opt or {}
   M.stats.puts = M.stats.puts + 1
   local path = dir .. "/" .. name
@@ -322,7 +371,8 @@ local function suffixes()
 end
 
 -- one folder: items = its file names (from love.filesystem.getDirectoryItems or a test); returns the actions taken
-function M.recoverDir(dir, items, log, anyName)
+-- newer(base) (xbsave1, recoverAll): true when the .tmp55 was written after the save: a complete newer save whose swap never came
+function M.recoverDir(dir, items, log, anyName, newer)
   log = log or M.stats.recoverLog
   local groups = {}
   for _, it in ipairs(items or {}) do
@@ -346,6 +396,13 @@ function M.recoverDir(dir, items, log, anyName)
     local path = dir .. "/" .. base
     local main = M.read(path)
     local act
+    if M.valid(base, main) and newer and g[M.TMP] and newer(base) then
+      local tmp = M.read(path .. M.TMP)
+      if tmp ~= main and M.valid(base, tmp) then
+        local ok = M.put(dir, base, tmp)
+        if ok then M.stats.recovered = M.stats.recovered + 1; main = tmp; log[#log + 1] = base .. ": a newer complete save was waiting -> taken"; if not M.exists(path .. M.TMP) then g[M.TMP] = nil end end
+      end
+    end
     if not M.valid(base, main) then
       -- the newest complete candidate: the .tmp55 (verified before the swap began), then the .bak55, then old .tmps
       local order = { M.TMP, M.BAK }
@@ -397,7 +454,11 @@ function M.recoverAll()
       if okR and r ~= root then return end
     end
     local dir = rel == "" and root or (root .. "/" .. rel)
-    for _, a in ipairs(M.recoverDir(dir, items, nil, rel ~= "")) do all[#all + 1] = (rel == "" and "" or rel .. "/") .. a end
+    for _, a in ipairs(M.recoverDir(dir, items, nil, rel ~= "", function(base)
+      local p = (rel == "" and "" or rel .. "/") .. base
+      local a, b = love.filesystem.getInfo(p .. M.TMP), love.filesystem.getInfo(p)
+      return a and b and tonumber(a.modtime) and tonumber(b.modtime) and a.modtime > b.modtime
+    end)) do all[#all + 1] = (rel == "" and "" or rel .. "/") .. a end
   end
   one("")
   local okS, slots = pcall(love.filesystem.getDirectoryItems, "colosseum_plus")
