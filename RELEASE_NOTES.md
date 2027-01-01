@@ -27,6 +27,7 @@
 
 ## Colosseum and Heart of Orre
 
+- Heart of Orre: you can pick PYRITE TOWN at the construction site and drive there, as in the original game. DRIVE now offers every open place you can reach over several roads, through towns you have already visited, and the ride goes straight on from road to road.
 - The Colosseum battle UI in other games (such as Adventure Red): a move that hits several POKeMON, like SELF-DESTRUCT, now shows every one of them. Before, the camera only showed the first. Each HP bar drops at its own hit, and the text and the POKeMON choice wait for it.
 - GBA games: in double battles, a move on several POKeMON says "used ...!" once instead of once per target.
 - The EXP bar fills up in that UI too, with the original's sound.

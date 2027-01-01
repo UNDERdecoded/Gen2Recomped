@@ -180,11 +180,56 @@ function M.reachable(roads, start)
   return seen
 end
 
+-- roadroute1 (user: "when I reach the construction site after driving there it doesn't let me drive to Pyrite town, it's not selectable"):
+-- a place no single road reaches from here is ridden to over several roads, through places Wes has already visited. The fewest roads
+-- -> { { road, start, from, to }, ... } or nil (pure: tests)
+M.MAX_LEGS = 5
+function M.route(roads, from, to, visited)
+  if not (from and to) or from == to then return nil end
+  local places, seen = {}, {}
+  for _, r in ipairs(roads or {}) do
+    for _, e in ipairs({ r.a, r.b }) do if not seen[e.place] then seen[e.place] = true; places[#places + 1] = e end end
+  end
+  table.sort(places, function(x, y) return x.place < y.place end)
+  local q, head, done = { { at = from, legs = {} } }, 1, { [from] = true }
+  while q[head] do
+    local n = q[head]; head = head + 1
+    if #n.legs < M.MAX_LEGS then
+      for _, e in ipairs(places) do
+        local goal = M.isEnd(e, to)
+        if not done[e.place] and (goal or (visited and visited[e.place])) then
+          local road, s = M.between(roads, n.at, goal and to or e.place)
+          if road then
+            local legs = {}
+            for i, l in ipairs(n.legs) do legs[i] = l end
+            legs[#legs + 1] = { road = road, start = s, from = n.at, to = goal and to or e.place }
+            if goal then return legs end
+            done[e.place] = true
+            q[#q + 1] = { at = e.place, legs = legs }
+          end
+        end
+      end
+    end
+  end
+  return nil
+end
+
+-- at a road's end: the next road of the ride Wes picked, or nil (he is there, turned back, or picked no such ride)
+function M.nextLeg(s, place)
+  local rt = s and s.store and M.record(s.store).route
+  if type(rt) ~= "table" or not rt.to then return nil end
+  local legs = place == rt.via and M.route(M.roads(s.watcher.content), place, rt.to, M.record(s.store).visited) or nil
+  if not legs then M.record(s.store).route = nil; s.store.dirty = true; return nil end
+  rt.from, rt.via = place, legs[1].to
+  s.store.dirty = true
+  return legs[1]
+end
+
 -- the choosable rule for a world-map place (pure): mode "drive" | "fast"
 function M.allowed(mode, roads, here, dest, visited)
   if dest == nil then return true end
   if dest == here then return true end
-  if mode == "drive" then return M.between(roads, here, dest) ~= nil end
+  if mode == "drive" then return M.between(roads, here, dest) ~= nil or M.route(roads, here, dest, visited) ~= nil end
   if mode == "fast" then return (visited and visited[dest]) or not M.reached(roads, dest) end
   return true
 end
@@ -299,6 +344,7 @@ function M.track(s, f)
   local name = M.placeOf(f, f.rec)
   if name then
     local rec = M.record(s.store)
+    if rec.route then rec.route = nil; s.store.dirty = true end -- roadroute1: in a town the ride is over
     if not rec.visited[name] then
       rec.visited[name] = true
       s.store.dirty = true
@@ -429,8 +475,22 @@ function M.installMap()
       if dest and E.box then E.box = nil end -- (the journey's "not in the cache" line)
     end
     if not dest then return r end
-    local road, startEnd = M.between(M.roads(s.watcher.content), tr.here, dest)
-    if not road then return r end
+    local roads = M.roads(s.watcher.content)
+    local road, startEnd = M.between(roads, tr.here, dest)
+    local rec = M.record(s.store)
+    rec.route = nil
+    if not road then -- roadroute1
+      local legs = M.route(roads, tr.here, dest, rec.visited)
+      if not legs then return r end
+      road, startEnd = legs[1].road, legs[1].start
+      rec.route = { from = tr.here, via = legs[1].to, to = dest }
+      s.store.dirty = true
+      M.stats.routes = (M.stats.routes or 0) + 1
+      local names = {}
+      for i, l in ipairs(legs) do names[i] = l.road.title or l.road.room end
+      local Strings = require("src.core.Strings")
+      pcall(function() s:toast(Strings("Your way: %s"):format(table.concat(names, " > ")), 7) end)
+    end
     local ix = s.field:roomIndex(f, road.room)
     if not ix then return r end
     E.target = { ix = ix, entry = startEnd == "a" and 1 or 2, from = f.rec and f.rec.archive, trig = -1, plusRoad = { start = startEnd, from = tr.here, to = dest } }

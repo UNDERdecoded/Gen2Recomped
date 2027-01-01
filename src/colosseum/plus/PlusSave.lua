@@ -148,6 +148,8 @@ function M.cleanRoad(r)
     out.spot = { room = s.room, mode = s.mode == "foot" and "foot" or "ride", bx = s.bx, bz = s.bz, bh = tonumber(s.bh) or 0,
       px = tonumber(s.px), pz = tonumber(s.pz), from = roomName(s.from) and s.from or nil }
   end
+  local rt = r.route -- roadroute1: a ride over several roads, saved on the way
+  if type(rt) == "table" and roomName(rt.from) and roomName(rt.via) and roomName(rt.to) then out.route = { from = rt.from, via = rt.via, to = rt.to } end
   return out
 end
 

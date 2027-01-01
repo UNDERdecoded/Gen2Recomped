@@ -633,6 +633,22 @@ function R.arrive(st, which)
   local e = st.segDef[which]
   local ev = f.events
   if not (e and ev) or ev.phase then return false end
+  -- roadroute1: a ride over several roads goes straight on to the next one here (RoadNet.route)
+  local Net = require("src.colosseum.plus.road.RoadNet")
+  local okL, leg = pcall(Net.nextLeg, st.session, e.place)
+  local lix = okL and leg and st.session.field:roomIndex(f, leg.road.room)
+  if lix then
+    st.v = 0
+    R.saveSpot(st, true)
+    ev.phase, ev.fade = "out", 0
+    ev.target = { ix = lix, entry = leg.start == "a" and 1 or 2, from = f.rec and f.rec.archive, trig = -1, plusRoad = { start = leg.start, from = e.place, to = leg.to } }
+    ev.armed = false
+    ev.warps = (ev.warps or 0) + 1
+    Net.lastDrive = { road = leg.road.room, start = leg.start, from = e.place, to = leg.to }
+    st.arriving = which
+    Net.stats.legs = (Net.stats.legs or 0) + 1
+    return true
+  end
   local ix = st.session.field:roomIndex(f, e.place)
   if not ix then st.toast = "place " .. tostring(e.place) .. " is not in the cache"; return false end
   st.v = 0
