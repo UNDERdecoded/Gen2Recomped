@@ -5,6 +5,6 @@ return {
   kind = "models",
   list = {
     { id = "lib_summon_signal_sm1", file = "models/lib_summon_signal_sm1.glb", title = "LIB-SM1: Summoning signal (stone dais with an open rune circle, rune posts, braziers, obelisk with a crystal on the back rim, lectern)" },
-    { id = "lib_summon_altar_sm1", file = "models/lib_summon_altar_sm1.glb", title = "LIB-SM1: Roadside summoning altar (cracked stone circle, standing stones and lintel with a crystal, lectern stone)" }, -- summon2
+    { id = "lib_summon_altar_sm1", file = "models/lib_summon_altar_ms3.glb", title = "LIB-SM1: Roadside summoning altar (cracked stone circle, standing stones and lintel with a crystal, lectern stone)" }, -- summon2
   },
 }

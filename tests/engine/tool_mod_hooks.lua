@@ -34,6 +34,8 @@ do
     return nextFn(game, dt)
   end, 0, "tool_fixture")
 
+  fake.ensureStack = function() return false end
+  fake._step = require("src.core.Game")._step -- step() is the timing wrapper round it
   require("src.core.Game").step(fake, 1 / 60)
   T.eq(table.concat(order, ","), "hook,input,world",
     "input.step runs before input edges are promoted and before gameplay")
@@ -133,7 +135,8 @@ do
     return nextFn(game, viewport)
   end, 0, "tool_fixture")
 
-  require("src.core.Game").draw(fake)
+  setmetatable(fake, { __index = require("src.core.Game") }) -- draw() goes through the game's own helpers
+  fake:draw()
   T.eq(table.concat(order, ","), "states,present,hud,touch",
     "render.hud draws after frame composition and before touch controls")
   hooks:removeOwner("tool_fixture")

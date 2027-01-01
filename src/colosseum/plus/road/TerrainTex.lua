@@ -194,6 +194,8 @@ function TT.cache()
   local byName = {}
   for k, n in pairs(TT.NAMES) do byName[n] = k end
   cacheObj = { get = function(_, name)
+    if type(name) == "string" and name:sub(1, 13) == "plusroadwall_" then local okW, w = pcall(require("src.colosseum.plus.road.RoadDress1").wallImage, name); if okW then return w end; pcall(function() require("src.core.Logger").warn("road dress wall: %s", tostring(w)) end); return TT.image(4) end -- roaddress1
+    if type(name) == "string" and name:sub(1, 14) == "plusroaddress_" then return require("src.colosseum.plus.road.RoadDress1").image(name) end -- roaddress1: a filled place's painted floor
     local k = byName[name]
     if not k then return nil end
     local ok, img = pcall(TT.image, k)

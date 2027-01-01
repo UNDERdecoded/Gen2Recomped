@@ -25,6 +25,7 @@ return {
   ground = {
     seatProps = true,
     kind = "hall", x0 = -160, z0 = -130, x1 = 160, z1 = 150,
+    openWalls = true, -- im1 (user 2026-12-31: "make sure indoors of the buildings match the outdoor shapes and styles"): im1.league_lobby is the four walls, in the outside's marble, leaded windows and frieze
     wallH = 96,
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },
     exitMark = true,
@@ -37,9 +38,6 @@ return {
       doorways = { { x = 0, z = -130, y = 0, f = 0, kind = "door", w = 24, h = 30, depth = 4 } }, -- THE GREAT DOOR (north wall)
       hall = {
         surfaces = { sand = SAND, carpet = CARPET },
-        cornice = { h = 8, d = 5, s = "band" },
-        skirting = { h = 6, d = 1.5, s = "plate" },
-        ledges = { { y = 68, h = 4, d = 4, s = "band" } },
         floor = { ao = { w = 16, a = 0.45 },
           inlays = {
             { -14, -120, 14, 140, s = "carpet", tint = { 190, 60, 56 } },                                           -- the runner: portal -> great door
@@ -49,12 +47,13 @@ return {
             { 60, 58, 116, 114, s = "plate", tint = GOLD, frame = { w = 2.5, h = 0.8, s = "band" } },                -- the statue's ring
             { -126, 38, -78, 100, s = "carpet", tint = { 120, 150, 190 }, frame = { w = 2.5, h = 0.8, s = "band" } }, -- cpmap1: the waiting corner's rug (table + chairs), across from the statue
           } },
-        rim = { w = 110, s = "band", face = "wall", tint = { 204, 190, 160 } },
         apron = { depth = 140, s = "floor", tint = { 190, 176, 150 } },
       },
     },
   },
   look = {
+    cam = { dist = 225, pitch = 0.72 }, -- im1: the walls and their windows are in the picture
+    pools = { { -160, -107, 40, a = 0.30, glass = { 1, 0 } }, { 160, -107, 40, a = 0.16, glass = { -1, 0 } }, { -160, -60, 40, a = 0.30, glass = { 1, 0 } }, { 160, -60, 40, a = 0.16, glass = { -1, 0 } }, { -160, -13, 40, a = 0.30, glass = { 1, 0 } }, { 160, -13, 40, a = 0.16, glass = { -1, 0 } }, { -160, 33, 40, a = 0.30, glass = { 1, 0 } }, { 160, 33, 40, a = 0.16, glass = { -1, 0 } }, { -160, 80, 40, a = 0.30, glass = { 1, 0 } }, { 160, 80, 40, a = 0.16, glass = { -1, 0 } }, { -160, 127, 40, a = 0.30, glass = { 1, 0 } }, { 160, 127, 40, a = 0.16, glass = { -1, 0 } }, { -137, -130, 40, a = 0.20, glass = { 0, 1 } }, { 137, -130, 40, a = 0.20, glass = { 0, 1 } }, { -92, -130, 40, a = 0.20, glass = { 0, 1 } }, { 92, -130, 40, a = 0.20, glass = { 0, 1 } }, { -46, -130, 40, a = 0.20, glass = { 0, 1 } }, { 46, -130, 40, a = 0.20, glass = { 0, 1 } } }, -- im1: the sun through the leaded windows
     dust = { rate = 3, x0 = -160, z0 = -130, x1 = 160, z1 = 150, h = 30, c = { 1.0, 0.95, 0.8 }, a = 0.2, wind = 1 },
     glows = { { 0, 50, -126, 18, c = { 1.0, 0.85, 0.5 }, a = 0.4, pulse = 3 }, { -130, 30, -6, 12, c = { 0.5, 0.9, 1.0 }, a = 0.35, pulse = 2 } },
   },
@@ -72,6 +71,7 @@ return {
     { id = "lb_pc_fame", x = -130, y = 0, z = -50, w = 16, d = 22, script = "league.fame_terminal", uxHint = { icon = "clue" }, when = { flag = "league.champion" } }, -- league6: the PC shows the HALL OF FAME records
   },
   props = {
+    { id = "league_walls", piece = "im1.league_lobby", x = 0, y = 0, z = 0, f = 0, scale = 1, solid = false },
     -- WEST: the HEALING COUNTER (the nurse behind it, the machine), a terminal, waiting chairs
     { id = "lb_heal", piece = "furnish.pc_counter_white", x = -122, y = 0, z = -27, f = 90, scale = 0.9 },   -- (two wings, the nurse between - br4a: she stood inside one counter)
     { id = "lb_heal_n", piece = "furnish.pc_counter_white", x = -122, y = 0, z = 27, f = 90, scale = 0.9 },
@@ -100,9 +100,6 @@ return {
     { id = "lb_col6", piece = "realgam2.glass_pillar", coll = { "box", w = 6, d = 6 }, scale = 1.3, x = 50, y = -36, z = 40, f = 0 },
     { id = "lb_col7", piece = "realgam2.glass_pillar", coll = { "box", w = 6, d = 6 }, scale = 1.3, x = -50, y = -36, z = 100, f = 0 },
     { id = "lb_col8", piece = "realgam2.glass_pillar", coll = { "box", w = 6, d = 6 }, scale = 1.3, x = 50, y = -36, z = 100, f = 0 },
-    { id = "lb_emblem", piece = "original2.gym_emblem", x = 0, y = 52, z = -128, f = 0, solid = false },
-    { id = "lb_banner_w", piece = "signage.lit_panel", x = -44, y = 38, z = -128, f = 0, solid = false },
-    { id = "lb_banner_e", piece = "signage.lit_panel", x = 44, y = 38, z = -128, f = 0, solid = false },
     { id = "lb_lamp_w", piece = "lights.lamp_stand", x = -30, y = 0, z = -118, f = 0 },
     { id = "lb_lamp_e", piece = "lights.lamp_stand", x = 30, y = 0, z = -118, f = 0 },
     { id = "lb_bust_w", piece = "glasslab.statue", x = -100, y = 0, z = -80, f = 0, scale = 0.7 },

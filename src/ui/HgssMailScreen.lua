@@ -184,7 +184,7 @@ function V:writeAct(target)
     self.result = self.mail
     self.closing, self.fade = true, 0
   else
-    self:ask(txt(self.game, 233, 3, "Stop giving the Pokémon\nMail?"), function()
+    self:ask(txt(self.game, 233, 3, require("src.core.Strings")("Stop giving the Pokémon\nMail?")), function()
       self.result = nil
       self.closing, self.fade = true, 0
     end)

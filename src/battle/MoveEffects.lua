@@ -62,8 +62,8 @@ local function arStageLines(who, stat, delta, moved)
     return { Strings(delta > 0 and "%s's %s\nwon't go higher!"
                      or "%s's %s\nwon't go lower!", name, label) }
   end
-  local line = delta >= 2 and "%s's %s\nsharply rose!" or delta == 1 and "%s's %s\nrose!"
-    or delta == -1 and "%s's %s\nfell!" or "%s's %s\nharshly fell!"
+  local line = delta >= 2 and require("src.core.Strings").source("%s's %s\nsharply rose!") or delta == 1 and require("src.core.Strings").source("%s's %s\nrose!")
+    or delta == -1 and require("src.core.Strings").source("%s's %s\nfell!") or require("src.core.Strings").source("%s's %s\nharshly fell!")
   return { Strings(line, name, label) }
 end
 

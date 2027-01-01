@@ -72,6 +72,29 @@ function M.fixArrival(cut)
   return true
 end
 
+-- smallbugs (played: CONTINUE at Agate's bridge, a map arrival at Phenac): she was not shown yet when the room loaded, so neither the arrival spot
+-- (Place70) nor the fix above placed her, and the room's script then showed her ON Wes until his first steps. From the load until Wes first
+-- walks: shown, following, nothing scripted and within 2 u of him -> the game's own spot, 9.0 behind him (else round him, where she can stand).
+M.ON_WES = 2
+function M.offWes(cut)
+  local f = cut.f
+  local pa, p = f and f.partner, f and f.player
+  if not (M.ON and pa and p) or cut._sbWalked then return false end
+  local lx, lz = cut._sbX or p.x, cut._sbZ or p.z
+  local d = math.abs(p.x - lx) + math.abs(p.z - lz)
+  cut._sbX, cut._sbZ = p.x, p.z
+  if d > 0.01 and d < 20 then cut._sbWalked = true; return false end -- his own steps (a jump farther than that is a placing)
+  if cut.locked or not cut.follow or not cut:partnerShown() or pa.move or pa.path then return false end
+  if (pa.x - p.x) ^ 2 + (pa.z - p.z) ^ 2 > M.ON_WES ^ 2 then return false end
+  local P44, P70 = require("src.colosseum.field.Partner44"), require("src.colosseum.field.Place70")
+  local x, z = P70.spot(p.x, p.z, p.facing, P70.D)
+  local y = P44.standAt(f, x, p.y, z, pa.radius or 4, pa.height or 17)
+  if y and math.abs(y - p.y) < 13 then pa.x, pa.y, pa.z, pa.facing = x, y, z, p.facing
+  elseif not P44.placeNear(f, pa, p, P70.D) then cut._sbWalked = true; return false end -- no room anywhere round him: once is enough
+  M.stats.offWes = (M.stats.offWes or 0) + 1
+  return true
+end
+
 function M.install(C)
   if M.DISABLED then return end -- harness: the before run
   C = C or require("src.colosseum.field.FieldCutscene")
@@ -85,6 +108,7 @@ function M.install(C)
     local r = oUpdate(self, dt, ...)
     local f = self.f
     local pa = f and f.partner
+    if pa and not self._sbWalked then pcall(M.offWes, self) end -- smallbugs
     if pa and self._rf2arrive and f.player then -- a + host / road segment that moves Wes after the room load
       self._rf2arrive = self._rf2arrive - (dt or 0)
       local p = f.player
@@ -119,6 +143,7 @@ function M.install(C)
   local oAfter = C.afterLoad
   function C:afterLoad(...)
     local r = oAfter(self, ...)
+    self._sbWalked, self._sbX, self._sbZ = nil, nil, nil -- smallbugs
     pcall(M.fixArrival, self)
     self._rf2arrive = (M.ON and self.f and self.f.rec and self.f.rec.plusRoom) and M.ARRIVE_S or nil
     return r

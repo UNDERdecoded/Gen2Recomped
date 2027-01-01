@@ -571,7 +571,8 @@ function M.worldOf(fo)
   if b.clipWalk and b.clipWalk.on then dy, pitch, roll, yaw, sy, sxz, side, fwd, sz = 0, 0, 0, 0, 1, 1, 0, nil, nil end -- follow5: the clip moves the body
   local extra = 0
   if fo.hop then extra = (b.rig.height or 6) * 0.35 * sin(pi * min(1, (0.45 - fo.hop) / 0.45)) end
-  local base = fo.mode == "surf" and -(b.rig.height or 6) * 0.25 or (b.hover or 0)
+  local base = fo.mode == "surf" and -(b.rig.height or 6) * 0.30 or (b.hover or 0) -- water2: half in the water, no hops
+  if fo.mode == "surf" then extra = 0; dy = dy * 0.35 + (b.rig.height or 6) * 0.03 * sin((love and love.timer and love.timer.getTime() or 0) * 1.7) end
   if fo.mode == "dive" then base = (b.rig.height or 6) * 0.3 end
   -- the model's lowest point (or its hover) on the floor: lift = -ground + base + bob (model units, scaled)
   local lift = -(b.ground or 0) + base + dy + extra
@@ -808,6 +809,49 @@ end
 
 function M.reset() M.state = nil end
 
+-- harvfollow1: THE FOLLOWER LENT OUT (plus/outpost/OutpostThrow: the POKeMON to throw is the one already walking behind Wes, so
+-- it goes and works itself): while lent, OutpostThrow moves and animates it; it is still drawn (body, shadow, flash) here, once.
+-- Anything that hides it, a room change, a new lead or followers switched off ends the loan at once.
+M.LEND_IDLE = 1 -- s without a tick of the borrower: back to Wes
+function M.same(a, b) -- the same party member? (the same table, or the same POKeMON read again from the save)
+  return a ~= nil and b ~= nil and (a == b or ((a.pid or 0) ~= 0 and M.keyOf(a) == M.keyOf(b)))
+end
+function M.lend(f, o) -- -> the follower when o.member is the one out behind Wes now
+  local st = M.state
+  local fo = st and st.f == f and st.rec == f.rec and not st.pending and st.fo
+  if not (fo and M.enabled() and fo.visible and fo.x and fo.body) then return nil end
+  if not (M.same(o.member, M.lead(partyOf(f))) and st.key == M.keyOf(o.member)) then return nil end
+  st.lent, st.lentIdle = o, 0
+  return fo
+end
+function M.holds(f, o) -- the borrower's tick: still lent?
+  local st = M.state
+  if not (st and st.f == f and st.lent == o) then return false end
+  st.lentIdle = 0
+  return true
+end
+function M.attackPose(fo) -- the attack clip, its resting clip kept for the way back
+  local b = fo.body
+  local a = b and b.actor
+  if not a then return end
+  if not b.disc and not b.rest then b.rest = { a.clip, a.clipIx, a.role } end
+  pcall(a.setRole, a, "attack")
+  if not a.clip then M.restPose(fo) end
+end
+function M.restPose(fo)
+  local b = fo and fo.body
+  if not (b and b.rest) then return end
+  b.actor.clip, b.actor.clipIx, b.actor.role, b.actor.frame = b.rest[1], b.rest[2], b.rest[3], 0
+  b.rest = nil
+end
+function M.giveBack(st)
+  if not (st and st.lent) then return end
+  st.lent = nil
+  local fo = st.fo
+  M.restPose(fo)
+  fo.trail = fo.x and { { fo.x, fo.z, fo.y } } or {} -- (it walks on from where it is)
+end
+
 -- per frame (Field:update's hook line)
 function M.tick(f, dt)
   local t0 = os.clock()
@@ -822,7 +866,7 @@ function M.tickInner(f, dt)
   do local okL, Load = pcall(require, "src.colosseum.follow.FollowLoad"); if okL then pcall(Load.tick, f) end end -- FOLLOW r2: background model loads
   local st = M.state
   if not M.enabled() then
-    if st and st.fo then st.fo.visible = false end
+    if st and st.fo then M.giveBack(st); st.fo.visible = false end -- harvfollow1: + giveBack
     return
   end
   if not st or st.f ~= f then
@@ -833,6 +877,7 @@ function M.tickInner(f, dt)
   local fo = st.fo
   -- a room load released the meshes: rebuild, behind Wes
   if st.rec ~= f.rec or st.models ~= f.models then
+    M.giveBack(st) -- harvfollow1
     if st.rec then M.stats.rooms = M.stats.rooms + 1 end
     st.rec, st.models = f.rec, f.models
     st.key, fo.body = nil, nil
@@ -847,6 +892,7 @@ function M.tickInner(f, dt)
   -- thread step a frame); the old follower stays out until the new one is ready, then they swap with the flash
   local Load = require("src.colosseum.follow.FollowLoad")
   if key ~= st.key then
+    M.giveBack(st) -- harvfollow1
     st.key = key
     st.pending, st.pendingT = m, 0
     if not m then fo.body = nil end
@@ -876,9 +922,14 @@ function M.tickInner(f, dt)
   end
   if not fo.body then fo.visible = false; return end
   local why, mode = M.hiddenWhy(f, fo.body, m)
+  if not why then -- harvfollow1: this very POKeMON is out by a throw (its model was not in yet, a new lead...): never two of it
+    local Th = package.loaded["src.colosseum.plus.outpost.OutpostThrow"]
+    if Th and Th.hasOut and Th.hasOut(fo.body.member or m, dt) then why = "thrown" end
+  end
   local rui = f.partner and f.scripts and f.scripts.cut and f.scripts.cut.partnerShown and f.scripts.cut:partnerShown()
   local gap = M.gapFor(fo.body, rui)
   if why then
+    M.giveBack(st) -- harvfollow1
     if fo.visible and fo.x and why ~= "battle" and why ~= "fade" and why ~= "scene" and why ~= "scene camera" then
       -- back into its ball: the flash where it stood
       fo.flash = M.FLASH
@@ -922,6 +973,15 @@ function M.tickInner(f, dt)
   local hx = st.lastPX and sqrt((p.x - st.lastPX) ^ 2 + (p.z - st.lastPZ) ^ 2) / max(1e-3, dt) or 0
   st.lastPX, st.lastPY, st.lastPZ = p.x, p.y, p.z
   st.vy = vy
+  if st.lent then -- harvfollow1: OutpostThrow moves it
+    st.lentIdle = (st.lentIdle or 0) + dt
+    if st.lentIdle > M.LEND_IDLE then M.giveBack(st)
+    else
+      fo.appear = min(1, (fo.appear or 1) + dt / 0.3)
+      if fo.flash then fo.flash = fo.flash - dt; if fo.flash <= 0 then fo.flash = nil end end
+      return
+    end
+  end
   local liftR = M.gapFor(fo.body, rui) + M.LIFT_R
   local riding = abs(vy) > M.LIFT_VY and hx < 12 and fo.x and (fo.x - p.x) ^ 2 + (fo.z - p.z) ^ 2 < liftR * liftR
   if riding then
@@ -950,7 +1010,9 @@ function M.tickInner(f, dt)
   else st.levelT = 0 end
   if fo.mode == "surf" then -- on the water where Wes rides (hm/HmSurf seats him RIDE_Y over his floor)
     local HS = package.loaded["src.colosseum.plus.hm.HmSurf"]
-    fo.y = math.max(floorFor(f, fo.x, fo.z, p.y), p.y + (HS and HS.RIDE_Y or 5)) -- never under the bank
+    local okR, RM = pcall(require, "src.colosseum.plus.water.ReflectMap1") -- water2: the drawn water's own height (it hung RIDE_Y over it, on the water like on a floor)
+    local wy = okR and f.rec and f.rec.plusRoom and RM.levelAt(f, fo.x, fo.z, 0) or nil
+    if wy then fo.y = wy else fo.y = math.max(floorFor(f, fo.x, fo.z, p.y), p.y + (HS and HS.RIDE_Y or 5)) end -- never under the bank
   end
   if fo.mode == "dive" then fo.y = max(fo.y, p.y) end
   fo.appear = min(1, (fo.appear or 1) + dt / 0.3)
@@ -1013,7 +1075,7 @@ function M.facingFollower(f)
   local st = M.state
   local fo = st and st.f == f and st.fo
   local p = f.player
-  if not (fo and fo.visible and fo.x and p) then return nil end
+  if not (fo and fo.visible and fo.x and p) or st.lent then return nil end -- harvfollow1: A does not talk to it at its work
   local dx, dz = fo.x - p.x, fo.z - p.z
   local d = sqrt(dx * dx + dz * dz)
   local reach = M.TALK_REACH + 0.5 * max(fo.body.rig.length or 4, fo.body.rig.width or 4) * (fo.body.scale or 1)

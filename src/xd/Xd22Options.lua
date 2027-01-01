@@ -129,8 +129,15 @@ end
 -- EXIT: the question only when the rumble changed (0x800A7464)
 function O.asks(rumbleAtOpen, rumbleNow) return rumbleAtOpen ~= rumbleNow end
 
--- a page's rows (pure over the settings modules): { kind = "opt" / "gfx" / "section" / "action", ... }
+-- optreset1: RESET TO DEFAULTS at the end of every page of the port's own settings
 function O.pageRows(pageId)
+  local rows = O.pageRows0(pageId)
+  rows[#rows + 1] = { kind = "section", label = "RESET" }
+  rows[#rows + 1] = { kind = "action", id = "resetAll", label = "RESET TO DEFAULTS", note = "Every setting on every page back to its default. Press twice. Your saves, buttons and online settings stay." }
+  return rows
+end
+-- a page's rows (pure over the settings modules): { kind = "opt" / "gfx" / "section" / "action", ... }
+function O.pageRows0(pageId)
   local rows = {}
   if pageId == "graphics" then
     local last
@@ -342,6 +349,17 @@ end
 function O:runAction(r)
   self.stats.actions = self.stats.actions + 1
   if r.tex then return require("src.colosseum.tex.TexWhole1").xdAction(self, r) end -- texwhole1
+  if r.id == "resetAll" then -- optreset1: asked twice
+    self._reset = self._reset or {}
+    local OR = require("src.core.OptionReset")
+    if OR.confirm(self._reset) then
+      OR.disc()
+      self.stereo, self.rumble = true, true
+      self.atOpen = { stereo = true, rumble = true }
+      self.note = "All settings are back to their defaults."
+    else self.note = "Reset every setting? Press again to confirm." end
+    return
+  end
   if r.id == "gfxReset" then
     local ok, p = pcall(function() return require("src.ui.colosseum.GfxOptions").resetToPreset() end)
     self.note = ok and ("Preset rows set back to " .. tostring(p):upper() .. ".") or ("Reset: " .. tostring(p))

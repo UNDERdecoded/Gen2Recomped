@@ -163,11 +163,12 @@ varying vec3 vN;
 uniform mat4 viewProj; // and2: vertex-only uniforms inside VERTEX (GLES link)
 uniform float flipY;
 uniform float farZ;
+uniform float lift; // pithill1: u the opening is raised for its look at the land
 attribute vec3 VertexNormal;
 vec4 position(mat4 transform_projection, vec4 vertex_position)
 {
     vN = VertexNormal;
-    vec4 p = viewProj * vec4(vertex_position.xyz, 1.0);
+    vec4 p = viewProj * vec4(vertex_position.x, vertex_position.y + lift, vertex_position.z, 1.0);
     p.y *= flipY;
     if (farZ > 0.5) p.z = p.w * 0.99995;
     return p;
@@ -176,8 +177,11 @@ vec4 position(mat4 transform_projection, vec4 vertex_position)
 #ifdef PIXEL
 uniform vec3 sunDir;
 uniform float amb;
+uniform float useSeen;
+uniform Image seen; // pithill1: white where the opening is not behind a rise of land
 vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
 {
+    if (useSeen > 0.5 && Texel(seen, sc / love_ScreenSize.xy).r < 0.5) { discard; }
     vec4 t = Texel(tex, uv);
     float l = amb + (1.0 - amb) * max(0.0, dot(normalize(vN), sunDir));
     return vec4(t.rgb * color.rgb * l, color.a * t.a);
@@ -198,6 +202,94 @@ local FORMAT = { { "VertexPosition", "float", 3 }, { "VertexTexCoord", "float", 
 -- ---- the field side ------------------------------------------------------------------------------------------------------
 -- (RoadPatch.draw3d's "-- build4" line: right after the road's land, before every piece / person)
 local cache = {}
+
+-- pithill1 (user 2026-12-30: "if there's a hill in front of it I still see the dug area through the hill"): the opening's
+-- depth hole was cut with no look at what stands nearer - the land is one surface in the depth buffer, and a rise between
+-- the eye and the base was cut open too. The canvas has no stencil and its depth can't be read while it is bound, so:
+-- BEFORE the land is drawn (RoadPatch.draw3d), the land's solid parts go depth-only into a canvas of our own, then every
+-- opening white where it passes; the hole is cut only there. Only on a frame with a dug base in front of the eye.
+M.HILL = true
+M.HILL_FAR = 4500
+function M.frameKey(f) return f and f._pitSeenNo or nil end
+-- the bases with dug cells on this road: own + visited -> { { base, datum, slot } }
+function M.dugBases(st)
+  local out = {}
+  local O = package.loaded["src.colosseum.plus.outpost.Outpost"]
+  if not (O and O.st and O.st == st) then return out end
+  local VS = package.loaded["src.colosseum.plus.outpost.OutpostVisitSolid1"]
+  if M.VISITED and VS and VS.st == st then for i, e in ipairs(VS.list or {}) do if e.base.dig and next(e.base.dig) then out[#out + 1] = { e.base, e.datum, "v" .. i } end end end
+  local o = O.state()
+  local base = o and require("src.colosseum.plus.outpost.OutpostState").base(o, O.roomName(st))
+  if base and base.dig and next(base.dig) then out[#out + 1] = { base, O.datum(st, base), st } end
+  return out
+end
+-- pure: is a base at (x, y, z) in front of the eye and near enough to matter? -> its distance, or nil
+function M.inFront(view, x, y, z)
+  local zc = view[9] * x + view[10] * y + view[11] * z + view[12]
+  if -zc < -400 or -zc > M.HILL_FAR then return nil end
+  local xc = view[1] * x + view[2] * y + view[3] * z + view[4]
+  if math.abs(xc) - 400 > max(0, -zc) * 1.4 then return nil end
+  return max(1, sqrt(xc * xc + zc * zc))
+end
+function M.look(f, st, vp, view)
+  M.seenFrame = nil
+  if not (M.ON and M.HILL and st and st.stream and st.frame) then return end
+  local todo, far = {}, 0
+  for _, e in ipairs(M.dugBases(st)) do
+    local wx, wz = st.frame:toWorld(e[1].x, e[1].z)
+    local d = M.inFront(view, wx, e[2], wz)
+    local c = cache[e[3]]
+    if d and c and c.open then todo[#todo + 1] = c; far = max(far, d) end -- (its mesh is made by the first drawBase: one frame later)
+  end
+  if #todo == 0 then return end
+  local s = sh()
+  if not s then return end
+  local G = love.graphics
+  local cur = G.getCanvas()
+  if type(cur) == "table" then return end
+  local w, h = G.getDimensions()
+  if cur then w, h = cur:getDimensions() end
+  local m = M.seenC
+  if not m or m:getWidth() ~= w or m:getHeight() ~= h then
+    if m then m:release() end
+    m = G.newCanvas(w, h, { dpiscale = 1 }); m:setFilter("nearest", "nearest")
+    M.seenC = m
+  end
+  local Gx = package.loaded["src.colosseum.render.gfx.Gfx"]
+  local fr = Gx and Gx.frame
+  local white = image("white", function() local d = love.image.newImageData(1, 1); d:setPixel(0, 0, 1, 1, 1, 1); return d end)
+  if not white then return end
+  s:send("seen", white) -- (last frame's mask must not be bound while it is drawn into)
+  G.push("all")
+  G.setCanvas({ m, depth = true })
+  G.clear(0, 0, 0, 1, true, 1)
+  G.setShader(s)
+  G.setBlendMode("replace", "premultiplied"); G.setMeshCullMode("none"); G.setColor(1, 1, 1, 1)
+  s:send("viewProj", "row", { { vp[1], vp[2], vp[3], vp[4] }, { vp[5], vp[6], vp[7], vp[8] }, { vp[9], vp[10], vp[11], vp[12] }, { vp[13], vp[14], vp[15], vp[16] } })
+  s:send("flipY", -1); s:send("farZ", 0); s:send("useSeen", 0); s:send("amb", 1); s:send("lift", 0)
+  G.setDepthMode("lequal", true); G.setColorMask(false, false, false, false)
+  local list = {}
+  st.stream:ahead604(view, list)
+  for _, lm in ipairs(list) do
+    for _, p in ipairs(lm.mesh and lm.parts or {}) do
+      if not (p.translucent or p.noCast or p.blend or p.noZUpdate) then lm.mesh:setDrawRange(p.first, p.count); G.draw(lm.mesh) end
+    end
+    if lm.mesh then lm.mesh:setDrawRange() end
+  end
+  G.setColorMask(true, true, true, true); G.setDepthMode("lequal", false)
+  for k = 0, 1 do -- as it lies, and raised (a far chunk is a coarser mesh: a few u over or under the true land)
+    s:send("lift", k * (1 + far * 0.004))
+    for _, c in ipairs(todo) do c.open:setTexture(white); G.draw(c.open); c.open:setTexture() end
+  end
+  s:send("lift", 0)
+  G.setShader()
+  G.pop() -- (back to the scene's own targets)
+  if cur and not (fr and fr.depth) then G.clear(false, false, 1) end -- a temporary depth buffer is not kept over the change (nothing but the sky was drawn yet)
+  f._pitSeenNo = (f._pitSeenNo or 0) + 1
+  M.seenFrame = f._pitSeenNo
+  M.stats.looks = (M.stats.looks or 0) + 1
+end
+
 function M.draw(f, st, vp, view)
   if not M.ON then return end
   local O = package.loaded["src.colosseum.plus.outpost.Outpost"]
@@ -276,6 +368,10 @@ function M.drawBase(f, st, vp, base, datum, editing, slot) -- obase2: (was M.dra
     c.lips = mesh(q.lips or {}, "lip") -- build5
   end
   -- 1) the opening: the land's depth pushed to the far plane, colour off
+  s:send("lift", 0)
+  local seen = M.seenFrame == M.frameKey(f) and M.seenC or nil -- pithill1
+  s:send("useSeen", seen and 1 or 0)
+  if seen then s:send("seen", seen) end
   if c.open then
     s:send("farZ", 1); s:send("amb", 1)
     G.setColorMask(false, false, false, false)
@@ -283,6 +379,7 @@ function M.drawBase(f, st, vp, base, datum, editing, slot) -- obase2: (was M.dra
     G.draw(c.open)
     G.setColorMask(true, true, true, true)
   end
+  s:send("useSeen", 0)
   -- 2) the pit: earth walls, the floor (normal depth)
   s:send("farZ", 0); s:send("amb", 0.55)
   G.setDepthMode("lequal", true)

@@ -5,6 +5,6 @@
 local list = {}
 for _, n in ipairs({ "aerie2b_tank_cpa2b", "aerie2b_server_cpa2b", "aerie2b_board_cpa2b", "road_gate_pola", "or1_ruin_arch", "scaffold", "market_stall", "obs_dome", "telescope", "league_pylon_lg4", "sighting_stone" }) do
   local second = n == "obs_dome" or n == "telescope" or n == "market_stall" -- (their first try, *_cpm6.glb, is used nowhere)
-  list[#list + 1] = { id = "lib_" .. n .. "_lod", file = "models/lib_" .. n .. (second and "_lod_cpm6b.glb" or "_lod_cpm6.glb"), title = "LIB-M6: far version of lib_" .. n }
+  list[#list + 1] = { id = "lib_" .. n .. "_lod", file = "models/lib_" .. n .. (n == "scaffold" and "_lod_mv1.glb" --[[ mv1 ]] or second and "_lod_cpm6b.glb" or "_lod_cpm6.glb"), title = "LIB-M6: far version of lib_" .. n }
 end
 return { kind = "models", list = list }

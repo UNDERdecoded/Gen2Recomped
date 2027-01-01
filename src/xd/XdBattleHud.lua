@@ -278,6 +278,7 @@ function H.drawIn(me, L)
   ::boxes23:: -- xd20 (r23 story)
   if me.srHud == false and not (me.msg and me.msg.text and me.msg.text ~= "") then return true end -- xd20 (r23 story): the look itself: no empty message box
   if (me.sim47 or me.xd50chain) and not (me.msg and me.msg.text and me.msg.text ~= "") then return true end -- xd50m: no empty box (the "|" capsule bottom-left in the sim's first frames, r47; the EXP bar's gaps - Dolphin s50c / l49c f172 show none)
+  if me.noEmptyLine and not (me.phase == "command" and me.cmd) and not (me.msg and me.msg.text and me.msg.text ~= "") then return true end -- battleui1: another game's battle in XD's screen (src/battle/BattleStyle3D.lua) has frames with no line
   -- the line: the first bubble, nine-sliced - xd12: at the lower left, as wide as its text (the game's frame)
   local bx, by, bw, bh = ox + H.GAME.line[1] * s, oy + H.GAME.line[2] * s, H.GAME.line[3] * s, H.GAME.line[4] * s
   do

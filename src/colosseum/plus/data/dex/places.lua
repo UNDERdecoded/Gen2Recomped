@@ -9,769 +9,797 @@ return {
   { room = "plus:cinder_cave2", name = "Ember Cave - Smelt Hollow", at = "plus:cinderstep", z = -474, opens = "Chapter \"Valley Echoes\" - once Mt. Battle is on your map" }, -- 2
   { room = "plus:cinder_cave3", name = "Ember Cave - Basalt Steps", at = "plus:cinderstep", z = -474, opens = "Chapter \"Valley Echoes\" - once Mt. Battle is on your map" }, -- 3
   { room = "plus:cinder_core", name = "Inner Volcano", at = "plus:cinderstep", z = -474, opens = "Chapter \"Valley Echoes\" - once Mt. Battle is on your map" }, -- 4
-  { room = "plus:road_r1", name = "R1 The Long Road", opens = "Chapter \"The Long Road\" - from your first ride out" }, -- 5
-  { room = "plus:road_r6", name = "R6 The Lab Track", opens = "Chapter \"Signal at the Mesa\" - once the Shadow Lab is on your map" }, -- 6
-  { room = "plus:desert_ruin", name = "Sunken Shrine", at = "plus:road_r1", z = 10620, opens = "The hidden shrine in R1's deep sand" }, -- 7
-  { room = "plus:saltwind_cove", name = "Saltwind Cove", opens = "Chapter \"Eve of the Tower\" - by the cove track off R2; the water needs SURF" }, -- 8
-  { room = "plus:lq01_ice1", name = "Frostvein Hollow", at = "D2_out", opens = "Chapter \"Valley Echoes\" - after beating Dakim, needs badge 2" }, -- 9
-  { room = "plus:lq01_ice2", name = "Frostvein Hollow", at = "D2_out", opens = "Chapter \"Valley Echoes\" - after beating Dakim, needs badge 2" }, -- 10
-  { room = "plus:lq01_ice3", name = "Frostvein Hollow", at = "D2_out", opens = "Chapter \"Valley Echoes\" - after beating Dakim, needs badge 2" }, -- 11
-  { room = "plus:i7_b4", name = "Under B4 - The Siding", at = "plus:road_r4", opens = "Chapter \"Freight Line\" - after the subway ride" }, -- 12
-  { room = "plus:lq03_b4", name = "The Under B4", at = "plus:road_r4", z = 1900, opens = "Chapter \"Freight Line\" - after the subway ride" }, -- 13
-  { room = "plus:i7_platform", name = "Ironhollow Freight Platform", at = "plus:road_r4", z = 1900, opens = "Chapter \"Freight Line\" - after the subway ride" }, -- 14
-  { room = "plus:lq03_depot", name = "Ironhollow Rail Depot", at = "plus:road_r4", z = 1900, opens = "Chapter \"Freight Line\" - after the subway ride" }, -- 15
-  { room = "plus:sea_s1", name = "Saltwind Sea", at = "plus:saltwind_cove", z = -540, opens = "Chapter \"Eve of the Tower\" - needs SURF (badge 4)" }, -- 16
-  { room = "plus:lq02_mesa", name = "Watchtower Mesa", at = "plus:road_r3", z = 11440, opens = "Chapter \"Signal at the Mesa\" - after the lab story in The Under" }, -- 17
-  { room = "plus:e12_trail", name = "Mt. Battle - Summit Trail", at = "D2_out", opens = "Chapter \"Summit and Cups\"" }, -- 18
-  { room = "plus:i5_ridge", name = "Echo Ridge", at = "D2_out", opens = "Chapter \"Valley Echoes\" - after beating Dakim" }, -- 19
-  { room = "plus:i5_vista", name = "Highmesa Overlook", at = "D2_out", opens = "Chapter \"Valley Echoes\" - after beating Dakim" }, -- 20
-  { room = "plus:lq01_trail", name = "Frostline Trail", at = "D2_out", opens = "Chapter \"Valley Echoes\" - after beating Dakim" }, -- 21
-  { room = "plus:oasis_r2", name = "Wash-Bend Oasis", at = "plus:road_r2", z = 9800, opens = "Chapter \"Dust Trail\" - once you reach Phenac City" }, -- 22
-  { room = "plus:r4_wellcave", name = "Old Well Cave", at = "plus:road_r4", z = 16300, opens = "Chapter \"Rustgate\" - the lower floor needs FLASH" }, -- 23
-  { room = "plus:hm_lab", name = "Quarry Trail", at = "M2_out", opens = "Chapter \"Rustgate\" - needs badge 1 and ROCK SMASH" }, -- 24
-  { room = "plus:i4_echo", name = "Echo Hall", at = "M3_shrine_1F", opens = "Chapter \"The First Glow\" - after your first purification at the Relic Stone" }, -- 25
-  { room = "plus:i4_roots", name = "Root Gallery", at = "M3_shrine_1F", opens = "Chapter \"The First Glow\" - after your first purification at the Relic Stone" }, -- 26
-  { room = "plus:i4_stair", name = "Hollow Stair", at = "M3_shrine_1F", opens = "Chapter \"The First Glow\" - after your first purification at the Relic Stone" }, -- 27
-  { room = "plus:relic_circle", name = "Relic Circle", at = "M3_shrine_1F", opens = "Chapter \"The First Glow\" - after your first purification at the Relic Stone" }, -- 28
-  { room = "plus:i3_gallery", name = "No. 3 Ore Gallery", at = "M2_out", opens = "Chapter \"Rustgate\" - after winning the Pyrite Colosseum" }, -- 29
-  { room = "plus:i3_haulage", name = "Haulage Shaft", at = "M2_out", opens = "Chapter \"Rustgate\" - after winning the Pyrite Colosseum" }, -- 30
-  { room = "plus:i3_sump", name = "The Flooded Sump", at = "M2_out", opens = "Chapter \"Rustgate\" - after winning the Pyrite Colosseum" }, -- 31
-  { room = "plus:i3_adit", name = "Rustgate Adit", at = "M2_out", opens = "Chapter \"Rustgate\" - after winning the Pyrite Colosseum" }, -- 32
-  { room = "plus:r9_slot", name = "Canyon Slot Cave", at = "plus:road_r9", z = 6000, opens = "Chapter \"Eve of the Tower\" - needs badge 1 and ROCK SMASH" }, -- 33
-  { room = "plus:i2_tunnels", name = "Waterworks Tunnels", at = "M1_out", opens = "Chapter \"The Old Waterworks\" - after the mayor and the stadium in Phenac" }, -- 34
-  { room = "plus:wreck_hold", name = "The Flooded Hold", at = "plus:saltwind_cove", z = -540, opens = "Chapter \"The Net Raiders\" - needs SURF" }, -- 35
-  { room = "plus:road_r15", name = "R15 The Crash Road", at = "plus:road_r1", z = 9300, opens = "After the wreck is found, off R1" }, -- 36
-  { room = "plus:aerie_ruins", name = "The Aerie Wreck", at = "plus:road_r1", z = 9300, opens = "At the end of R15" }, -- 37
-  { room = "plus:bv_basin", name = "Bloomvale Basin", opens = "Chapter \"The Elders' Trials\" - from Highmesa, needs ROCK CLIMB" }, -- 38
-  { room = "plus:ds_rift", name = "Dragonspine Rift", at = "plus:road_r1", z = 10520, opens = "Chapter \"The Glass Labyrinth\" - after the chapter" }, -- 39
-  { room = "plus:es_steppe", name = "Ember Steppe", opens = "Chapter \"The Dry Season\" - once the chapter has started" }, -- 40
-  { room = "plus:tidewrack_atoll", name = "Tidewrack Atoll", at = "plus:saltwind_cove", z = -540, opens = "Chapter \"The Net Raiders\" - after the chapter, needs SURF" }, -- 41
-  { room = "plus:tidewrack_cave", name = "The Drowned Cave", at = "plus:saltwind_cove", z = -540, opens = "Chapter \"The Net Raiders\" - after the chapter, needs SURF" }, -- 42
-  { room = "plus:i9_drifts", name = "The Brightvein - B1 Old Workings", at = "plus:road_r4", z = 5600, opens = "Chapter \"The Brightvein\"" }, -- 43
-  { room = "plus:i9_haulage", name = "The Brightvein - B1 Haulage Drift", at = "plus:road_r4", z = 5600, opens = "Chapter \"The Brightvein\"" }, -- 44
-  { room = "plus:i9_gallery2", name = "The Brightvein - B2 Far Gallery", at = "plus:road_r4", z = 5600, opens = "Chapter \"The Brightvein\"" }, -- 45
-  { room = "plus:i9_galleries", name = "The Brightvein - B2 Glowing Galleries", at = "plus:road_r4", z = 5600, opens = "Chapter \"The Brightvein\"" }, -- 46
-  { room = "plus:i9_seam", name = "The Brightvein - B3 The Drowned Seam", at = "plus:road_r4", z = 5600, opens = "Chapter \"The Brightvein\"" }, -- 47
-  { room = "plus:i9_press", name = "The Brightvein - B4 The Works (Press Hall)", at = "plus:road_r4", z = 5600, opens = "Chapter \"The Brightvein\"" }, -- 48
-  { room = "plus:road_r16", name = "R16 The Brightvein Cut", at = "plus:road_r4", z = 5600, opens = "Chapter \"The Brightvein\"" }, -- 49
-  { room = "plus:e4_flats", name = "Sunscar Caldera - Ash Flats", at = "plus:cinderstep", z = -474, opens = "Chapter \"The Dry Season\"" }, -- 50
-  { room = "plus:e4_head", name = "Sunscar Caldera - Drain Head", at = "plus:cinderstep", z = -474, opens = "Chapter \"The Dry Season\"" }, -- 51
-  { room = "plus:e4_rim", name = "Sunscar Caldera - Rim Trail", at = "plus:cinderstep", z = -474, opens = "Chapter \"The Dry Season\"" }, -- 52
-  { room = "plus:lq04_rift", name = "Cinder Rift", at = "plus:cinderstep", z = -474, opens = "Chapter \"The Dry Season\"" }, -- 53
-  { room = "plus:choir_cave", name = "The Choir Cave", at = "plus:hollowmere", z = -468, opens = "Chapter \"The Net Raiders\" - needs DIVE" }, -- 54
-  { room = "plus:lq05_grotto", name = "The Mere Tunnel", at = "plus:saltwind_cove", opens = "Chapter \"The Net Raiders\" - needs DIVE" }, -- 55
-  { room = "plus:lq05_shelf", name = "The Kelp Steps", at = "plus:saltwind_cove", opens = "Chapter \"The Net Raiders\" - needs DIVE" }, -- 56
-  { room = "plus:lq05_trench", name = "The Blackwater Trench", at = "plus:saltwind_cove", opens = "Chapter \"The Net Raiders\" - needs DIVE" }, -- 57
-  { room = "plus:hollowmere", name = "Hollowmere", opens = "Chapter \"The Net Raiders\" - needs DIVE" }, -- 58
-  { room = "plus:e11_archive", name = "The Light Archive", at = "M3_out", opens = "Chapter \"The Deepest Light\" - after \"Echoes of Orre\"" }, -- 59
-  { room = "plus:e11_stair", name = "The Root Stair", at = "M3_out", opens = "Chapter \"The Deepest Light\" - after \"Echoes of Orre\"" }, -- 60
-  { room = "plus:e9_beams", name = "Beam Hall", at = "M3_shrine_1F", opens = "Chapter \"Relic Depths\" - once the three sealed hearts are open" }, -- 61
-  { room = "plus:e9_shift", name = "Shifting Hall", at = "M3_shrine_1F", opens = "Chapter \"Relic Depths\" - once the three sealed hearts are open" }, -- 62
-  { room = "plus:e9_well", name = "Sealed Stair", at = "M3_shrine_1F", opens = "Chapter \"Relic Depths\" - once the three sealed hearts are open" }, -- 63
-  { room = "plus:e10_ranch", name = "The Founding", at = "M3_out", opens = "Chapter \"Echoes of Orre\" - you can go back every day" }, -- 64
-  { room = "plus:e10_valley", name = "The Green Age", at = "M3_out", opens = "Chapter \"Echoes of Orre\" - you can go back every day" }, -- 65
-  { room = "plus:lq09_mesa", name = "Highmesa", at = "D1_out", opens = "Chapter \"The Elders' Trials\"" }, -- 66
-  { room = "plus:lq11_caves", name = "Highmesa - The Cold Caves", at = "plus:e6_camp", z = -294, opens = "Chapter \"The Golem Vaults\" - after \"Snagem Regroups\"" }, -- 67
-  { room = "plus:lq11_floor", name = "Highmesa - The Rime Floor", at = "plus:e6_camp", z = -294, opens = "Chapter \"The Golem Vaults\" - after \"Snagem Regroups\"" }, -- 68
-  { room = "plus:e8_basin", name = "Starfall Basin", at = "plus:road_r3", z = 10600, opens = "Chapter \"Star Watch\"" }, -- 69
-  { room = "plus:e8_scar", name = "The Scar", at = "plus:road_r3", z = 10600, opens = "Chapter \"Star Watch\"" }, -- 70
-  { room = "plus:lq14_yard", name = "Starfall Range", at = "plus:road_r3", z = 12000, opens = "Chapter \"Star Watch\"" }, -- 71
-  { room = "plus:e12_ridge", name = "Mt. Battle - The Ridge", at = "D2_out", opens = "Chapter \"Summit and Cups\" - after the credits" }, -- 72
-  { room = "plus:lq15_grove", name = "Time Grove", at = "M3_shrine_1F", opens = "Chapter \"Relic Depths\" - halfway through the chapter" }, -- 73
-  { room = "plus:lq15_heart", name = "Grove's Heart", at = "M3_out", opens = "Chapter \"Relic Depths\" - halfway through the chapter" }, -- 74
-  { room = "plus:road_r10", name = "R10 The Caldera Road", at = "plus:road_r5", z = 24400, opens = "Chapter \"The Dry Season\"" }, -- 75
-  { room = "plus:road_r11", name = "R11 The Coast Road", at = "plus:road_r6", z = 2200, opens = "Chapter \"The Net Raiders\"" }, -- 76
-  { room = "plus:road_r12", name = "R12 The Highmesa Climb", at = "plus:road_r5", z = 2600, opens = "Chapter \"The Elders' Trials\"" }, -- 77
-  { room = "plus:e8_grounds", name = "Mesa Observatory", at = "plus:road_r3", z = 11120, opens = "Chapter \"Star Watch\"" }, -- 78
-  { room = "plus:e8_trail", name = "The Star Trail", at = "plus:road_r3", z = 10600, opens = "Chapter \"Star Watch\"" }, -- 79
-  { room = "plus:road_r13", name = "R13 The Star Trail", at = "plus:road_r3", z = 10600, opens = "Chapter \"Star Watch\"" }, -- 80
-  { room = "plus:road_r14", name = "R14 The Glass Flats", at = "plus:road_r1", z = 13400, opens = "Chapter \"The Glass Labyrinth\" - after \"The Collector\"" }, -- 81
-  { room = "plus:sq56_wash", name = "The Scorch Wash", at = "plus:road_r1", z = 11800, opens = "Chapter \"The Glass Labyrinth\" - after \"The Collector\"" }, -- 82
-  { room = "plus:road_r2", name = "R2 The Wash Road", opens = "Chapter \"Dust Trail\" - once you reach Phenac City" }, -- 83
-  { room = "plus:i1_trail", name = "Phenac Outskirts", at = "plus:road_r1", z = 18980, opens = "Chapter \"Dust Trail\" - once you reach Phenac City" }, -- 84
-  { room = "plus:i1_camp", name = "Dace's Camp", at = "plus:road_r1", z = 18980, opens = "Chapter \"Dust Trail\" - once you reach Phenac City" }, -- 85
-  { room = "plus:road_r3", name = "R3 The Dust Road", opens = "Chapter \"Rustgate\" - once Pyrite Town is on your map" }, -- 86
-  { room = "plus:r3_hollow", name = "Dust Hollow", at = "plus:road_r3", z = 12900, opens = "Chapter \"Rustgate\" - once Pyrite Town is on your map" }, -- 87
-  { room = "plus:i6_yard", name = "Relay Station Yard", at = "plus:road_r3", z = 11120, opens = "Chapter \"Signal at the Mesa\"" }, -- 88
-  { room = "plus:road_r4", name = "R4 The Mine Road", opens = "Chapter \"Rustgate\" - once Agate Village is on your map" }, -- 89
-  { room = "plus:bw_yard", name = "The Dry Gully", at = "plus:road_r5", z = 13600, opens = "Chapter \"Valley Echoes\" - once Mt. Battle is on your map" }, -- 90
-  { room = "plus:road_r5", name = "R5 The Valley Road", opens = "Chapter \"Valley Echoes\" - once Mt. Battle is on your map" }, -- 91
-  { room = "plus:e14_flats", name = "The Glass Flats", at = "plus:road_r1", z = 11800, opens = "Chapter \"The Glass Labyrinth\"" }, -- 92
-  { room = "plus:road_r7", name = "R7 The Rail Line", at = "plus:road_r4", z = 1250, opens = "Chapter \"Freight Line\" - once the freight line opens" }, -- 93
-  { room = "plus:road_r8", name = "R8 The Tower Road", opens = "Chapter \"Eve of the Tower\" - once Realgam Tower is on your map" }, -- 94
-  { room = "plus:road_r9", name = "R9 The Canyon Road", opens = "Chapter \"Eve of the Tower\" - once the Snagem Hideout is on your map" }, -- 95
-  { room = "plus:driftwood_town", name = "Driftwood Isle", opens = "Chapter \"Eve of the Tower\" - needs SURF (badge 4)" }, -- 96
-  { room = "plus:saltwind_isles", name = "Saltwind Isles", at = "plus:saltwind_cove", z = -540, opens = "Chapter \"Eve of the Tower\" - needs SURF (badge 4)" }, -- 97
-  { room = "plus:wreck_deck", name = "The Wreck Reef", at = "plus:saltwind_cove", z = -540, opens = "Chapter \"The Net Raiders\" - needs SURF" }, -- 98
-  { room = "plus:salv_hollow", name = "The Humming Hollow", at = "plus:road_r1", z = 9300, opens = "Chapter \"Skyfall\"" }, -- 99
-  { room = "plus:salv_narrows", name = "The Long Furrow - The Glass Narrows", at = "plus:road_r1", z = 9300, opens = "Chapter \"Skyfall\"" }, -- 100
-  { room = "plus:salv_roost", name = "The Long Furrow - The Iron Roost", at = "plus:road_r1", z = 9300, opens = "Chapter \"Skyfall\"" }, -- 101
-  { room = "plus:salv_climb", name = "The Skyfall Climb", at = "plus:road_r1", z = 9300, opens = "Chapter \"Skyfall\"" }, -- 102
-  { room = "plus:salv_trench", name = "The Long Furrow - The Trench", at = "plus:road_r1", z = 9300, opens = "Chapter \"Skyfall\"" }, -- 103
-  { room = "plus:ice_cave1", name = "Rimeglass Cavern", at = "plus:ice_road", z = 16380, opens = "Chapter \"Word from the North\" - after the credits" }, -- 104
-  { room = "plus:ice_road", name = "The Northreach", opens = "Chapter \"Word from the North\" - after the credits" }, -- 105
-  { room = "plus:ice_cave2", name = "The Deep Rime", at = "plus:ice_road", z = 16380, opens = "Chapter \"Word from the North\" - after the credits" }, -- 106
-  { room = "plus:vr_gate", name = "Victory Road", at = "plus:road_r3", z = 10600, opens = "Chapter \"The Orre League\" - needs all 8 badges" }, -- 107
-  { room = "plus:vr_gallery", name = "Victory Road - Boulder Gallery", at = "plus:road_r3", z = 10600, opens = "Chapter \"The Orre League\" - needs all 8 badges" }, -- 108
-  { room = "plus:vr_deep", name = "Victory Road - Blind Deep", at = "plus:road_r3", z = 10600, opens = "Chapter \"The Orre League\" - needs all 8 badges" }, -- 109
-  { room = "plus:vr_lake", name = "Victory Road - Underlake", at = "plus:road_r3", z = 10600, opens = "Chapter \"The Orre League\" - needs all 8 badges" }, -- 110
-  { room = "plus:vr_sunken", name = "Victory Road - Drowned Gallery", at = "plus:road_r3", z = 10600, opens = "Chapter \"The Orre League\" - needs all 8 badges" }, -- 111
-  { room = "plus:vr_exit", name = "Victory Road - The Last Climb", at = "plus:road_r3", z = 10600, opens = "Chapter \"The Orre League\" - needs all 8 badges" }, -- 112
-  { room = "plus:vr_spring", name = "Victory Road - Wellspring", at = "plus:road_r3", z = 10600, opens = "Chapter \"The Orre League\" - needs all 8 badges" }, -- 113
-  { room = "plus:ice_rh_hollow", name = "Rime Hollow", at = "plus:ice_road", z = 9700, opens = "Chapter \"Word from the North\" - after the credits" }, -- 114
-  { room = "plus:r1_rh_cellar", name = "Sandcut Cellar", at = "plus:road_r1", z = 6200, opens = "Chapter \"The Long Road\" - from your first ride out" }, -- 115
-  { room = "plus:r2_rh_cistern", name = "Old Wash Cistern", at = "plus:road_r2", z = 12400, opens = "Chapter \"Dust Trail\" - once you reach Phenac City" }, -- 116
-  { room = "plus:r5_rh_spring", name = "Fernwater Spring", at = "plus:road_r5", z = 19000, opens = "Chapter \"Valley Echoes\" - once Mt. Battle is on your map" }, -- 117
-  { room = "plus:r6_rh_bunker", name = "Survey Bunker", at = "plus:road_r6", z = 8300, opens = "Chapter \"Signal at the Mesa\" - once the Shadow Lab is on your map" }, -- 118
-  { room = "plus:r1_hollow", name = "Sable Hollow", at = "plus:road_r1", z = 5200, opens = "Chapter \"The Long Road\" - from your first ride out" }, -- 119
-  { room = "plus:r2_grotto", name = "Wash Grotto", at = "plus:road_r2", z = 5000, opens = "Chapter \"Dust Trail\" - once you reach Phenac City" }, -- 120
-  { room = "plus:r5_bankcave", name = "Tobin Bank Cave", at = "plus:road_r5", z = 3200, opens = "Chapter \"Valley Echoes\" - once Mt. Battle is on your map" }, -- 121
-  { room = "plus:r6_shaft", name = "Salt Mine Shaft", at = "plus:road_r6", z = 11500, opens = "Chapter \"Signal at the Mesa\" - once the Shadow Lab is on your map" }, -- 122
-  { room = "plus:r8_culvert", name = "Highway Culvert", at = "plus:road_r8", z = 3200, opens = "Chapter \"Eve of the Tower\" - once Realgam Tower is on your map" }, -- 123
-  { room = "plus:sea_cave", name = "Gull Rock Cave", at = "plus:saltwind_cove", z = -540, opens = "Chapter \"Eve of the Tower\" - needs SURF (badge 4)" }, -- 124
-  { room = "plus:sea_s1_deep", name = "Saltwind Seabed", at = "plus:saltwind_cove", opens = "Chapter \"The Net Raiders\" - needs DIVE" }, -- 125
-  { room = "plus:road_r5", name = "The Ember Rim, R5 The Valley Road", opens = "Chapter \"Valley Echoes\" - once Mt. Battle is on your map" }, -- 126
-  { room = "plus:ice_road", name = "The Glacier Tongue, The Northreach", opens = "Chapter \"Word from the North\" - after the credits" }, -- 127
-  { room = "plus:road_r8", name = "The Glare Flats, R8 The Tower Road", opens = "Chapter \"Eve of the Tower\" - once Realgam Tower is on your map" }, -- 128
-  { room = "plus:ice_road", name = "The Hailfield, The Northreach", opens = "Chapter \"Word from the North\" - after the credits" }, -- 129
-  { room = "plus:road_r4", name = "The Rainwood, R4 The Mine Road", opens = "Chapter \"Rustgate\" - once Agate Village is on your map" }, -- 130
-  { room = "plus:road_r3", name = "The Scorch Wash, R3 The Dust Road", opens = "Chapter \"Rustgate\" - once Pyrite Town is on your map" }, -- 131
-  { room = "plus:road_r5", name = "The Tobin Highlands, R5 The Valley Road", opens = "Chapter \"Valley Echoes\" - once Mt. Battle is on your map - while it rains there" }, -- 132
-  { room = "plus:whirl_grotto", name = "The Grotto Under The Ship", at = "plus:saltwind_cove", z = -540, opens = "Chapter \"The Net Raiders\" - after the chapter, needs DIVE" }, -- 133
-  { room = "plus:whirl_shoals", name = "The Whirl Shoals", at = "plus:saltwind_cove", z = -540, opens = "Chapter \"The Net Raiders\" - after the chapter, needs DIVE" }, -- 134
-  { room = "plus:i1_camp", name = "Dace's Camp", at = "plus:road_r1", z = 18980, opens = "Chapter \"Dust Trail\"" }, -- 135
-  { room = "plus:road_r3", name = "R3 The Dust Road", opens = "Chapter \"Rustgate\"" }, -- 136
-  { room = "plus:i2_tunnels", name = "Waterworks Tunnels", at = "M1_out", opens = "Chapter \"The Old Waterworks\"" }, -- 137
-  { room = "plus:i2_transfer", name = "Transfer Room", at = "M1_out", opens = "Chapter \"The Old Waterworks\"" }, -- 138
-  { room = "plus:i3_cells", name = "Holding Cells", at = "M2_out", opens = "Chapter \"Rustgate\"" }, -- 139
-  { room = "plus:i3_lab", name = "Deep Lab", at = "M2_out", opens = "Chapter \"Rustgate\"" }, -- 140
-  { room = "plus:road_r6", name = "R6 The Lab Track", opens = "Chapter \"Signal at the Mesa\"" }, -- 141
-  { room = "plus:lq01_trail", name = "Frostline Trail", at = "D2_out", opens = "Chapter \"Valley Echoes\"" }, -- 142
-  { room = "plus:lq01_chamber", name = "The Cold-Plant", at = "D2_out", opens = "Chapter \"Valley Echoes\"" }, -- 143
-  { room = "plus:lq02_mesa", name = "Watchtower Mesa", at = "plus:road_r3", z = 11440, opens = "Chapter \"Signal at the Mesa\"" }, -- 144
-  { room = "plus:lq03_depot", name = "Ironhollow Rail Depot", at = "plus:road_r4", z = 1900, opens = "Chapter \"Freight Line\"" }, -- 145
-  { room = "plus:road_r8", name = "R8 The Tower Road", opens = "Chapter \"Eve of the Tower\"" }, -- 146
-  { room = "plus:road_r9", name = "R9 The Canyon Road", opens = "Chapter \"Eve of the Tower\"" }, -- 147
-  { room = "plus:e2_coldstore", name = "The Cold Store", at = "M2_out", opens = "Chapter \"Recovery Squad\"" }, -- 148
-  { room = "plus:e2_quarry", name = "The Quarry Hut", at = "plus:road_r5", z = 24900, opens = "Chapter \"Recovery Squad\"" }, -- 149
-  { room = "plus:e2_depot", name = "The Road Depot", at = "plus:road_r2", z = 24900, opens = "Chapter \"Recovery Squad\"" }, -- 150
-  { room = "plus:e2_pit", name = "Brask's Pit", at = "D1_out", opens = "Chapter \"Recovery Squad\"" }, -- 151
-  { room = "plus:e3_dig", name = "Snagem Hideout - The New Dig", at = "S2_out_2", opens = "Chapter \"Snagem Regroups\"" }, -- 152
-  { room = "plus:lq04_lab", name = "Magma Lab", at = "plus:cinderstep", z = -474, opens = "Chapter \"The Dry Season\"" }, -- 153
-  { room = "plus:lq04_glass", name = "Obsidian Hall", at = "plus:cinderstep", z = -474, opens = "Chapter \"The Dry Season\"" }, -- 154
-  { room = "plus:lq04_rig", name = "Containment Hall", at = "plus:cinderstep", opens = "Chapter \"The Dry Season\"" }, -- 155
-  { room = "plus:lq05_trench", name = "The Blackwater Trench", at = "plus:saltwind_cove", opens = "Chapter \"The Net Raiders\"" }, -- 156
-  { room = "plus:lq05_cage", name = "Cage Hall", at = "plus:saltwind_cove", opens = "Chapter \"The Net Raiders\"" }, -- 157
-  { room = "plus:saltwind_isles", name = "Saltwind Isles", at = "plus:saltwind_cove", z = -540, opens = "Chapter \"The Net Raiders\"" }, -- 158
-  { room = "plus:wreck_cabin", name = "Rell's Cabin", at = "plus:saltwind_cove", z = -540, opens = "Chapter \"The Net Raiders\"" }, -- 159
-  { room = "plus:morrow_hold", name = "The Storm-Ship's Hold", at = "plus:saltwind_cove", z = -540, opens = "Chapter \"The Net Raiders\"" }, -- 160
-  { room = "plus:lq09_crown", name = "Highmesa Spire - The Crown", at = "D1_out", opens = "Chapter \"The Elders' Trials\"" }, -- 161
-  { room = "plus:lq10_vault", name = "The Rock Vault", at = "plus:road_r1", z = 10620, opens = "Chapter \"The Golem Vaults\"" }, -- 162
-  { room = "plus:lq11_vault", name = "Highmesa - The Ice Vault", at = "plus:e6_camp", z = -294, opens = "Chapter \"The Golem Vaults\"" }, -- 163
-  { room = "plus:lq12_chamber", name = "Deep Lab - Test Chamber", at = "M2_out", opens = "Chapter \"The Golem Vaults\"" }, -- 164
-  { room = "plus:lq13_dome", name = "The Great Dome", at = "plus:road_r3", z = 11120, opens = "Chapter \"Star Watch\"" }, -- 165
-  { room = "plus:lq14_lab3", name = "Marrick's Chamber", at = "plus:road_r3", z = 12000, opens = "Chapter \"Star Watch\"" }, -- 166
-  { room = "plus:lq15_heart", name = "Grove's Heart", at = "M3_out", opens = "Chapter \"Relic Depths\"" }, -- 167
-  { room = "plus:e12_crown", name = "Mt. Battle - The Crown", at = "D2_out", opens = "Chapter \"Summit and Cups\"" }, -- 168
-  { room = "plus:bw_nursery", name = "Nursery", at = "plus:road_r5", z = 13600, opens = "Chapter \"Valley Echoes\"" }, -- 169
-  { room = "plus:bw_lamp", name = "The Shadow Lamp", at = "plus:road_r5", z = 13600, opens = "Chapter \"Valley Echoes\"" }, -- 170
-  { room = "plus:e13_vault", name = "The Sand-Crawler - The Vault", at = "plus:road_r5", z = 24400, opens = "Chapter \"The Collector\"" }, -- 171
-  { room = "plus:e14_heart", name = "The Glass Labyrinth - The Heart", at = "plus:road_r1", z = 11800, opens = "Chapter \"The Glass Labyrinth\"" }, -- 172
-  { room = "plus:e17_intake", name = "Intake Bay", at = "D1_out", opens = "Chapter \"The Umbral Works\"" }, -- 173
-  { room = "plus:e17_tanks", name = "Tank Farm", at = "D1_out", opens = "Chapter \"The Umbral Works\"" }, -- 174
-  { room = "plus:e17_pumps", name = "Pump Hall", at = "D1_out", opens = "Chapter \"The Umbral Works\"" }, -- 175
-  { room = "plus:e17_ward", name = "Tube Ward", at = "D1_out", opens = "Chapter \"The Umbral Works\"" }, -- 176
-  { room = "plus:e17_galleries", name = "Settling Galleries", at = "D1_out", opens = "Chapter \"The Umbral Works\"" }, -- 177
-  { room = "plus:e17_control", name = "Control Room", at = "D1_out", opens = "Chapter \"The Umbral Works\"" }, -- 178
-  { room = "plus:i6_roof", name = "Relay Station Roof", at = "plus:road_r3", z = 11120, opens = "Chapter \"Signal at the Mesa\"" }, -- 179
-  { room = "plus:e17_core", name = "Containment Core", at = "D1_out", opens = "Chapter \"The Umbral Works\"" }, -- 180
-  { room = "plus:e17_chamber", name = "Director's Chamber", at = "D1_out", opens = "Chapter \"The Umbral Works\"" }, -- 181
-  { room = "plus:e9_well", name = "Sealed Stair", at = "M3_shrine_1F", opens = "Chapter \"Relic Depths\"" }, -- 182
-  { room = "plus:e9_beams", name = "Beam Hall", at = "M3_shrine_1F", opens = "Chapter \"Relic Depths\"" }, -- 183
-  { room = "plus:i7_platform", name = "Ironhollow Freight Platform", at = "plus:road_r4", z = 1900, opens = "Chapter \"Freight Line\"" }, -- 184
-  { room = "plus:i7_box", name = "Signal Box", at = "plus:road_r4", z = 1900, opens = "Chapter \"Freight Line\"" }, -- 185
-  { room = "plus:i7_cars", name = "The Freight Cars", at = "plus:road_r4", opens = "Chapter \"Freight Line\"" }, -- 186
-  { room = "plus:e2_cellar", name = "The Fuel Cellar", at = "S1_out", opens = "Chapter \"Recovery Squad\"" }, -- 187
-  { room = "plus:e2_rootcellar", name = "The Root Cellar", at = "plus:road_r5", z = 1800, opens = "Chapter \"Recovery Squad\"" }, -- 188
-  { room = "plus:e2_pumproom", name = "The Pump Room", at = "M2_out", opens = "Chapter \"Recovery Squad\"" }, -- 189
-  { room = "plus:e2_shack", name = "Dace's Scrap Shack", at = "plus:road_r1", z = 18560, opens = "Chapter \"Recovery Squad\"" }, -- 190
-  { room = "plus:lq14_lobby", name = "Security Lobby", at = "plus:road_r3", z = 12000, opens = "Chapter \"Star Watch\"" }, -- 191
-  { room = "plus:lq14_fuel", name = "Propellant Hall", at = "plus:road_r3", z = 12000, opens = "Chapter \"Star Watch\"" }, -- 192
-  { room = "plus:lq14_control", name = "Mission Control", at = "plus:road_r3", z = 12000, opens = "Chapter \"Star Watch\"" }, -- 193
-  { room = "plus:lq14_dock", name = "Docking Ring", at = "plus:road_r3", z = 12000, opens = "Chapter \"Star Watch\"" }, -- 194
-  { room = "plus:lq14_drift", name = "Drift Bay", at = "plus:road_r3", z = 12000, opens = "Chapter \"Star Watch\"" }, -- 195
-  { room = "plus:cinder_core", name = "Inner Volcano", at = "plus:cinderstep", z = -474, opens = "Chapter \"The Dry Season\"" }, -- 196
-  { room = "plus:lq05_shelf", name = "The Kelp Steps", at = "plus:saltwind_cove", opens = "Chapter \"The Net Raiders\"" }, -- 197
-  { room = "plus:lq14_spine", name = "The Spine", at = "plus:road_r3", z = 12000, opens = "Chapter \"Star Watch\"" }, -- 198
-  { room = "plus:lq14_lander", name = "Lander Bay", at = "plus:road_r3", z = 12000, opens = "Chapter \"Star Watch\"" }, -- 199
-  { room = "plus:lq14_moon", name = "Mare Orris", at = "plus:road_r3", z = 12000, opens = "Chapter \"Star Watch\"" }, -- 200
-  { room = "plus:lq14_lab0", name = "Selene Deep Lab", at = "plus:road_r3", z = 12000, opens = "Chapter \"Star Watch\"" }, -- 201
-  { room = "plus:lq14_lab1", name = "B1 Survey Labs", at = "plus:road_r3", z = 12000, opens = "Chapter \"Star Watch\"" }, -- 202
-  { room = "plus:lq14_lab2", name = "B2 Core Shaft", at = "plus:road_r3", z = 12000, opens = "Chapter \"Star Watch\"" }, -- 203
-  { room = "plus:lq04_core", name = "Converter Core", at = "plus:cinderstep", opens = "Chapter \"The Dry Season\"" }, -- 204
-  { room = "plus:e3_hall", name = "Snagem Hideout", at = "S2_out_2", opens = "Chapter \"Snagem Regroups\"" }, -- 205
-  { room = "plus:e3_vault", name = "Snagem Hideout - The Pens", at = "S2_out_2", opens = "Chapter \"Snagem Regroups\"" }, -- 206
-  { room = "plus:e3_office", name = "Snagem Hideout Lounge", at = "S2_out_2", opens = "Chapter \"Snagem Regroups\"" }, -- 207
-  { room = "M2_out", opens = "Chapter \"The Golem Vaults\"" }, -- 208
-  { room = "plus:lq12_upper", name = "Deep Lab - Upper Floor", at = "M2_out", opens = "Chapter \"The Golem Vaults\"" }, -- 209
-  { room = "plus:lq12_magnet", name = "Deep Lab - Magnet Gallery", at = "M2_out", opens = "Chapter \"The Golem Vaults\"" }, -- 210
-  { room = "plus:lq12_lasers", name = "Deep Lab - Laser Hall", at = "M2_out", opens = "Chapter \"The Golem Vaults\"" }, -- 211
-  { room = "plus:i8_oreline", name = "The Old Ore Line", at = "M2_out", opens = "Chapter \"Eve of the Tower\"" }, -- 212
-  { room = "plus:i8_vault", name = "Railhead Vault", at = "M2_out", opens = "Chapter \"Eve of the Tower\"" }, -- 213
-  { room = "plus:choir_cave", name = "The Choir Cave", at = "plus:hollowmere", z = -468, opens = "Chapter \"The Net Raiders\"" }, -- 214
-  { room = "plus:choir_heart", name = "The Choir", at = "plus:hollowmere", z = -468, opens = "Chapter \"The Net Raiders\"" }, -- 215
-  { room = "D1_out", opens = "Chapter \"The Elders' Trials\"" }, -- 216
-  { room = "plus:lq09_gale", name = "Highmesa Spire - Gale Bridges", at = "D1_out", opens = "Chapter \"The Elders' Trials\"" }, -- 217
-  { room = "plus:lq09_veil", name = "Highmesa Spire - Veiled Stair", at = "D1_out", opens = "Chapter \"The Elders' Trials\"" }, -- 218
-  { room = "plus:lq09_dock", name = "Highmesa Spire - Sky Dock", at = "D1_out", opens = "Chapter \"The Elders' Trials\"" }, -- 219
-  { room = "plus:saltwind_cove", name = "Saltwind Cove", opens = "Chapter \"The Net Raiders\"" }, -- 220
-  { room = "plus:e6_camp", name = "Highmesa - Windward Camp", opens = "Chapter \"The Elders' Trials\"" }, -- 221
-  { room = "plus:e6_cave", name = "Highmesa - The Singing Cave", at = "plus:e6_camp", z = -282, opens = "Chapter \"The Elders' Trials\"" }, -- 222
-  { room = "plus:e9_shift", name = "Shifting Hall", at = "M3_shrine_1F", opens = "Chapter \"Relic Depths\"" }, -- 223
-  { room = "plus:lq15_grove", name = "Time Grove", at = "M3_shrine_1F", opens = "Chapter \"Relic Depths\"" }, -- 224
-  { room = "plus:lq11_caves", name = "Highmesa - The Cold Caves", at = "plus:e6_camp", z = -294, opens = "Chapter \"The Golem Vaults\"" }, -- 225
-  { room = "plus:lq11_floor", name = "Highmesa - The Rime Floor", at = "plus:e6_camp", z = -294, opens = "Chapter \"The Golem Vaults\"" }, -- 226
-  { room = "plus:lq10_hall", name = "The Rock Vault - The Stone Stair", at = "plus:road_r1", z = 10620, opens = "Chapter \"The Golem Vaults\"" }, -- 227
-  { room = "plus:lq10_quarry", name = "The Rock Vault - The Boulder Gallery", at = "plus:road_r1", z = 10620, opens = "Chapter \"The Golem Vaults\"" }, -- 228
-  { room = "plus:e13_flats", name = "The Scoured Flats", at = "plus:road_r1", z = 10520, opens = "Chapter \"The Collector\"" }, -- 229
-  { room = "plus:e13_hold", name = "The Sand-Crawler - The Cargo Hold", at = "plus:road_r5", z = 24400, opens = "Chapter \"The Collector\"" }, -- 230
-  { room = "plus:e13_engine", name = "The Sand-Crawler - The Engine Deck", at = "plus:road_r5", z = 24400, opens = "Chapter \"The Collector\"" }, -- 231
-  { room = "plus:e13_deck", name = "The Sand-Crawler - The Top Deck", at = "plus:road_r5", z = 24400, opens = "Chapter \"The Collector\"" }, -- 232
-  { room = "plus:tidewrack_cave", name = "The Drowned Cave", at = "plus:saltwind_cove", z = -540, opens = "Chapter \"The Net Raiders\"" }, -- 233
-  { room = "plus:e11_stair", name = "The Root Stair", at = "M3_out", opens = "Chapter \"The Deepest Light\"" }, -- 234
-  { room = "plus:e11_archive", name = "The Light Archive", at = "M3_out", opens = "Chapter \"The Deepest Light\"" }, -- 235
-  { room = "plus:e11_deep", name = "The Deepest Light", at = "M3_out", opens = "Chapter \"The Deepest Light\"" }, -- 236
-  { room = "plus:es_steppe", name = "Ember Steppe", opens = "Chapter \"The Dry Season\"" }, -- 237
-  { room = "plus:bv_basin", name = "Bloomvale Basin", opens = "Chapter \"The Elders' Trials\"" }, -- 238
-  { room = "plus:ds_rift", name = "Dragonspine Rift", at = "plus:road_r1", z = 10520, opens = "Chapter \"The Glass Labyrinth\"" }, -- 239
-  { room = "plus:e14_gate", name = "The Glass Labyrinth - The Gate", at = "plus:road_r1", z = 11800, opens = "Chapter \"The Glass Labyrinth\"" }, -- 240
-  { room = "plus:e14_echo", name = "The Glass Labyrinth - The Folding Room", at = "plus:road_r1", z = 11800, opens = "Chapter \"The Glass Labyrinth\"" }, -- 241
-  { room = "plus:sq56_wash", name = "The Scorch Wash", at = "plus:road_r1", z = 11800, opens = "Chapter \"The Glass Labyrinth\"" }, -- 242
-  { room = "plus:desert_ruin", name = "Sunken Shrine", at = "plus:road_r1", z = 10620, opens = "Chapter \"The Golem Vaults\"" }, -- 243
-  { room = "plus:e12_ridge", name = "Mt. Battle - The Ridge", at = "D2_out", opens = "Chapter \"Summit and Cups\"" }, -- 244
-  { room = "plus:road_r5", name = "R5 The Valley Road", opens = "Chapter \"The Old Waterworks\"" }, -- 245
-  { room = "plus:i9_claim", name = "The Brightvein - Claim Yard", at = "plus:road_r4", z = 5600, opens = "Chapter \"The Brightvein\"" }, -- 246
-  { room = "plus:i9_cradles", name = "The Brightvein - B4 The Works (Cradle Hall)", at = "plus:road_r4", z = 5600, opens = "Chapter \"The Brightvein\"" }, -- 247
-  { room = "plus:i9_heart", name = "The Brightvein - B5 The Heartvein", at = "plus:road_r4", z = 5600, opens = "Chapter \"The Brightvein\"" }, -- 248
-  { room = "plus:e10_valley", name = "The Green Age", at = "M3_out" }, -- 249
-  { room = "plus:road_r1", name = "R1 The Long Road" }, -- 250
-  { room = "M1_out" }, -- 251
-  { room = "M3_out" }, -- 252
-  { room = "M2_out" }, -- 253
-  { room = "D4_out", opens = "Chapter \"Summit and Cups\"" }, -- 254
-  { room = "D1_out" }, -- 255
-  { room = "plus:lq10_vault", name = "The Rock Vault", at = "plus:road_r1", z = 10620, opens = "Chapter \"Summit and Cups\"" }, -- 256
-  { room = "plus:i3_haulage", name = "Haulage Shaft", at = "M2_out", opens = "Chapter \"Summit and Cups\"" }, -- 257
-  { room = "plus:i7_b4", name = "Under B4 - The Siding", at = "plus:road_r4" }, -- 258
-  { room = "plus:i1_camp", name = "Dace's Camp", at = "plus:road_r1", z = 18980 }, -- 259
-  { room = "S1_out" }, -- 260
-  { room = "plus:i2_tunnels", name = "Waterworks Tunnels", at = "M1_out" }, -- 261
-  { room = "plus:i6_yard", name = "Relay Station Yard", at = "plus:road_r3", z = 11120 }, -- 262
-  { room = "plus:e8_basin", name = "Starfall Basin", at = "plus:road_r3", z = 10600, opens = "Chapter \"Summit and Cups\"" }, -- 263
-  { room = "plus:e4_flats", name = "Sunscar Caldera - Ash Flats", at = "plus:cinderstep", z = -474, opens = "Chapter \"Summit and Cups\"" }, -- 264
-  { room = "plus:saltwind_cove", name = "Saltwind Cove" }, -- 265
-  { room = "plus:road_r4", name = "R4 The Mine Road" }, -- 266
+  { room = "plus:da_inn2", name = "The Old Cistern", at = "plus:road_r1", z = 8560 }, -- 5
+  { room = "plus:da_wind2", name = "The Eye Of The Wind", at = "plus:road_r1", z = 11560 }, -- 6
+  { room = "plus:da_wind1", name = "The Howling Temple", at = "plus:road_r1", z = 11560 }, -- 7
+  { room = "plus:da_salt2", name = "The Still Lake", at = "plus:road_r6", z = 10640 }, -- 8
+  { room = "plus:da_salt1", name = "The Salt Nave", at = "plus:road_r6", z = 10640 }, -- 9
+  { room = "plus:da_ship1", name = "The Long Mercy - Hold", at = "plus:road_r6", z = 8686 }, -- 10
+  { room = "plus:da_ship2", name = "The Captain's Cabin", at = "plus:road_r6", z = 8686 }, -- 11
+  { room = "plus:road_r1", name = "R1 The Long Road", opens = "Chapter \"The Long Road\" - from your first ride out" }, -- 12
+  { room = "plus:road_r6", name = "R6 The Lab Track", opens = "Chapter \"Signal at the Mesa\" - once the Shadow Lab is on your map" }, -- 13
+  { room = "plus:desert_ruin", name = "Sunken Shrine", at = "plus:road_r1", z = 10620, opens = "The hidden shrine in R1's deep sand" }, -- 14
+  { room = "plus:saltwind_cove", name = "Saltwind Cove", opens = "Chapter \"Eve of the Tower\" - by the cove track off R2; the water needs SURF" }, -- 15
+  { room = "plus:lq01_ice1", name = "Frostvein Hollow", at = "D2_out", opens = "Chapter \"Valley Echoes\" - after beating Dakim, needs badge 2" }, -- 16
+  { room = "plus:lq01_ice2", name = "Frostvein Hollow", at = "D2_out", opens = "Chapter \"Valley Echoes\" - after beating Dakim, needs badge 2" }, -- 17
+  { room = "plus:lq01_ice3", name = "Frostvein Hollow", at = "D2_out", opens = "Chapter \"Valley Echoes\" - after beating Dakim, needs badge 2" }, -- 18
+  { room = "plus:i7_b4", name = "Under B4 - The Siding", at = "plus:road_r4", opens = "Chapter \"Freight Line\" - after the subway ride" }, -- 19
+  { room = "plus:lq03_b4", name = "The Under B4", at = "plus:road_r4", z = 1900, opens = "Chapter \"Freight Line\" - after the subway ride" }, -- 20
+  { room = "plus:i7_platform", name = "Ironhollow Freight Platform", at = "plus:road_r4", z = 1900, opens = "Chapter \"Freight Line\" - after the subway ride" }, -- 21
+  { room = "plus:lq03_depot", name = "Ironhollow Rail Depot", at = "plus:road_r4", z = 1900, opens = "Chapter \"Freight Line\" - after the subway ride" }, -- 22
+  { room = "plus:sea_s1", name = "Saltwind Sea", at = "plus:saltwind_cove", z = -540, opens = "Chapter \"Eve of the Tower\" - needs SURF (badge 4)" }, -- 23
+  { room = "plus:lq02_mesa", name = "Watchtower Mesa", at = "plus:road_r3", z = 11440, opens = "Chapter \"Signal at the Mesa\" - after the lab story in The Under" }, -- 24
+  { room = "plus:e12_trail", name = "Mt. Battle - Summit Trail", at = "D2_out", opens = "Chapter \"Summit and Cups\"" }, -- 25
+  { room = "plus:i5_ridge", name = "Echo Ridge", at = "D2_out", opens = "Chapter \"Valley Echoes\" - after beating Dakim" }, -- 26
+  { room = "plus:i5_vista", name = "Highmesa Overlook", at = "D2_out", opens = "Chapter \"Valley Echoes\" - after beating Dakim" }, -- 27
+  { room = "plus:lq01_trail", name = "Frostline Trail", at = "D2_out", opens = "Chapter \"Valley Echoes\" - after beating Dakim" }, -- 28
+  { room = "plus:oasis_r2", name = "Wash-Bend Oasis", at = "plus:road_r2", z = 9800, opens = "Chapter \"Dust Trail\" - once you reach Phenac City" }, -- 29
+  { room = "plus:r4_wellcave", name = "Old Well Cave", at = "plus:road_r4", z = 16300, opens = "Chapter \"Rustgate\" - the lower floor needs FLASH" }, -- 30
+  { room = "plus:hm_lab", name = "Quarry Trail", at = "M2_out", opens = "Chapter \"Rustgate\" - needs badge 1 and ROCK SMASH" }, -- 31
+  { room = "plus:i4_echo", name = "Echo Hall", at = "M3_shrine_1F", opens = "Chapter \"The First Glow\" - after your first purification at the Relic Stone" }, -- 32
+  { room = "plus:i4_roots", name = "Root Gallery", at = "M3_shrine_1F", opens = "Chapter \"The First Glow\" - after your first purification at the Relic Stone" }, -- 33
+  { room = "plus:i4_stair", name = "Hollow Stair", at = "M3_shrine_1F", opens = "Chapter \"The First Glow\" - after your first purification at the Relic Stone" }, -- 34
+  { room = "plus:relic_circle", name = "Relic Circle", at = "M3_shrine_1F", opens = "Chapter \"The First Glow\" - after your first purification at the Relic Stone" }, -- 35
+  { room = "plus:i3_gallery", name = "No. 3 Ore Gallery", at = "M2_out", opens = "Chapter \"Rustgate\" - after winning the Pyrite Colosseum" }, -- 36
+  { room = "plus:i3_haulage", name = "Haulage Shaft", at = "M2_out", opens = "Chapter \"Rustgate\" - after winning the Pyrite Colosseum" }, -- 37
+  { room = "plus:i3_sump", name = "The Flooded Sump", at = "M2_out", opens = "Chapter \"Rustgate\" - after winning the Pyrite Colosseum" }, -- 38
+  { room = "plus:i3_adit", name = "Rustgate Adit", at = "M2_out", opens = "Chapter \"Rustgate\" - after winning the Pyrite Colosseum" }, -- 39
+  { room = "plus:r9_slot", name = "Canyon Slot Cave", at = "plus:road_r9", z = 6000, opens = "Chapter \"Eve of the Tower\" - needs badge 1 and ROCK SMASH" }, -- 40
+  { room = "plus:i2_tunnels", name = "Waterworks Tunnels", at = "M1_out", opens = "Chapter \"The Old Waterworks\" - after the mayor and the stadium in Phenac" }, -- 41
+  { room = "plus:wreck_hold", name = "The Flooded Hold", at = "plus:saltwind_cove", z = -540, opens = "Chapter \"The Net Raiders\" - needs SURF" }, -- 42
+  { room = "plus:road_r15", name = "R15 The Crash Road", at = "plus:road_r1", z = 9300, opens = "After the wreck is found, off R1" }, -- 43
+  { room = "plus:aerie_ruins", name = "The Aerie Wreck", at = "plus:road_r1", z = 9300, opens = "At the end of R15" }, -- 44
+  { room = "plus:bv_basin", name = "Bloomvale Basin", opens = "Chapter \"The Elders' Trials\" - from Highmesa, needs ROCK CLIMB" }, -- 45
+  { room = "plus:ds_rift", name = "Dragonspine Rift", at = "plus:road_r1", z = 10520, opens = "Chapter \"The Glass Labyrinth\" - after the chapter" }, -- 46
+  { room = "plus:es_steppe", name = "Ember Steppe", opens = "Chapter \"The Dry Season\" - once the chapter has started" }, -- 47
+  { room = "plus:tidewrack_atoll", name = "Tidewrack Atoll", at = "plus:saltwind_cove", z = -540, opens = "Chapter \"The Net Raiders\" - after the chapter, needs SURF" }, -- 48
+  { room = "plus:tidewrack_cave", name = "The Drowned Cave", at = "plus:saltwind_cove", z = -540, opens = "Chapter \"The Net Raiders\" - after the chapter, needs SURF" }, -- 49
+  { room = "plus:i9_drifts", name = "The Brightvein - B1 Old Workings", at = "plus:road_r4", z = 5600, opens = "Chapter \"The Brightvein\"" }, -- 50
+  { room = "plus:i9_haulage", name = "The Brightvein - B1 Haulage Drift", at = "plus:road_r4", z = 5600, opens = "Chapter \"The Brightvein\"" }, -- 51
+  { room = "plus:i9_gallery2", name = "The Brightvein - B2 Far Gallery", at = "plus:road_r4", z = 5600, opens = "Chapter \"The Brightvein\"" }, -- 52
+  { room = "plus:i9_galleries", name = "The Brightvein - B2 Glowing Galleries", at = "plus:road_r4", z = 5600, opens = "Chapter \"The Brightvein\"" }, -- 53
+  { room = "plus:i9_seam", name = "The Brightvein - B3 The Drowned Seam", at = "plus:road_r4", z = 5600, opens = "Chapter \"The Brightvein\"" }, -- 54
+  { room = "plus:i9_press", name = "The Brightvein - B4 The Works (Press Hall)", at = "plus:road_r4", z = 5600, opens = "Chapter \"The Brightvein\"" }, -- 55
+  { room = "plus:road_r16", name = "R16 The Brightvein Cut", at = "plus:road_r4", z = 5600, opens = "Chapter \"The Brightvein\"" }, -- 56
+  { room = "plus:e4_flats", name = "Sunscar Caldera - Ash Flats", at = "plus:cinderstep", z = -474, opens = "Chapter \"The Dry Season\"" }, -- 57
+  { room = "plus:e4_head", name = "Sunscar Caldera - Drain Head", at = "plus:cinderstep", z = -474, opens = "Chapter \"The Dry Season\"" }, -- 58
+  { room = "plus:e4_rim", name = "Sunscar Caldera - Rim Trail", at = "plus:cinderstep", z = -474, opens = "Chapter \"The Dry Season\"" }, -- 59
+  { room = "plus:lq04_rift", name = "Cinder Rift", at = "plus:cinderstep", z = -474, opens = "Chapter \"The Dry Season\"" }, -- 60
+  { room = "plus:choir_cave", name = "The Choir Cave", at = "plus:hollowmere", z = -468, opens = "Chapter \"The Net Raiders\" - needs DIVE" }, -- 61
+  { room = "plus:lq05_grotto", name = "The Mere Tunnel", at = "plus:saltwind_cove", opens = "Chapter \"The Net Raiders\" - needs DIVE" }, -- 62
+  { room = "plus:lq05_shelf", name = "The Kelp Steps", at = "plus:saltwind_cove", opens = "Chapter \"The Net Raiders\" - needs DIVE" }, -- 63
+  { room = "plus:lq05_trench", name = "The Blackwater Trench", at = "plus:saltwind_cove", opens = "Chapter \"The Net Raiders\" - needs DIVE" }, -- 64
+  { room = "plus:hollowmere", name = "Hollowmere", opens = "Chapter \"The Net Raiders\" - needs DIVE" }, -- 65
+  { room = "plus:e11_archive", name = "The Light Archive", at = "M3_out", opens = "Chapter \"The Deepest Light\" - after \"Echoes of Orre\"" }, -- 66
+  { room = "plus:e11_stair", name = "The Root Stair", at = "M3_out", opens = "Chapter \"The Deepest Light\" - after \"Echoes of Orre\"" }, -- 67
+  { room = "plus:e9_beams", name = "Beam Hall", at = "M3_shrine_1F", opens = "Chapter \"Relic Depths\" - once the three sealed hearts are open" }, -- 68
+  { room = "plus:e9_shift", name = "Shifting Hall", at = "M3_shrine_1F", opens = "Chapter \"Relic Depths\" - once the three sealed hearts are open" }, -- 69
+  { room = "plus:e9_well", name = "Sealed Stair", at = "M3_shrine_1F", opens = "Chapter \"Relic Depths\" - once the three sealed hearts are open" }, -- 70
+  { room = "plus:e10_ranch", name = "The Founding", at = "M3_out", opens = "Chapter \"Echoes of Orre\" - you can go back every day" }, -- 71
+  { room = "plus:e10_valley", name = "The Green Age", at = "M3_out", opens = "Chapter \"Echoes of Orre\" - you can go back every day" }, -- 72
+  { room = "plus:lq09_mesa", name = "Highmesa", at = "D1_out", opens = "Chapter \"The Elders' Trials\"" }, -- 73
+  { room = "plus:lq11_caves", name = "Highmesa - The Cold Caves", at = "plus:e6_camp", z = -294, opens = "Chapter \"The Golem Vaults\" - after \"Snagem Regroups\"" }, -- 74
+  { room = "plus:lq11_floor", name = "Highmesa - The Rime Floor", at = "plus:e6_camp", z = -294, opens = "Chapter \"The Golem Vaults\" - after \"Snagem Regroups\"" }, -- 75
+  { room = "plus:e8_basin", name = "Starfall Basin", at = "plus:road_r3", z = 10600, opens = "Chapter \"Star Watch\"" }, -- 76
+  { room = "plus:e8_scar", name = "The Scar", at = "plus:road_r3", z = 10600, opens = "Chapter \"Star Watch\"" }, -- 77
+  { room = "plus:lq14_yard", name = "Starfall Range", at = "plus:road_r3", z = 12000, opens = "Chapter \"Star Watch\"" }, -- 78
+  { room = "plus:e12_ridge", name = "Mt. Battle - The Ridge", at = "D2_out", opens = "Chapter \"Summit and Cups\" - after the credits" }, -- 79
+  { room = "plus:lq15_grove", name = "Time Grove", at = "M3_shrine_1F", opens = "Chapter \"Relic Depths\" - halfway through the chapter" }, -- 80
+  { room = "plus:lq15_heart", name = "Grove's Heart", at = "M3_out", opens = "Chapter \"Relic Depths\" - halfway through the chapter" }, -- 81
+  { room = "plus:road_r10", name = "R10 The Caldera Road", at = "plus:road_r5", z = 24400, opens = "Chapter \"The Dry Season\"" }, -- 82
+  { room = "plus:road_r11", name = "R11 The Coast Road", at = "plus:road_r6", z = 2200, opens = "Chapter \"The Net Raiders\"" }, -- 83
+  { room = "plus:road_r12", name = "R12 The Highmesa Climb", at = "plus:road_r5", z = 2600, opens = "Chapter \"The Elders' Trials\"" }, -- 84
+  { room = "plus:e8_grounds", name = "Mesa Observatory", at = "plus:road_r3", z = 11120, opens = "Chapter \"Star Watch\"" }, -- 85
+  { room = "plus:e8_trail", name = "The Star Trail", at = "plus:road_r3", z = 10600, opens = "Chapter \"Star Watch\"" }, -- 86
+  { room = "plus:road_r13", name = "R13 The Star Trail", at = "plus:road_r3", z = 10600, opens = "Chapter \"Star Watch\"" }, -- 87
+  { room = "plus:road_r14", name = "R14 The Glass Flats", at = "plus:road_r1", z = 13400, opens = "Chapter \"The Glass Labyrinth\" - after \"The Collector\"" }, -- 88
+  { room = "plus:sq56_wash", name = "The Scorch Wash", at = "plus:road_r1", z = 11800, opens = "Chapter \"The Glass Labyrinth\" - after \"The Collector\"" }, -- 89
+  { room = "plus:road_r2", name = "R2 The Wash Road", opens = "Chapter \"Dust Trail\" - once you reach Phenac City" }, -- 90
+  { room = "plus:i1_trail", name = "Phenac Outskirts", at = "plus:road_r1", z = 18980, opens = "Chapter \"Dust Trail\" - once you reach Phenac City" }, -- 91
+  { room = "plus:i1_camp", name = "Dace's Camp", at = "plus:road_r1", z = 18980, opens = "Chapter \"Dust Trail\" - once you reach Phenac City" }, -- 92
+  { room = "plus:road_r3", name = "R3 The Dust Road", opens = "Chapter \"Rustgate\" - once Pyrite Town is on your map" }, -- 93
+  { room = "plus:r3_hollow", name = "Dust Hollow", at = "plus:road_r3", z = 12900, opens = "Chapter \"Rustgate\" - once Pyrite Town is on your map" }, -- 94
+  { room = "plus:i6_yard", name = "Relay Station Yard", at = "plus:road_r3", z = 11120, opens = "Chapter \"Signal at the Mesa\"" }, -- 95
+  { room = "plus:road_r4", name = "R4 The Mine Road", opens = "Chapter \"Rustgate\" - once Agate Village is on your map" }, -- 96
+  { room = "plus:bw_yard", name = "The Dry Gully", at = "plus:road_r5", z = 13600, opens = "Chapter \"Valley Echoes\" - once Mt. Battle is on your map" }, -- 97
+  { room = "plus:road_r5", name = "R5 The Valley Road", opens = "Chapter \"Valley Echoes\" - once Mt. Battle is on your map" }, -- 98
+  { room = "plus:e14_flats", name = "The Glass Flats", at = "plus:road_r1", z = 11800, opens = "Chapter \"The Glass Labyrinth\"" }, -- 99
+  { room = "plus:road_r7", name = "R7 The Rail Line", at = "plus:road_r4", z = 1250, opens = "Chapter \"Freight Line\" - once the freight line opens" }, -- 100
+  { room = "plus:road_r8", name = "R8 The Tower Road", opens = "Chapter \"Eve of the Tower\" - once Realgam Tower is on your map" }, -- 101
+  { room = "plus:road_r9", name = "R9 The Canyon Road", opens = "Chapter \"Eve of the Tower\" - once the Snagem Hideout is on your map" }, -- 102
+  { room = "plus:driftwood_town", name = "Driftwood Isle", opens = "Chapter \"Eve of the Tower\" - needs SURF (badge 4)" }, -- 103
+  { room = "plus:saltwind_isles", name = "Saltwind Isles", at = "plus:saltwind_cove", z = -540, opens = "Chapter \"Eve of the Tower\" - needs SURF (badge 4)" }, -- 104
+  { room = "plus:wreck_deck", name = "The Wreck Reef", at = "plus:saltwind_cove", z = -540, opens = "Chapter \"The Net Raiders\" - needs SURF" }, -- 105
+  { room = "plus:salv_hollow", name = "The Humming Hollow", at = "plus:road_r1", z = 9300, opens = "Chapter \"Skyfall\"" }, -- 106
+  { room = "plus:salv_narrows", name = "The Long Furrow - The Glass Narrows", at = "plus:road_r1", z = 9300, opens = "Chapter \"Skyfall\"" }, -- 107
+  { room = "plus:salv_roost", name = "The Long Furrow - The Iron Roost", at = "plus:road_r1", z = 9300, opens = "Chapter \"Skyfall\"" }, -- 108
+  { room = "plus:salv_climb", name = "The Skyfall Climb", at = "plus:road_r1", z = 9300, opens = "Chapter \"Skyfall\"" }, -- 109
+  { room = "plus:salv_trench", name = "The Long Furrow - The Trench", at = "plus:road_r1", z = 9300, opens = "Chapter \"Skyfall\"" }, -- 110
+  { room = "plus:dp_cargo", name = "The Spilled Cargo", at = "plus:saltwind_cove" }, -- 111
+  { room = "plus:dp_coral", name = "The Painted Cave", at = "plus:saltwind_cove" }, -- 112
+  { room = "plus:dp_glow", name = "The Lampless Cave", at = "plus:saltwind_cove" }, -- 113
+  { room = "plus:dp_rav1", name = "The Long Split", at = "plus:saltwind_cove" }, -- 114
+  { room = "plus:dp_rav2", name = "The Long Split: The Floor", at = "plus:saltwind_cove" }, -- 115
+  { room = "plus:dp_spring", name = "The Spring's Heart", at = "plus:road_r2", z = 9800 }, -- 116
+  { room = "plus:dp_vill", name = "The Drowned Village", at = "plus:saltwind_cove" }, -- 117
+  { room = "plus:st_f4", name = "Coilstone Tower 4F", at = "plus:road_r1", z = 11600 }, -- 118
+  { room = "plus:st_f5", name = "Coilstone Tower 5F", at = "plus:road_r1", z = 11600 }, -- 119
+  { room = "plus:st_f6", name = "Coilstone Tower 6F", at = "plus:road_r1", z = 11600 }, -- 120
+  { room = "plus:st_f1", name = "Coilstone Tower 1F", at = "plus:road_r1", z = 11600 }, -- 121
+  { room = "plus:st_f2", name = "Coilstone Tower 2F", at = "plus:road_r1", z = 11600 }, -- 122
+  { room = "plus:st_f3", name = "Coilstone Tower 3F", at = "plus:road_r1", z = 11600 }, -- 123
+  { room = "plus:ice_cave1", name = "Rimeglass Cavern", at = "plus:ice_road", z = 16380, opens = "Chapter \"Word from the North\" - after the credits" }, -- 124
+  { room = "plus:ice_road", name = "The Northreach", opens = "Chapter \"Word from the North\" - after the credits" }, -- 125
+  { room = "plus:ice_cave2", name = "The Deep Rime", at = "plus:ice_road", z = 16380, opens = "Chapter \"Word from the North\" - after the credits" }, -- 126
+  { room = "plus:vr_gate", name = "Victory Road", at = "plus:road_r3", z = 10600, opens = "Chapter \"The Orre League\" - needs all 8 badges" }, -- 127
+  { room = "plus:vr_gallery", name = "Victory Road - Boulder Gallery", at = "plus:road_r3", z = 10600, opens = "Chapter \"The Orre League\" - needs all 8 badges" }, -- 128
+  { room = "plus:vr_deep", name = "Victory Road - Blind Deep", at = "plus:road_r3", z = 10600, opens = "Chapter \"The Orre League\" - needs all 8 badges" }, -- 129
+  { room = "plus:vr_lake", name = "Victory Road - Underlake", at = "plus:road_r3", z = 10600, opens = "Chapter \"The Orre League\" - needs all 8 badges" }, -- 130
+  { room = "plus:vr_sunken", name = "Victory Road - Drowned Gallery", at = "plus:road_r3", z = 10600, opens = "Chapter \"The Orre League\" - needs all 8 badges" }, -- 131
+  { room = "plus:vr_exit", name = "Victory Road - The Last Climb", at = "plus:road_r3", z = 10600, opens = "Chapter \"The Orre League\" - needs all 8 badges" }, -- 132
+  { room = "plus:vr_spring", name = "Victory Road - Wellspring", at = "plus:road_r3", z = 10600, opens = "Chapter \"The Orre League\" - needs all 8 badges" }, -- 133
+  { room = "plus:ice_rh_hollow", name = "Rime Hollow", at = "plus:ice_road", z = 9700, opens = "Chapter \"Word from the North\" - after the credits" }, -- 134
+  { room = "plus:r1_rh_cellar", name = "Sandcut Cellar", at = "plus:road_r1", z = 6200, opens = "Chapter \"The Long Road\" - from your first ride out" }, -- 135
+  { room = "plus:r2_rh_cistern", name = "Old Wash Cistern", at = "plus:road_r2", z = 12400, opens = "Chapter \"Dust Trail\" - once you reach Phenac City" }, -- 136
+  { room = "plus:r5_rh_spring", name = "Fernwater Spring", at = "plus:road_r5", z = 19000, opens = "Chapter \"Valley Echoes\" - once Mt. Battle is on your map" }, -- 137
+  { room = "plus:r6_rh_bunker", name = "Survey Bunker", at = "plus:road_r6", z = 8300, opens = "Chapter \"Signal at the Mesa\" - once the Shadow Lab is on your map" }, -- 138
+  { room = "plus:rk_r1_verge", name = "Verge Hollow", at = "plus:road_r1", z = 3479 }, -- 139
+  { room = "plus:rk_r5_fern", name = "Fern Hollow", at = "plus:road_r5", z = 5597 }, -- 140
+  { room = "plus:rk_r5_ridge", name = "Ridge Shrine", at = "plus:road_r5", z = 18694 }, -- 141
+  { room = "plus:r1_hollow", name = "Sable Hollow", at = "plus:road_r1", z = 5200, opens = "Chapter \"The Long Road\" - from your first ride out" }, -- 142
+  { room = "plus:r2_grotto", name = "Wash Grotto", at = "plus:road_r2", z = 5000, opens = "Chapter \"Dust Trail\" - once you reach Phenac City" }, -- 143
+  { room = "plus:r5_bankcave", name = "Tobin Bank Cave", at = "plus:road_r5", z = 3200, opens = "Chapter \"Valley Echoes\" - once Mt. Battle is on your map" }, -- 144
+  { room = "plus:r6_shaft", name = "Salt Mine Shaft", at = "plus:road_r6", z = 11500, opens = "Chapter \"Signal at the Mesa\" - once the Shadow Lab is on your map" }, -- 145
+  { room = "plus:r8_culvert", name = "Highway Culvert", at = "plus:road_r8", z = 3200, opens = "Chapter \"Eve of the Tower\" - once Realgam Tower is on your map" }, -- 146
+  { room = "plus:sea_cave", name = "Gull Rock Cave", at = "plus:saltwind_cove", z = -540, opens = "Chapter \"Eve of the Tower\" - needs SURF (badge 4)" }, -- 147
+  { room = "plus:sea_s1_deep", name = "Saltwind Seabed", at = "plus:saltwind_cove", opens = "Chapter \"The Net Raiders\" - needs DIVE" }, -- 148
+  { room = "plus:road_r5", name = "The Ember Rim, R5 The Valley Road", opens = "Chapter \"Valley Echoes\" - once Mt. Battle is on your map" }, -- 149
+  { room = "plus:ice_road", name = "The Glacier Tongue, The Northreach", opens = "Chapter \"Word from the North\" - after the credits" }, -- 150
+  { room = "plus:road_r8", name = "The Glare Flats, R8 The Tower Road", opens = "Chapter \"Eve of the Tower\" - once Realgam Tower is on your map" }, -- 151
+  { room = "plus:ice_road", name = "The Hailfield, The Northreach", opens = "Chapter \"Word from the North\" - after the credits" }, -- 152
+  { room = "plus:road_r4", name = "The Rainwood, R4 The Mine Road", opens = "Chapter \"Rustgate\" - once Agate Village is on your map" }, -- 153
+  { room = "plus:road_r3", name = "The Scorch Wash, R3 The Dust Road", opens = "Chapter \"Rustgate\" - once Pyrite Town is on your map" }, -- 154
+  { room = "plus:road_r5", name = "The Tobin Highlands, R5 The Valley Road", opens = "Chapter \"Valley Echoes\" - once Mt. Battle is on your map - while it rains there" }, -- 155
+  { room = "plus:whirl_grotto", name = "The Grotto Under The Ship", at = "plus:saltwind_cove", z = -540, opens = "Chapter \"The Net Raiders\" - after the chapter, needs DIVE" }, -- 156
+  { room = "plus:whirl_shoals", name = "The Whirl Shoals", at = "plus:saltwind_cove", z = -540, opens = "Chapter \"The Net Raiders\" - after the chapter, needs DIVE" }, -- 157
+  { room = "plus:i1_camp", name = "Dace's Camp", at = "plus:road_r1", z = 18980, opens = "Chapter \"Dust Trail\"" }, -- 158
+  { room = "plus:road_r3", name = "R3 The Dust Road", opens = "Chapter \"Rustgate\"" }, -- 159
+  { room = "plus:i2_tunnels", name = "Waterworks Tunnels", at = "M1_out", opens = "Chapter \"The Old Waterworks\"" }, -- 160
+  { room = "plus:i2_transfer", name = "Transfer Room", at = "M1_out", opens = "Chapter \"The Old Waterworks\"" }, -- 161
+  { room = "plus:i3_cells", name = "Holding Cells", at = "M2_out", opens = "Chapter \"Rustgate\"" }, -- 162
+  { room = "plus:i3_lab", name = "Deep Lab", at = "M2_out", opens = "Chapter \"Rustgate\"" }, -- 163
+  { room = "plus:road_r6", name = "R6 The Lab Track", opens = "Chapter \"Signal at the Mesa\"" }, -- 164
+  { room = "plus:lq01_trail", name = "Frostline Trail", at = "D2_out", opens = "Chapter \"Valley Echoes\"" }, -- 165
+  { room = "plus:lq01_chamber", name = "The Cold-Plant", at = "D2_out", opens = "Chapter \"Valley Echoes\"" }, -- 166
+  { room = "plus:lq02_mesa", name = "Watchtower Mesa", at = "plus:road_r3", z = 11440, opens = "Chapter \"Signal at the Mesa\"" }, -- 167
+  { room = "plus:lq03_depot", name = "Ironhollow Rail Depot", at = "plus:road_r4", z = 1900, opens = "Chapter \"Freight Line\"" }, -- 168
+  { room = "plus:road_r8", name = "R8 The Tower Road", opens = "Chapter \"Eve of the Tower\"" }, -- 169
+  { room = "plus:road_r9", name = "R9 The Canyon Road", opens = "Chapter \"Eve of the Tower\"" }, -- 170
+  { room = "plus:e2_coldstore", name = "The Cold Store", at = "M2_out", opens = "Chapter \"Recovery Squad\"" }, -- 171
+  { room = "plus:e2_quarry", name = "The Quarry Hut", at = "plus:road_r5", z = 24900, opens = "Chapter \"Recovery Squad\"" }, -- 172
+  { room = "plus:e2_depot", name = "The Road Depot", at = "plus:road_r2", z = 24900, opens = "Chapter \"Recovery Squad\"" }, -- 173
+  { room = "plus:e2_pit", name = "Brask's Pit", at = "D1_out", opens = "Chapter \"Recovery Squad\"" }, -- 174
+  { room = "plus:e3_dig", name = "Snagem Hideout - The New Dig", at = "S2_out_2", opens = "Chapter \"Snagem Regroups\"" }, -- 175
+  { room = "plus:lq04_lab", name = "Magma Lab", at = "plus:cinderstep", z = -474, opens = "Chapter \"The Dry Season\"" }, -- 176
+  { room = "plus:lq04_glass", name = "Obsidian Hall", at = "plus:cinderstep", z = -474, opens = "Chapter \"The Dry Season\"" }, -- 177
+  { room = "plus:lq04_rig", name = "Containment Hall", at = "plus:cinderstep", opens = "Chapter \"The Dry Season\"" }, -- 178
+  { room = "plus:lq05_trench", name = "The Blackwater Trench", at = "plus:saltwind_cove", opens = "Chapter \"The Net Raiders\"" }, -- 179
+  { room = "plus:lq05_cage", name = "Cage Hall", at = "plus:saltwind_cove", opens = "Chapter \"The Net Raiders\"" }, -- 180
+  { room = "plus:saltwind_isles", name = "Saltwind Isles", at = "plus:saltwind_cove", z = -540, opens = "Chapter \"The Net Raiders\"" }, -- 181
+  { room = "plus:wreck_cabin", name = "Rell's Cabin", at = "plus:saltwind_cove", z = -540, opens = "Chapter \"The Net Raiders\"" }, -- 182
+  { room = "plus:morrow_hold", name = "The Storm-Ship's Hold", at = "plus:saltwind_cove", z = -540, opens = "Chapter \"The Net Raiders\"" }, -- 183
+  { room = "plus:lq09_crown", name = "Highmesa Spire - The Crown", at = "D1_out", opens = "Chapter \"The Elders' Trials\"" }, -- 184
+  { room = "plus:lq10_vault", name = "The Rock Vault", at = "plus:road_r1", z = 10620, opens = "Chapter \"The Golem Vaults\"" }, -- 185
+  { room = "plus:lq11_vault", name = "Highmesa - The Ice Vault", at = "plus:e6_camp", z = -294, opens = "Chapter \"The Golem Vaults\"" }, -- 186
+  { room = "plus:lq12_chamber", name = "Deep Lab - Test Chamber", at = "M2_out", opens = "Chapter \"The Golem Vaults\"" }, -- 187
+  { room = "plus:lq13_dome", name = "The Great Dome", at = "plus:road_r3", z = 11120, opens = "Chapter \"Star Watch\"" }, -- 188
+  { room = "plus:lq14_lab3", name = "Marrick's Chamber", at = "plus:road_r3", z = 12000, opens = "Chapter \"Star Watch\"" }, -- 189
+  { room = "plus:lq15_heart", name = "Grove's Heart", at = "M3_out", opens = "Chapter \"Relic Depths\"" }, -- 190
+  { room = "plus:e12_crown", name = "Mt. Battle - The Crown", at = "D2_out", opens = "Chapter \"Summit and Cups\"" }, -- 191
+  { room = "plus:bw_nursery", name = "Nursery", at = "plus:road_r5", z = 13600, opens = "Chapter \"Valley Echoes\"" }, -- 192
+  { room = "plus:bw_lamp", name = "The Shadow Lamp", at = "plus:road_r5", z = 13600, opens = "Chapter \"Valley Echoes\"" }, -- 193
+  { room = "plus:e13_vault", name = "The Sand-Crawler - The Vault", at = "plus:road_r5", z = 24400, opens = "Chapter \"The Collector\"" }, -- 194
+  { room = "plus:e14_heart", name = "The Glass Labyrinth - The Heart", at = "plus:road_r1", z = 11800, opens = "Chapter \"The Glass Labyrinth\"" }, -- 195
+  { room = "plus:e17_intake", name = "Intake Bay", at = "D1_out", opens = "Chapter \"The Umbral Works\"" }, -- 196
+  { room = "plus:e17_tanks", name = "Tank Farm", at = "D1_out", opens = "Chapter \"The Umbral Works\"" }, -- 197
+  { room = "plus:e17_pumps", name = "Pump Hall", at = "D1_out", opens = "Chapter \"The Umbral Works\"" }, -- 198
+  { room = "plus:e17_ward", name = "Tube Ward", at = "D1_out", opens = "Chapter \"The Umbral Works\"" }, -- 199
+  { room = "plus:e17_galleries", name = "Settling Galleries", at = "D1_out", opens = "Chapter \"The Umbral Works\"" }, -- 200
+  { room = "plus:e17_control", name = "Control Room", at = "D1_out", opens = "Chapter \"The Umbral Works\"" }, -- 201
+  { room = "plus:i6_roof", name = "Relay Station Roof", at = "plus:road_r3", z = 11120, opens = "Chapter \"Signal at the Mesa\"" }, -- 202
+  { room = "plus:e17_core", name = "Containment Core", at = "D1_out", opens = "Chapter \"The Umbral Works\"" }, -- 203
+  { room = "plus:e17_chamber", name = "Director's Chamber", at = "D1_out", opens = "Chapter \"The Umbral Works\"" }, -- 204
+  { room = "plus:e9_well", name = "Sealed Stair", at = "M3_shrine_1F", opens = "Chapter \"Relic Depths\"" }, -- 205
+  { room = "plus:e9_beams", name = "Beam Hall", at = "M3_shrine_1F", opens = "Chapter \"Relic Depths\"" }, -- 206
+  { room = "plus:i7_platform", name = "Ironhollow Freight Platform", at = "plus:road_r4", z = 1900, opens = "Chapter \"Freight Line\"" }, -- 207
+  { room = "plus:i7_box", name = "Signal Box", at = "plus:road_r4", z = 1900, opens = "Chapter \"Freight Line\"" }, -- 208
+  { room = "plus:i7_cars", name = "The Freight Cars", at = "plus:road_r4", opens = "Chapter \"Freight Line\"" }, -- 209
+  { room = "plus:e2_cellar", name = "The Fuel Cellar", at = "S1_out", opens = "Chapter \"Recovery Squad\"" }, -- 210
+  { room = "plus:e2_rootcellar", name = "The Root Cellar", at = "plus:road_r5", z = 1800, opens = "Chapter \"Recovery Squad\"" }, -- 211
+  { room = "plus:e2_pumproom", name = "The Pump Room", at = "M2_out", opens = "Chapter \"Recovery Squad\"" }, -- 212
+  { room = "plus:e2_shack", name = "Dace's Scrap Shack", at = "plus:road_r1", z = 18560, opens = "Chapter \"Recovery Squad\"" }, -- 213
+  { room = "plus:lq14_lobby", name = "Security Lobby", at = "plus:road_r3", z = 12000, opens = "Chapter \"Star Watch\"" }, -- 214
+  { room = "plus:lq14_fuel", name = "Propellant Hall", at = "plus:road_r3", z = 12000, opens = "Chapter \"Star Watch\"" }, -- 215
+  { room = "plus:lq14_control", name = "Mission Control", at = "plus:road_r3", z = 12000, opens = "Chapter \"Star Watch\"" }, -- 216
+  { room = "plus:lq14_dock", name = "Docking Ring", at = "plus:road_r3", z = 12000, opens = "Chapter \"Star Watch\"" }, -- 217
+  { room = "plus:lq14_drift", name = "Drift Bay", at = "plus:road_r3", z = 12000, opens = "Chapter \"Star Watch\"" }, -- 218
+  { room = "plus:cinder_core", name = "Inner Volcano", at = "plus:cinderstep", z = -474, opens = "Chapter \"The Dry Season\"" }, -- 219
+  { room = "plus:lq05_shelf", name = "The Kelp Steps", at = "plus:saltwind_cove", opens = "Chapter \"The Net Raiders\"" }, -- 220
+  { room = "plus:lq14_spine", name = "The Spine", at = "plus:road_r3", z = 12000, opens = "Chapter \"Star Watch\"" }, -- 221
+  { room = "plus:lq14_lander", name = "Lander Bay", at = "plus:road_r3", z = 12000, opens = "Chapter \"Star Watch\"" }, -- 222
+  { room = "plus:lq14_moon", name = "Mare Orris", at = "plus:road_r3", z = 12000, opens = "Chapter \"Star Watch\"" }, -- 223
+  { room = "plus:lq14_lab0", name = "Selene Deep Lab", at = "plus:road_r3", z = 12000, opens = "Chapter \"Star Watch\"" }, -- 224
+  { room = "plus:lq14_lab1", name = "B1 Survey Labs", at = "plus:road_r3", z = 12000, opens = "Chapter \"Star Watch\"" }, -- 225
+  { room = "plus:lq14_lab2", name = "B2 Core Shaft", at = "plus:road_r3", z = 12000, opens = "Chapter \"Star Watch\"" }, -- 226
+  { room = "plus:lq04_core", name = "Converter Core", at = "plus:cinderstep", opens = "Chapter \"The Dry Season\"" }, -- 227
+  { room = "plus:e3_hall", name = "Snagem Hideout", at = "S2_out_2", opens = "Chapter \"Snagem Regroups\"" }, -- 228
+  { room = "plus:e3_vault", name = "Snagem Hideout - The Pens", at = "S2_out_2", opens = "Chapter \"Snagem Regroups\"" }, -- 229
+  { room = "plus:e3_office", name = "Snagem Hideout Lounge", at = "S2_out_2", opens = "Chapter \"Snagem Regroups\"" }, -- 230
+  { room = "M2_out", opens = "Chapter \"The Golem Vaults\"" }, -- 231
+  { room = "plus:lq12_upper", name = "Deep Lab - Upper Floor", at = "M2_out", opens = "Chapter \"The Golem Vaults\"" }, -- 232
+  { room = "plus:lq12_magnet", name = "Deep Lab - Magnet Gallery", at = "M2_out", opens = "Chapter \"The Golem Vaults\"" }, -- 233
+  { room = "plus:lq12_lasers", name = "Deep Lab - Laser Hall", at = "M2_out", opens = "Chapter \"The Golem Vaults\"" }, -- 234
+  { room = "plus:i8_oreline", name = "The Old Ore Line", at = "M2_out", opens = "Chapter \"Eve of the Tower\"" }, -- 235
+  { room = "plus:i8_vault", name = "Railhead Vault", at = "M2_out", opens = "Chapter \"Eve of the Tower\"" }, -- 236
+  { room = "plus:choir_cave", name = "The Choir Cave", at = "plus:hollowmere", z = -468, opens = "Chapter \"The Net Raiders\"" }, -- 237
+  { room = "plus:choir_heart", name = "The Choir", at = "plus:hollowmere", z = -468, opens = "Chapter \"The Net Raiders\"" }, -- 238
+  { room = "D1_out", opens = "Chapter \"The Elders' Trials\"" }, -- 239
+  { room = "plus:lq09_gale", name = "Highmesa Spire - Gale Bridges", at = "D1_out", opens = "Chapter \"The Elders' Trials\"" }, -- 240
+  { room = "plus:lq09_veil", name = "Highmesa Spire - Veiled Stair", at = "D1_out", opens = "Chapter \"The Elders' Trials\"" }, -- 241
+  { room = "plus:lq09_dock", name = "Highmesa Spire - Sky Dock", at = "D1_out", opens = "Chapter \"The Elders' Trials\"" }, -- 242
+  { room = "plus:saltwind_cove", name = "Saltwind Cove", opens = "Chapter \"The Net Raiders\"" }, -- 243
+  { room = "plus:e6_camp", name = "Highmesa - Windward Camp", opens = "Chapter \"The Elders' Trials\"" }, -- 244
+  { room = "plus:e6_cave", name = "Highmesa - The Singing Cave", at = "plus:e6_camp", z = -282, opens = "Chapter \"The Elders' Trials\"" }, -- 245
+  { room = "plus:e9_shift", name = "Shifting Hall", at = "M3_shrine_1F", opens = "Chapter \"Relic Depths\"" }, -- 246
+  { room = "plus:lq15_grove", name = "Time Grove", at = "M3_shrine_1F", opens = "Chapter \"Relic Depths\"" }, -- 247
+  { room = "plus:lq11_caves", name = "Highmesa - The Cold Caves", at = "plus:e6_camp", z = -294, opens = "Chapter \"The Golem Vaults\"" }, -- 248
+  { room = "plus:lq11_floor", name = "Highmesa - The Rime Floor", at = "plus:e6_camp", z = -294, opens = "Chapter \"The Golem Vaults\"" }, -- 249
+  { room = "plus:lq10_hall", name = "The Rock Vault - The Stone Stair", at = "plus:road_r1", z = 10620, opens = "Chapter \"The Golem Vaults\"" }, -- 250
+  { room = "plus:lq10_quarry", name = "The Rock Vault - The Boulder Gallery", at = "plus:road_r1", z = 10620, opens = "Chapter \"The Golem Vaults\"" }, -- 251
+  { room = "plus:e13_flats", name = "The Scoured Flats", at = "plus:road_r1", z = 10520, opens = "Chapter \"The Collector\"" }, -- 252
+  { room = "plus:e13_hold", name = "The Sand-Crawler - The Cargo Hold", at = "plus:road_r5", z = 24400, opens = "Chapter \"The Collector\"" }, -- 253
+  { room = "plus:e13_engine", name = "The Sand-Crawler - The Engine Deck", at = "plus:road_r5", z = 24400, opens = "Chapter \"The Collector\"" }, -- 254
+  { room = "plus:e13_deck", name = "The Sand-Crawler - The Top Deck", at = "plus:road_r5", z = 24400, opens = "Chapter \"The Collector\"" }, -- 255
+  { room = "plus:tidewrack_cave", name = "The Drowned Cave", at = "plus:saltwind_cove", z = -540, opens = "Chapter \"The Net Raiders\"" }, -- 256
+  { room = "plus:e11_stair", name = "The Root Stair", at = "M3_out", opens = "Chapter \"The Deepest Light\"" }, -- 257
+  { room = "plus:e11_archive", name = "The Light Archive", at = "M3_out", opens = "Chapter \"The Deepest Light\"" }, -- 258
+  { room = "plus:e11_deep", name = "The Deepest Light", at = "M3_out", opens = "Chapter \"The Deepest Light\"" }, -- 259
+  { room = "plus:es_steppe", name = "Ember Steppe", opens = "Chapter \"The Dry Season\"" }, -- 260
+  { room = "plus:bv_basin", name = "Bloomvale Basin", opens = "Chapter \"The Elders' Trials\"" }, -- 261
+  { room = "plus:ds_rift", name = "Dragonspine Rift", at = "plus:road_r1", z = 10520, opens = "Chapter \"The Glass Labyrinth\"" }, -- 262
+  { room = "plus:e14_gate", name = "The Glass Labyrinth - The Gate", at = "plus:road_r1", z = 11800, opens = "Chapter \"The Glass Labyrinth\"" }, -- 263
+  { room = "plus:e14_echo", name = "The Glass Labyrinth - The Folding Room", at = "plus:road_r1", z = 11800, opens = "Chapter \"The Glass Labyrinth\"" }, -- 264
+  { room = "plus:sq56_wash", name = "The Scorch Wash", at = "plus:road_r1", z = 11800, opens = "Chapter \"The Glass Labyrinth\"" }, -- 265
+  { room = "plus:desert_ruin", name = "Sunken Shrine", at = "plus:road_r1", z = 10620, opens = "Chapter \"The Golem Vaults\"" }, -- 266
+  { room = "plus:e12_ridge", name = "Mt. Battle - The Ridge", at = "D2_out", opens = "Chapter \"Summit and Cups\"" }, -- 267
+  { room = "plus:road_r5", name = "R5 The Valley Road", opens = "Chapter \"The Old Waterworks\"" }, -- 268
+  { room = "plus:i9_claim", name = "The Brightvein - Claim Yard", at = "plus:road_r4", z = 5600, opens = "Chapter \"The Brightvein\"" }, -- 269
+  { room = "plus:i9_cradles", name = "The Brightvein - B4 The Works (Cradle Hall)", at = "plus:road_r4", z = 5600, opens = "Chapter \"The Brightvein\"" }, -- 270
+  { room = "plus:i9_heart", name = "The Brightvein - B5 The Heartvein", at = "plus:road_r4", z = 5600, opens = "Chapter \"The Brightvein\"" }, -- 271
+  { room = "plus:rt_f4", name = "Orre Radio: Control Deck", at = "plus:road_r8", z = 7640, opens = "Chapter \"Eve of the Tower\"" }, -- 272
+  { room = "plus:e10_valley", name = "The Green Age", at = "M3_out" }, -- 273
+  { room = "plus:road_r1", name = "R1 The Long Road" }, -- 274
+  { room = "M1_out" }, -- 275
+  { room = "M3_out" }, -- 276
+  { room = "M2_out" }, -- 277
+  { room = "D4_out", opens = "Chapter \"Summit and Cups\"" }, -- 278
+  { room = "D1_out" }, -- 279
+  { room = "plus:lq10_vault", name = "The Rock Vault", at = "plus:road_r1", z = 10620, opens = "Chapter \"Summit and Cups\"" }, -- 280
+  { room = "plus:i3_haulage", name = "Haulage Shaft", at = "M2_out", opens = "Chapter \"Summit and Cups\"" }, -- 281
+  { room = "plus:i7_b4", name = "Under B4 - The Siding", at = "plus:road_r4" }, -- 282
+  { room = "plus:i1_camp", name = "Dace's Camp", at = "plus:road_r1", z = 18980 }, -- 283
+  { room = "S1_out" }, -- 284
+  { room = "plus:i2_tunnels", name = "Waterworks Tunnels", at = "M1_out" }, -- 285
+  { room = "plus:i6_yard", name = "Relay Station Yard", at = "plus:road_r3", z = 11120 }, -- 286
+  { room = "plus:e8_basin", name = "Starfall Basin", at = "plus:road_r3", z = 10600, opens = "Chapter \"Summit and Cups\"" }, -- 287
+  { room = "plus:e4_flats", name = "Sunscar Caldera - Ash Flats", at = "plus:cinderstep", z = -474, opens = "Chapter \"Summit and Cups\"" }, -- 288
+  { room = "plus:saltwind_cove", name = "Saltwind Cove" }, -- 289
+  { room = "plus:road_r4", name = "R4 The Mine Road" }, -- 290
  },
  wild = {
-  [1] = { { p = 65, how = "walk", t = "day", a = 51, b = 54 } },
-  [4] = { { p = 50, how = "walk", a = 57, b = 60 }, { p = 51, how = "walk", a = 57, b = 60 }, { p = 52, how = "walk", a = 57, b = 60 }, { p = 53, how = "walk", a = 57, b = 60 } },
-  [7] = { { p = 16, how = "walk", t = "day", a = 43, b = 46 } },
-  [10] = { { p = 65, how = "walk", t = "day", a = 50, b = 53 } },
-  [11] = { { p = 65, how = "walk", t = "night", a = 53, b = 56 } },
-  [12] = { { p = 38, how = "walk", t = "day", a = 58, b = 61 } },
-  [13] = { { p = 65, how = "walk", t = "day", a = 50, b = 53 } },
-  [14] = { { p = 65, how = "walk", t = "night", a = 53, b = 56 } },
-  [15] = { { p = 38, how = "walk", t = "night", a = 60, b = 63 } },
-  [16] = { { p = 64, how = "walk", t = "day", a = 50, b = 53 } },
-  [17] = { { p = 18, how = "walk", t = "day", a = 36, b = 39 }, { p = 19, how = "walk", t = "day", a = 36, b = 39 }, { p = 20, how = "walk", t = "day", a = 36, b = 39 }, { p = 21, how = "walk", t = "day", a = 36, b = 39 } },
-  [19] = { { p = 35, how = "walk", t = "day", a = 24, b = 27 }, { p = 34, how = "walk", a = 28, b = 31 }, { p = 64, how = "walk", t = "night", a = 50, b = 53 } },
-  [20] = { { p = 94, how = "walk", a = 28, b = 31 }, { p = 93, how = "walk", t = "day", a = 38, b = 41 }, { p = 12, how = "walk", a = 40, b = 43 }, { p = 13, how = "walk", a = 40, b = 43 } },
-  [21] = { { p = 86, how = "walk", t = "day", a = 22, b = 25 } },
-  [22] = { { p = 95, how = "walk", t = "day", a = 42, b = 45 } },
-  [23] = { { p = 86, how = "walk", t = "day", a = 22, b = 25 }, { p = 88, how = "walk", t = "day", a = 22, b = 25 }, { p = 6, how = "walk", t = "day", a = 30, b = 33 }, { p = 92, how = "walk", t = "day", a = 30, b = 33 } },
-  [24] = { { p = 94, how = "walk", t = "day", a = 29, b = 32 }, { p = 78, how = "walk", t = "day", a = 60, b = 63 }, { p = 79, how = "walk", t = "day", a = 60, b = 63 }, { p = 80, how = "walk", t = "day", a = 60, b = 63 } },
-  [25] = { { p = 17, how = "walk", t = "day", a = 38, b = 41 } },
-  [26] = { { p = 99, how = "walk", a = 44, b = 46 }, { p = 40, how = "walk", t = "night", a = 56, b = 59 } },
-  [27] = { { p = 5, how = "walk", a = 16, b = 36 }, { p = 83, how = "walk", t = "day", a = 20, b = 23 }, { p = 84, how = "walk", t = "day", a = 20, b = 23 }, { p = 85, how = "walk", t = "day", a = 20, b = 23 }, { p = 86, how = "walk", t = "day", a = 22, b = 25 }, { p = 88, how = "walk", t = "day", a = 22, b = 25 }, { p = 131, how = "walk", t = "day", a = 22, b = 25 }, { p = 89, how = "walk", t = "day", a = 24, b = 27 }, { p = 36, how = "walk", t = "day", a = 32, b = 35 }, { p = 6, how = "walk", t = "day", a = 34, b = 37 }, { p = 102, how = "walk", a = 42, b = 45 }, { p = 103, how = "walk", a = 42, b = 45 }, { p = 5, how = "once", a = 14, b = 16 } },
-  [28] = { { p = 115, how = "walk", a = 24, b = 27 }, { p = 94, how = "walk", t = "day", a = 29, b = 32 }, { p = 36, how = "walk", t = "day", a = 34, b = 36 }, { p = 5, how = "walk", t = "night", a = 35, b = 38 }, { p = 6, how = "walk", t = "night", a = 35, b = 38 }, { p = 7, how = "walk", a = 36, b = 38 }, { p = 128, how = "walk", t = "day", a = 40, b = 43 }, { p = 95, how = "walk", t = "day", a = 42, b = 45 }, { p = 49, how = "walk", t = "day", a = 43, b = 46 }, { p = 100, how = "walk", a = 44, b = 46 }, { p = 78, how = "walk", t = "day", a = 60, b = 63 }, { p = 79, how = "walk", t = "day", a = 60, b = 63 }, { p = 80, how = "walk", t = "day", a = 60, b = 63 }, { p = 108, how = "walk", a = 67, b = 69 }, { p = 81, how = "walk", t = "day", a = 68, b = 71 }, { p = 82, how = "walk", t = "day", a = 68, b = 71 } },
-  [29] = { { p = 91, how = "walk", t = "day", a = 28, b = 31 } },
-  [30] = { { p = 18, how = "walk", t = "night", a = 36, b = 39 } },
-  [31] = { { p = 40, how = "walk", a = 58, b = 61 } },
-  [32] = { { p = 91, how = "walk", t = "day", a = 28, b = 31 } },
-  [33] = { { p = 18, how = "walk", t = "night", a = 36, b = 39 } },
-  [34] = { { p = 40, how = "walk", a = 58, b = 61 } },
-  [35] = { { p = 69, how = "walk", t = "night", a = 60, b = 63 }, { p = 70, how = "walk", t = "night", a = 60, b = 63 }, { p = 71, how = "walk", t = "night", a = 60, b = 63 } },
-  [36] = { { p = 66, how = "walk", t = "night", a = 61, b = 64 }, { p = 69, how = "walk", t = "night", a = 63, b = 66 }, { p = 70, how = "walk", t = "night", a = 63, b = 66 }, { p = 71, how = "walk", t = "night", a = 63, b = 66 } },
-  [37] = { { p = 83, how = "walk", t = "day", a = 20, b = 23 }, { p = 84, how = "walk", t = "day", a = 20, b = 23 }, { p = 85, how = "walk", t = "day", a = 20, b = 23 }, { p = 91, how = "walk", t = "night", a = 32, b = 35 } },
-  [38] = { { p = 40, how = "walk", t = "day", a = 56, b = 59 } },
-  [39] = { { p = 91, how = "walk", t = "day", a = 28, b = 31 } },
-  [40] = { { p = 41, how = "walk", t = "day", a = 60, b = 63 } },
-  [41] = { { p = 5, how = "walk", t = "night", a = 16, b = 19 }, { p = 119, how = "walk", a = 17, b = 20 }, { p = 22, how = "walk", t = "night", a = 20, b = 23 }, { p = 83, how = "walk", t = "night", a = 20, b = 23 }, { p = 84, how = "walk", t = "night", a = 20, b = 23 }, { p = 120, how = "walk", a = 21, b = 24 }, { p = 86, how = "walk", t = "night", a = 22, b = 25 }, { p = 23, how = "walk", a = 28, b = 31 }, { p = 1, how = "walk", a = 30, b = 32 }, { p = 32, how = "walk", a = 30, b = 33 } },
-  [42] = { { p = 94, how = "walk", t = "night", a = 29, b = 32 }, { p = 121, how = "walk", a = 30, b = 33 }, { p = 122, how = "walk", a = 31, b = 34 }, { p = 2, how = "walk", a = 33, b = 35 }, { p = 36, how = "walk", t = "night", a = 33, b = 36 }, { p = 18, how = "walk", t = "night", a = 36, b = 39 }, { p = 93, how = "walk", t = "night", a = 38, b = 41 }, { p = 12, how = "walk", a = 40, b = 43 }, { p = 13, how = "walk", a = 40, b = 43 }, { p = 95, how = "walk", t = "night", a = 42, b = 45 }, { p = 43, how = "walk", a = 44, b = 47 }, { p = 44, how = "walk", a = 44, b = 47 }, { p = 49, how = "walk", t = "night", a = 44, b = 46 }, { p = 124, how = "walk", a = 44, b = 47 }, { p = 46, how = "walk", a = 46, b = 49 }, { p = 45, how = "walk", a = 47, b = 49 }, { p = 47, how = "walk", a = 48, b = 50 }, { p = 104, how = "walk", a = 52, b = 55 }, { p = 127, how = "walk", a = 52, b = 55 }, { p = 75, how = "walk", t = "night", a = 54, b = 57 }, { p = 54, how = "walk", a = 58, b = 61 }, { p = 55, how = "walk", a = 58, b = 61 }, { p = 77, how = "walk", t = "night", a = 58, b = 61 }, { p = 78, how = "walk", t = "night", a = 60, b = 63 }, { p = 79, how = "walk", t = "night", a = 60, b = 63 }, { p = 80, how = "walk", t = "night", a = 60, b = 63 }, { p = 107, how = "walk", a = 65, b = 68 }, { p = 108, how = "walk", a = 67, b = 70 }, { p = 81, how = "walk", t = "night", a = 68, b = 71 }, { p = 82, how = "walk", t = "night", a = 68, b = 71 }, { p = 109, how = "walk", a = 69, b = 71 }, { p = 110, how = "surf", a = 71, b = 73 } },
-  [43] = { { p = 22, how = "walk", t = "day", a = 20, b = 23 }, { p = 89, how = "walk", a = 24, b = 30 }, { p = 130, how = "walk", a = 24, b = 27 }, { p = 91, how = "walk", a = 28, b = 32 }, { p = 6, how = "walk", a = 30, b = 33 } },
-  [44] = { { p = 65, how = "walk", t = "day", a = 52, b = 55 } },
-  [45] = { { p = 38, how = "walk", t = "day", a = 60, b = 63 } },
-  [46] = { { p = 120, how = "walk", a = 21, b = 24 }, { p = 23, how = "walk", a = 28, b = 31 }, { p = 91, how = "walk", t = "day", a = 29, b = 32 } },
-  [47] = { { p = 91, how = "walk", t = "night", a = 31, b = 32 }, { p = 61, how = "walk", a = 63, b = 66 }, { p = 62, how = "walk", a = 63, b = 66 }, { p = 63, how = "walk", a = 63, b = 66 } },
-  [48] = { { p = 91, how = "walk", a = 29, b = 32 }, { p = 65, how = "walk", t = "night", a = 50, b = 53 } },
-  [49] = { { p = 73, how = "walk", t = "night", a = 64, b = 67 }, { p = 74, how = "walk", t = "night", a = 64, b = 67 } },
-  [50] = { { p = 5, how = "walk", t = "day", a = 16, b = 19 }, { p = 83, how = "walk", t = "day", a = 20, b = 23 } },
-  [51] = { { p = 29, how = "walk", a = 32, b = 35 }, { p = 30, how = "walk", a = 32, b = 35 }, { p = 31, how = "walk", a = 32, b = 35 }, { p = 36, how = "walk", t = "day", a = 33, b = 36 }, { p = 33, how = "walk", a = 42, b = 45 } },
-  [52] = { { p = 94, how = "walk", a = 28, b = 31 }, { p = 14, how = "walk", a = 38, b = 41 }, { p = 15, how = "walk", a = 38, b = 41 }, { p = 64, how = "walk", t = "night", a = 50, b = 53 } },
-  [53] = { { p = 94, how = "walk", t = "night", a = 29, b = 32 } },
-  [54] = { { p = 5, how = "surf", a = 16, b = 19 }, { p = 22, how = "surf", a = 20, b = 23 }, { p = 83, how = "surf", a = 20, b = 23 }, { p = 117, how = "walk", a = 26, b = 30 }, { p = 89, how = "surf", a = 27, b = 30 }, { p = 91, how = "walk", t = "day", a = 28, b = 31 }, { p = 132, how = "walk", a = 28, b = 31 }, { p = 91, how = "surf", a = 28, b = 31 } },
-  [55] = { { p = 91, how = "surf", a = 32, b = 33 }, { p = 76, how = "surf", a = 52, b = 55 }, { p = 110, how = "surf", a = 71, b = 73 } },
-  [56] = { { p = 91, how = "walk", t = "day", a = 28, b = 31 } },
-  [57] = { { p = 18, how = "walk", t = "day", a = 36, b = 39 }, { p = 19, how = "walk", t = "day", a = 36, b = 39 }, { p = 20, how = "walk", t = "day", a = 36, b = 39 }, { p = 21, how = "walk", t = "day", a = 36, b = 39 }, { p = 77, how = "walk", a = 58, b = 61 }, { p = 72, how = "walk", a = 68, b = 71 } },
-  [58] = { { p = 83, how = "walk", t = "day", a = 20, b = 23 } },
-  [59] = { { p = 40, how = "walk", t = "day", a = 56, b = 59 } },
-  [60] = { { p = 5, how = "surf", a = 18, b = 21 }, { p = 130, how = "walk", a = 24, b = 27 }, { p = 89, how = "surf", a = 24, b = 27 }, { p = 89, how = "fish", a = 24, b = 27 }, { p = 117, how = "walk", a = 26, b = 30 }, { p = 91, how = "surf", a = 28, b = 31 } },
-  [61] = { { p = 89, how = "surf", a = 28, b = 30 }, { p = 132, how = "walk", a = 30, b = 33 }, { p = 91, how = "surf", a = 30, b = 33 } },
-  [62] = { { p = 40, how = "surf", a = 56, b = 60 } },
-  [63] = { { p = 25, how = "walk", t = "day", a = 32, b = 35 }, { p = 26, how = "walk", t = "day", a = 32, b = 35 }, { p = 27, how = "walk", t = "day", a = 32, b = 35 }, { p = 28, how = "walk", t = "day", a = 32, b = 35 } },
-  [64] = { { p = 61, how = "walk", a = 62, b = 65 }, { p = 62, how = "walk", a = 62, b = 65 }, { p = 63, how = "walk", a = 62, b = 65 } },
-  [66] = { { p = 89, how = "walk", a = 24, b = 29 }, { p = 91, how = "walk", t = "day", a = 30, b = 33 } },
-  [67] = { { p = 18, how = "walk", t = "day", a = 36, b = 39 }, { p = 19, how = "walk", t = "day", a = 36, b = 39 }, { p = 20, how = "walk", t = "day", a = 36, b = 39 }, { p = 21, how = "walk", t = "day", a = 36, b = 39 }, { p = 107, how = "walk", a = 66, b = 68 }, { p = 108, how = "walk", a = 68, b = 70 } },
-  [68] = { { p = 108, how = "walk", a = 68, b = 70 }, { p = 72, how = "walk", a = 70, b = 73 } },
-  [69] = { { p = 91, how = "walk", a = 29, b = 32 }, { p = 6, how = "walk", a = 30, b = 33 }, { p = 65, how = "walk", t = "day", a = 50, b = 53 } },
-  [70] = { { p = 38, how = "walk", t = "day", a = 58, b = 61 } },
-  [71] = { { p = 38, how = "walk", t = "day", a = 62, b = 65 } },
-  [72] = { { p = 8, how = "surf", a = 40, b = 43 }, { p = 8, how = "fish", a = 40, b = 43 }, { p = 16, how = "surf", a = 42, b = 45 }, { p = 96, how = "surf", a = 42, b = 45 }, { p = 97, how = "surf", a = 42, b = 45 }, { p = 98, how = "surf", a = 42, b = 45 }, { p = 125, how = "dive", a = 43, b = 46 } },
-  [73] = { { p = 47, how = "surf", a = 48, b = 50 }, { p = 134, how = "surf", a = 60, b = 63 } },
-  [74] = { { p = 24, how = "smash", a = 12, b = 15 }, { p = 5, how = "walk", a = 16, b = 19 }, { p = 119, how = "walk", a = 17, b = 20 }, { p = 83, how = "walk", a = 20, b = 23 }, { p = 86, how = "walk", a = 22, b = 25 }, { p = 87, how = "walk", a = 22, b = 25 }, { p = 131, how = "walk", t = "day", a = 22, b = 25 }, { p = 89, how = "walk", a = 24, b = 27 }, { p = 23, how = "walk", a = 28, b = 31 }, { p = 24, how = "walk", a = 28, b = 31 }, { p = 90, how = "walk", a = 28, b = 31 }, { p = 91, how = "walk", a = 28, b = 33 }, { p = 126, how = "walk", t = "day", a = 28, b = 31 }, { p = 1, how = "walk", a = 30, b = 33 }, { p = 6, how = "walk", a = 30, b = 33 }, { p = 32, how = "walk", a = 30, b = 33 }, { p = 92, how = "walk", a = 30, b = 33 } },
-  [75] = { { p = 94, how = "walk", a = 29, b = 32 }, { p = 90, how = "walk", a = 30, b = 33 }, { p = 91, how = "walk", a = 30, b = 35 }, { p = 121, how = "walk", a = 30, b = 33 }, { p = 126, how = "walk", a = 31, b = 34 }, { p = 2, how = "walk", a = 32, b = 35 }, { p = 29, how = "walk", a = 32, b = 35 }, { p = 30, how = "walk", a = 32, b = 35 }, { p = 31, how = "walk", a = 32, b = 35 }, { p = 3, how = "walk", a = 34, b = 37 }, { p = 5, how = "walk", a = 34, b = 37 }, { p = 6, how = "walk", a = 35, b = 38 }, { p = 93, how = "walk", a = 38, b = 41 }, { p = 95, how = "walk", a = 42, b = 45 }, { p = 49, how = "walk", a = 43, b = 46 }, { p = 43, how = "walk", a = 44, b = 47 }, { p = 44, how = "walk", a = 44, b = 47 }, { p = 47, how = "walk", a = 48, b = 50 }, { p = 105, how = "walk", a = 50, b = 53 }, { p = 75, how = "walk", a = 54, b = 57 }, { p = 69, how = "walk", t = "day", a = 62, b = 65 }, { p = 70, how = "walk", t = "day", a = 62, b = 65 }, { p = 71, how = "walk", t = "day", a = 62, b = 65 }, { p = 107, how = "walk", a = 65, b = 67 }, { p = 108, how = "walk", a = 67, b = 69 }, { p = 109, how = "walk", a = 69, b = 72 }, { p = 112, how = "walk", a = 74, b = 76 }, { p = 113, how = "walk", a = 74, b = 76 } },
-  [76] = { { p = 4, how = "walk", a = 52, b = 55 }, { p = 50, how = "walk", a = 60, b = 63 }, { p = 51, how = "walk", a = 60, b = 63 }, { p = 52, how = "walk", a = 60, b = 63 }, { p = 53, how = "walk", a = 60, b = 63 } },
-  [77] = { { p = 5, how = "walk", a = 17, b = 20 }, { p = 131, how = "walk", t = "day", a = 23, b = 26 }, { p = 89, how = "walk", a = 24, b = 29 }, { p = 126, how = "walk", a = 29, b = 32 }, { p = 128, how = "walk", t = "day", a = 40, b = 43 }, { p = 64, how = "walk", t = "day", a = 50, b = 53 } },
-  [78] = { { p = 4, how = "walk", a = 52, b = 55 }, { p = 64, how = "walk", t = "day", a = 53, b = 56 } },
-  [79] = { { p = 89, how = "surf", a = 27, b = 30 }, { p = 91, how = "walk", t = "day", a = 28, b = 31 }, { p = 16, how = "walk", a = 42, b = 48 } },
-  [80] = { { p = 58, how = "walk", t = "day", a = 54, b = 57 } },
-  [81] = { { p = 83, how = "walk", a = 22, b = 25 }, { p = 35, how = "walk", t = "day", a = 24, b = 27 }, { p = 89, how = "walk", a = 25, b = 28 }, { p = 118, how = "walk", a = 28, b = 32 }, { p = 6, how = "walk", t = "day", a = 30, b = 33 }, { p = 92, how = "walk", t = "day", a = 30, b = 33 }, { p = 36, how = "walk", a = 32, b = 35 }, { p = 37, how = "walk", a = 35, b = 38 }, { p = 99, how = "walk", a = 42, b = 45 } },
-  [82] = { { p = 37, how = "walk", a = 37, b = 39 }, { p = 14, how = "walk", a = 40, b = 43 }, { p = 15, how = "walk", a = 40, b = 43 }, { p = 95, how = "walk", a = 40, b = 43 }, { p = 99, how = "walk", a = 44, b = 46 }, { p = 48, how = "walk", a = 49, b = 51 }, { p = 105, how = "walk", a = 50, b = 53 } },
-  [83] = { { p = 16, how = "walk", a = 44, b = 47 }, { p = 76, how = "walk", t = "day", a = 50, b = 53 } },
-  [84] = { { p = 5, how = "walk", a = 17, b = 20 }, { p = 83, how = "walk", t = "day", a = 20, b = 23 }, { p = 86, how = "walk", t = "day", a = 23, b = 26 } },
-  [85] = { { p = 16, how = "walk", a = 44, b = 47 }, { p = 66, how = "walk", t = "day", a = 60, b = 63 } },
-  [86] = { { p = 124, how = "walk", a = 44, b = 47 }, { p = 105, how = "walk", a = 49, b = 52 } },
-  [87] = { { p = 105, how = "walk", a = 52, b = 54 }, { p = 127, how = "walk", a = 52, b = 55 }, { p = 129, how = "walk", a = 52, b = 55 }, { p = 54, how = "walk", a = 59, b = 62 }, { p = 55, how = "walk", a = 59, b = 62 }, { p = 67, how = "walk", a = 64, b = 67 }, { p = 68, how = "walk", a = 64, b = 67 } },
-  [88] = { { p = 83, how = "walk", a = 22, b = 25 }, { p = 34, how = "walk", a = 28, b = 31 }, { p = 6, how = "walk", a = 31, b = 34 } },
-  [89] = { { p = 123, how = "walk", a = 29, b = 32 }, { p = 14, how = "walk", a = 41, b = 44 }, { p = 15, how = "walk", a = 41, b = 44 } },
-  [90] = { { p = 125, how = "dive", a = 40, b = 43 }, { p = 96, how = "fish", a = 42, b = 45 } },
-  [91] = { { p = 41, how = "surf", a = 61, b = 64 } },
-  [92] = { { p = 86, how = "walk", t = "night", a = 22, b = 25 }, { p = 35, how = "walk", t = "night", a = 24, b = 27 }, { p = 89, how = "walk", t = "night", a = 24, b = 27 } },
-  [93] = { { p = 94, how = "walk", t = "night", a = 29, b = 32 }, { p = 93, how = "walk", t = "night", a = 38, b = 41 }, { p = 109, how = "walk", a = 69, b = 71 } },
-  [94] = { { p = 59, how = "walk", a = 70, b = 73 }, { p = 60, how = "walk", a = 70, b = 73 }, { p = 109, how = "walk", a = 70, b = 72 } },
-  [95] = { { p = 5, how = "walk", a = 17, b = 20 }, { p = 29, how = "walk", a = 30, b = 33 }, { p = 30, how = "walk", a = 30, b = 33 }, { p = 31, how = "walk", a = 30, b = 33 }, { p = 122, how = "walk", a = 31, b = 34 }, { p = 93, how = "walk", a = 36, b = 39 }, { p = 95, how = "walk", a = 40, b = 43 }, { p = 43, how = "walk", a = 45, b = 47 }, { p = 44, how = "walk", a = 45, b = 47 } },
-  [96] = { { p = 6, how = "walk", t = "night", a = 30, b = 33 }, { p = 92, how = "walk", t = "night", a = 30, b = 33 }, { p = 25, how = "walk", t = "night", a = 32, b = 35 }, { p = 26, how = "walk", t = "night", a = 32, b = 35 }, { p = 27, how = "walk", t = "night", a = 32, b = 35 }, { p = 28, how = "walk", t = "night", a = 32, b = 35 } },
-  [97] = { { p = 59, how = "walk", a = 68, b = 71 }, { p = 60, how = "walk", a = 68, b = 71 } },
-  [98] = { { p = 89, how = "surf", a = 27, b = 30 }, { p = 16, how = "walk", a = 42, b = 45 } },
-  [99] = { { p = 16, how = "walk", t = "day", a = 44, b = 47 }, { p = 47, how = "surf", a = 48, b = 50 }, { p = 58, how = "walk", t = "day", a = 54, b = 57 } },
-  [100] = { { p = 35, how = "walk", t = "day", a = 25, b = 28 }, { p = 89, how = "walk", a = 25, b = 28 }, { p = 118, how = "walk", a = 28, b = 32 }, { p = 6, how = "walk", a = 30, b = 34 }, { p = 92, how = "walk", a = 30, b = 33 }, { p = 36, how = "walk", t = "night", a = 32, b = 35 }, { p = 37, how = "walk", a = 35, b = 38 } },
-  [101] = { { p = 95, how = "walk", a = 40, b = 43 }, { p = 14, how = "walk", a = 41, b = 44 }, { p = 15, how = "walk", a = 41, b = 44 }, { p = 99, how = "walk", a = 43, b = 46 }, { p = 48, how = "walk", a = 49, b = 51 } },
-  [102] = { { p = 16, how = "walk", t = "day", a = 42, b = 45 } },
-  [103] = { { p = 58, how = "walk", t = "day", a = 54, b = 57 } },
-  [104] = { { p = 5, how = "walk", a = 16, b = 19 }, { p = 89, how = "walk", t = "day", a = 24, b = 27 } },
-  [105] = { { p = 95, how = "walk", t = "day", a = 42, b = 45 }, { p = 49, how = "walk", t = "day", a = 44, b = 46 }, { p = 107, how = "walk", a = 66, b = 68 } },
-  [106] = { { p = 18, how = "walk", t = "day", a = 35, b = 38 }, { p = 19, how = "walk", t = "day", a = 35, b = 38 }, { p = 20, how = "walk", t = "day", a = 35, b = 38 }, { p = 21, how = "walk", t = "day", a = 35, b = 38 } },
-  [107] = { { p = 18, how = "walk", t = "day", a = 35, b = 38 }, { p = 19, how = "walk", t = "day", a = 35, b = 38 }, { p = 20, how = "walk", t = "day", a = 35, b = 38 }, { p = 21, how = "walk", t = "day", a = 35, b = 38 } },
-  [108] = { { p = 65, how = "walk", t = "day", a = 51, b = 54 } },
-  [109] = { { p = 83, how = "walk", a = 22, b = 25 }, { p = 34, how = "walk", a = 28, b = 31 } },
-  [110] = { { p = 123, how = "walk", a = 29, b = 32 }, { p = 14, how = "walk", a = 40, b = 43 }, { p = 15, how = "walk", a = 40, b = 43 } },
-  [111] = { { p = 89, how = "walk", a = 24, b = 27 }, { p = 3, how = "walk", a = 34, b = 37 } },
-  [112] = { { p = 75, how = "walk", a = 54, b = 57 } },
-  [113] = { { p = 73, how = "walk", t = "day", a = 63, b = 66 }, { p = 74, how = "walk", t = "day", a = 63, b = 66 } },
-  [114] = { { p = 65, how = "walk", t = "day", a = 50, b = 53 } },
-  [115] = { { p = 66, how = "walk", t = "day", a = 59, b = 62 } },
-  [116] = { { p = 8, how = "surf", a = 40, b = 43 }, { p = 8, how = "fish", a = 40, b = 43 }, { p = 125, how = "dive", a = 40, b = 43 }, { p = 97, how = "surf", a = 52, b = 55 } },
-  [117] = { { p = 125, how = "dive", a = 45, b = 48 }, { p = 54, how = "walk", a = 58, b = 61 }, { p = 55, how = "walk", a = 58, b = 61 }, { p = 58, how = "surf", a = 58, b = 61 } },
-  [118] = { { p = 5, how = "surf", a = 18, b = 21 }, { p = 22, how = "surf", a = 20, b = 23 }, { p = 22, how = "fish", a = 20, b = 23 }, { p = 89, how = "surf", a = 24, b = 30 }, { p = 89, how = "fish", a = 24, b = 27 }, { p = 91, how = "surf", a = 28, b = 31 } },
-  [119] = { { p = 89, how = "surf", a = 29, b = 31 }, { p = 90, how = "fish", a = 31, b = 34 }, { p = 76, how = "surf", a = 52, b = 55 }, { p = 58, how = "fish", a = 54, b = 57 } },
-  [120] = { { p = 16, how = "walk", t = "night", a = 42, b = 45 }, { p = 125, how = "dive", a = 42, b = 45 }, { p = 97, how = "surf", a = 52, b = 55 } },
-  [121] = { { p = 97, how = "surf", a = 55, b = 57 }, { p = 41, how = "walk", t = "night", a = 61, b = 64 }, { p = 42, how = "walk", t = "night", a = 61, b = 64 }, { p = 41, how = "surf", a = 61, b = 64 } },
-  [123] = { { p = 65, how = "walk", t = "day", a = 51, b = 54 } },
-  [124] = { { p = 9, how = "walk", a = 39, b = 42 }, { p = 10, how = "walk", a = 39, b = 42 }, { p = 11, how = "walk", a = 39, b = 42 }, { p = 105, how = "walk", t = "night", a = 51, b = 54 }, { p = 129, how = "walk", a = 51, b = 54 }, { p = 104, how = "walk", a = 52, b = 55 }, { p = 127, how = "walk", a = 52, b = 55 }, { p = 106, how = "walk", a = 54, b = 56 }, { p = 67, how = "walk", a = 62, b = 65 }, { p = 68, how = "walk", a = 62, b = 65 } },
-  [125] = { { p = 118, how = "walk", a = 30, b = 33 } },
-  [126] = { { p = 91, how = "walk", a = 34, b = 35 }, { p = 3, how = "walk", a = 35, b = 37 }, { p = 4, how = "walk", a = 51, b = 55 }, { p = 50, how = "walk", a = 56, b = 59 }, { p = 51, how = "walk", a = 56, b = 59 }, { p = 52, how = "walk", a = 56, b = 59 }, { p = 53, how = "walk", a = 56, b = 59 } },
-  [128] = { { p = 64, how = "walk", t = "day", a = 50, b = 53 } },
-  [129] = { { p = 5, how = "surf", a = 15, b = 20 }, { p = 22, how = "fish", a = 20, b = 23 }, { p = 89, how = "fish", a = 24, b = 27 }, { p = 91, how = "surf", a = 25, b = 30 }, { p = 34, how = "fish", a = 28, b = 31 }, { p = 90, how = "fish", a = 28, b = 31 }, { p = 8, how = "fish", a = 40, b = 43 }, { p = 96, how = "fish", a = 42, b = 45 } },
-  [130] = { { p = 58, how = "fish", a = 55, b = 58 } },
-  [131] = { { p = 116, how = "walk", a = 28, b = 30 }, { p = 89, how = "surf", a = 30, b = 31 }, { p = 105, how = "walk", a = 53, b = 55 }, { p = 97, how = "surf", a = 56, b = 58 } },
-  [132] = { { p = 94, how = "walk", a = 28, b = 31 }, { p = 123, how = "walk", a = 29, b = 32 } },
-  [133] = { { p = 64, how = "walk", t = "day", a = 51, b = 54 } },
-  [137] = { { p = 6, how = "walk", a = 31, b = 34 }, { p = 37, how = "walk", a = 38, b = 40 } },
-  [139] = { { p = 111, how = "dive", a = 73, b = 74 } },
-  [148] = { { p = 133, how = "dive", a = 63, b = 66 } },
-  [149] = { { p = 39, how = "walk", a = 72, b = 75 } },
-  [158] = { { p = 117, how = "walk", a = 26, b = 28 } },
-  [161] = { { p = 86, how = "walk", t = "day", a = 22, b = 25 } },
-  [163] = { { p = 86, how = "walk", t = "night", a = 22, b = 25 }, { p = 89, how = "walk", t = "night", a = 27, b = 30 }, { p = 91, how = "walk", t = "night", a = 28, b = 32 }, { p = 16, how = "walk", t = "night", a = 43, b = 46 }, { p = 64, how = "walk", t = "night", a = 50, b = 53 }, { p = 73, how = "walk", t = "night", a = 62, b = 65 }, { p = 74, how = "walk", t = "night", a = 62, b = 65 } },
-  [164] = { { p = 105, how = "walk", t = "night", a = 49, b = 52 }, { p = 76, how = "walk", t = "night", a = 53, b = 56 }, { p = 77, how = "walk", t = "night", a = 58, b = 61 }, { p = 66, how = "walk", t = "night", a = 60, b = 63 } },
-  [165] = { { p = 89, how = "walk", t = "day", a = 27, b = 30 }, { p = 65, how = "walk", t = "day", a = 50, b = 53 } },
-  [167] = { { p = 89, how = "walk", t = "night", a = 27, b = 30 }, { p = 91, how = "walk", t = "night", a = 28, b = 31 }, { p = 65, how = "walk", t = "night", a = 50, b = 53 } },
-  [169] = { { p = 41, how = "walk", t = "night", a = 62, b = 65 }, { p = 42, how = "walk", t = "night", a = 62, b = 65 }, { p = 109, how = "walk", a = 70, b = 72 }, { p = 112, how = "walk", a = 74, b = 77 }, { p = 113, how = "walk", a = 74, b = 77 } },
-  [170] = { { p = 125, how = "dive", a = 40, b = 43 }, { p = 97, how = "surf", a = 52, b = 55 }, { p = 56, how = "dive", a = 56, b = 59 }, { p = 57, how = "dive", a = 56, b = 59 } },
-  [171] = { { p = 125, how = "dive", a = 45, b = 51 }, { p = 47, how = "surf", a = 49, b = 50 }, { p = 58, how = "surf", a = 58, b = 61 }, { p = 56, how = "dive", a = 58, b = 61 }, { p = 57, how = "dive", a = 58, b = 61 }, { p = 133, how = "dive", a = 62, b = 65 }, { p = 110, how = "surf", a = 72, b = 73 }, { p = 111, how = "dive", a = 72, b = 74 } },
-  [177] = { { p = 5, how = "walk", t = "day", a = 16, b = 19 }, { p = 28, how = "once", a = 30, b = 30 } },
-  [178] = { { p = 17, how = "walk", t = "day", a = 40, b = 43 }, { p = 66, how = "walk", t = "night", a = 60, b = 63 } },
-  [179] = { { p = 5, how = "walk", a = 17, b = 20 }, { p = 64, how = "walk", t = "day", a = 50, b = 53 } },
-  [181] = { { p = 41, how = "walk", t = "day", a = 61, b = 64 } },
-  [182] = { { p = 73, how = "walk", t = "day", a = 66, b = 69 }, { p = 74, how = "walk", t = "day", a = 66, b = 69 } },
-  [183] = { { p = 5, how = "surf", a = 16, b = 19 }, { p = 116, how = "walk", a = 24, b = 28 }, { p = 89, how = "surf", a = 24, b = 27 }, { p = 130, how = "walk", t = "day", a = 25, b = 28 }, { p = 132, how = "walk", a = 28, b = 31 }, { p = 91, how = "surf", a = 28, b = 31 }, { p = 6, how = "surf", a = 30, b = 33 } },
-  [185] = { { p = 5, how = "walk", a = 36, b = 39 } },
-  [186] = { { p = 91, how = "surf", a = 33, b = 36 } },
-  [187] = { { p = 5, how = "walk", a = 16, b = 19 }, { p = 89, how = "walk", t = "day", a = 24, b = 27 }, { p = 6, how = "walk", a = 30, b = 32 } },
-  [189] = { { p = 38, how = "walk", t = "day", a = 59, b = 62 } },
-  [191] = { { p = 5, how = "walk", a = 16, b = 19 }, { p = 89, how = "walk", t = "day", a = 24, b = 27 }, { p = 6, how = "walk", a = 30, b = 32 } },
-  [193] = { { p = 5, how = "walk", a = 16, b = 19 }, { p = 91, how = "walk", t = "day", a = 29, b = 32 } },
-  [194] = { { p = 5, how = "surf", a = 16, b = 19 }, { p = 83, how = "surf", a = 20, b = 23 }, { p = 130, how = "walk", a = 25, b = 28 }, { p = 91, how = "walk", t = "day", a = 28, b = 31 }, { p = 132, how = "walk", a = 28, b = 31 }, { p = 6, how = "surf", a = 30, b = 33 } },
-  [195] = { { p = 6, how = "surf", a = 32, b = 33 }, { p = 47, how = "walk", a = 48, b = 50 }, { p = 76, how = "walk", t = "day", a = 52, b = 55 }, { p = 110, how = "surf", a = 71, b = 73 } },
-  [198] = { { p = 22, how = "walk", t = "night", a = 20, b = 23 }, { p = 83, how = "walk", t = "night", a = 20, b = 23 }, { p = 84, how = "walk", t = "night", a = 20, b = 23 }, { p = 89, how = "walk", t = "night", a = 24, b = 27 }, { p = 6, how = "walk", t = "night", a = 30, b = 33 }, { p = 92, how = "walk", t = "night", a = 30, b = 33 } },
-  [199] = { { p = 54, how = "walk", a = 59, b = 62 }, { p = 55, how = "walk", a = 59, b = 62 } },
-  [200] = { { p = 91, how = "walk", t = "night", a = 29, b = 32 }, { p = 25, how = "walk", t = "night", a = 32, b = 35 }, { p = 26, how = "walk", t = "night", a = 32, b = 35 }, { p = 27, how = "walk", t = "night", a = 32, b = 35 }, { p = 28, how = "walk", t = "night", a = 32, b = 35 }, { p = 18, how = "walk", t = "night", a = 34, b = 37 }, { p = 95, how = "walk", t = "night", a = 41, b = 44 }, { p = 105, how = "walk", t = "night", a = 50, b = 52 } },
-  [201] = { { p = 25, how = "walk", a = 32, b = 35 }, { p = 26, how = "walk", a = 32, b = 35 }, { p = 27, how = "walk", a = 32, b = 35 }, { p = 28, how = "walk", a = 32, b = 35 }, { p = 61, how = "walk", a = 60, b = 63 }, { p = 62, how = "walk", a = 60, b = 63 }, { p = 63, how = "walk", a = 60, b = 63 } },
-  [202] = { { p = 61, how = "walk", a = 60, b = 63 }, { p = 62, how = "walk", a = 60, b = 63 }, { p = 63, how = "walk", a = 60, b = 63 }, { p = 59, how = "walk", a = 67, b = 70 }, { p = 60, how = "walk", a = 67, b = 70 } },
-  [203] = { { p = 91, how = "walk", t = "day", a = 29, b = 32 } },
-  [204] = { { p = 89, how = "walk", t = "day", a = 27, b = 30 }, { p = 105, how = "walk", t = "day", a = 48, b = 51 }, { p = 65, how = "walk", t = "day", a = 50, b = 53 } },
-  [206] = { { p = 119, how = "walk", a = 17, b = 20 }, { p = 6, how = "walk", a = 35, b = 38 } },
-  [207] = { { p = 83, how = "walk", a = 20, b = 23 }, { p = 115, how = "walk", a = 24, b = 27 }, { p = 94, how = "walk", a = 28, b = 31 }, { p = 6, how = "walk", a = 30, b = 38 }, { p = 92, how = "walk", a = 30, b = 33 }, { p = 36, how = "walk", a = 33, b = 36 }, { p = 5, how = "walk", a = 34, b = 37 } },
-  [208] = { { p = 47, how = "walk", a = 49, b = 50 }, { p = 105, how = "walk", a = 53, b = 55 }, { p = 106, how = "walk", a = 55, b = 57 }, { p = 107, how = "walk", a = 66, b = 68 }, { p = 108, how = "walk", a = 68, b = 70 }, { p = 112, how = "walk", a = 75, b = 77 }, { p = 113, how = "walk", a = 75, b = 77 } },
-  [209] = { { p = 94, how = "walk", t = "day", a = 28, b = 31 } },
-  [211] = { { p = 96, how = "fish", a = 42, b = 45 }, { p = 125, how = "dive", a = 43, b = 46 } },
-  [213] = { { p = 24, how = "smash", a = 12, b = 15 }, { p = 120, how = "walk", a = 21, b = 24 }, { p = 24, how = "walk", a = 29, b = 32 } },
-  [215] = { { p = 114, how = "walk", a = 34, b = 38 }, { p = 9, how = "walk", a = 38, b = 41 }, { p = 10, how = "walk", a = 38, b = 41 }, { p = 11, how = "walk", a = 38, b = 41 }, { p = 105, how = "walk", a = 49, b = 54 }, { p = 129, how = "walk", a = 51, b = 54 }, { p = 104, how = "walk", a = 52, b = 55 }, { p = 127, how = "walk", a = 52, b = 55 }, { p = 106, how = "walk", a = 54, b = 56 }, { p = 67, how = "walk", a = 62, b = 65 }, { p = 68, how = "walk", a = 62, b = 65 } },
-  [216] = { { p = 91, how = "walk", t = "day", a = 28, b = 31 } },
-  [218] = { { p = 1, how = "walk", a = 30, b = 33 }, { p = 121, how = "walk", a = 30, b = 33 }, { p = 2, how = "walk", a = 32, b = 35 }, { p = 91, how = "walk", a = 32, b = 35 }, { p = 75, how = "walk", a = 52, b = 55 } },
-  [219] = { { p = 91, how = "walk", a = 34, b = 35 }, { p = 48, how = "walk", a = 49, b = 51 }, { p = 4, how = "walk", a = 50, b = 54 }, { p = 50, how = "walk", a = 58, b = 61 }, { p = 51, how = "walk", a = 58, b = 61 }, { p = 52, how = "walk", a = 58, b = 61 }, { p = 53, how = "walk", a = 58, b = 61 } },
-  [220] = { { p = 114, how = "walk", a = 34, b = 38 }, { p = 9, how = "walk", a = 38, b = 41 }, { p = 10, how = "walk", a = 38, b = 41 }, { p = 11, how = "walk", a = 38, b = 41 }, { p = 105, how = "walk", t = "day", a = 48, b = 53 }, { p = 104, how = "walk", a = 51, b = 54 } },
-  [221] = { { p = 105, how = "walk", a = 52, b = 54 }, { p = 106, how = "walk", a = 54, b = 57 }, { p = 67, how = "walk", a = 64, b = 67 }, { p = 68, how = "walk", a = 64, b = 67 } },
-  [222] = { { p = 8, how = "surf", a = 41, b = 44 }, { p = 125, how = "dive", a = 42, b = 45 }, { p = 124, how = "walk", a = 44, b = 47 }, { p = 97, how = "surf", a = 52, b = 55 }, { p = 111, how = "dive", a = 72, b = 74 } },
-  [223] = { { p = 116, how = "walk", a = 24, b = 28 }, { p = 8, how = "fish", a = 40, b = 43 }, { p = 96, how = "fish", a = 42, b = 45 }, { p = 125, how = "dive", a = 43, b = 46 }, { p = 97, how = "surf", a = 53, b = 56 } },
-  [224] = { { p = 125, how = "dive", a = 45, b = 47 }, { p = 58, how = "fish", a = 54, b = 57 }, { p = 133, how = "dive", a = 62, b = 65 }, { p = 111, how = "dive", a = 72, b = 74 } },
-  [225] = { { p = 114, how = "walk", a = 35, b = 38 }, { p = 16, how = "walk", a = 42, b = 45 }, { p = 105, how = "walk", a = 49, b = 53 }, { p = 129, how = "walk", a = 51, b = 54 }, { p = 127, how = "walk", a = 52, b = 55 } },
-  [226] = { { p = 16, how = "surf", a = 43, b = 46 }, { p = 96, how = "surf", a = 43, b = 46 }, { p = 97, how = "surf", a = 43, b = 46 }, { p = 98, how = "surf", a = 43, b = 46 }, { p = 125, how = "dive", a = 46, b = 49 }, { p = 134, how = "surf", a = 61, b = 64 } },
-  [227] = { { p = 90, how = "walk", a = 29, b = 32 }, { p = 91, how = "walk", a = 29, b = 33 }, { p = 5, how = "walk", a = 36, b = 39 }, { p = 6, how = "walk", a = 36, b = 40 }, { p = 37, how = "walk", a = 36, b = 39 }, { p = 16, how = "walk", a = 44, b = 47 }, { p = 49, how = "walk", t = "day", a = 45, b = 46 }, { p = 100, how = "walk", a = 45, b = 46 }, { p = 105, how = "walk", a = 50, b = 53 }, { p = 77, how = "walk", a = 57, b = 60 }, { p = 101, how = "once", a = 44, b = 48 } },
-  [228] = { { p = 22, how = "walk", t = "night", a = 20, b = 23 }, { p = 83, how = "walk", t = "night", a = 20, b = 23 }, { p = 84, how = "walk", t = "night", a = 20, b = 23 }, { p = 131, how = "walk", t = "day", a = 23, b = 26 }, { p = 89, how = "walk", t = "night", a = 24, b = 27 }, { p = 126, how = "walk", a = 29, b = 32 }, { p = 6, how = "walk", t = "night", a = 30, b = 33 }, { p = 91, how = "walk", t = "night", a = 30, b = 35 }, { p = 92, how = "walk", t = "night", a = 30, b = 33 }, { p = 2, how = "walk", a = 32, b = 34 }, { p = 3, how = "walk", a = 34, b = 36 }, { p = 128, how = "walk", t = "day", a = 41, b = 44 } },
-  [229] = { { p = 95, how = "walk", a = 40, b = 43 }, { p = 4, how = "walk", a = 51, b = 54 }, { p = 75, how = "walk", t = "night", a = 55, b = 58 } },
-  [230] = { { p = 125, how = "dive", a = 50, b = 51 }, { p = 58, how = "surf", a = 61, b = 64 } },
-  [231] = { { p = 5, how = "walk", t = "day", a = 17, b = 20 }, { p = 89, how = "walk", a = 24, b = 29 }, { p = 91, how = "walk", t = "day", a = 28, b = 31 }, { p = 20, how = "once", a = 34, b = 34 } },
-  [232] = { { p = 75, how = "walk", t = "day", a = 54, b = 57 }, { p = 112, how = "walk", a = 74, b = 77 }, { p = 113, how = "walk", a = 74, b = 77 } },
-  [242] = { { p = 41, how = "walk", t = "day", a = 62, b = 65 } },
-  [246] = { { p = 115, how = "walk", a = 22, b = 25 }, { p = 89, how = "walk", a = 25, b = 28 }, { p = 122, how = "walk", a = 31, b = 34 } },
-  [247] = { { p = 95, how = "walk", a = 43, b = 46 }, { p = 109, how = "walk", a = 70, b = 72 }, { p = 112, how = "walk", a = 75, b = 77 }, { p = 113, how = "walk", a = 75, b = 77 } },
-  [261] = { { p = 5, how = "walk", t = "night", a = 16, b = 19 } },
-  [262] = { { p = 93, how = "walk", t = "night", a = 38, b = 41 }, { p = 95, how = "walk", t = "night", a = 42, b = 45 }, { p = 75, how = "walk", t = "night", a = 54, b = 57 }, { p = 78, how = "walk", t = "night", a = 60, b = 63 }, { p = 79, how = "walk", t = "night", a = 60, b = 63 }, { p = 80, how = "walk", t = "night", a = 60, b = 63 } },
-  [263] = { { p = 5, how = "walk", t = "day", a = 16, b = 19 }, { p = 5, how = "once", a = 14, b = 16 } },
-  [264] = { { p = 83, how = "walk", t = "day", a = 22, b = 25 }, { p = 93, how = "walk", t = "day", a = 38, b = 41 }, { p = 76, how = "walk", t = "day", a = 52, b = 55 } },
-  [265] = { { p = 65, how = "walk", t = "day", a = 50, b = 53 } },
-  [266] = { { p = 38, how = "walk", t = "day", a = 58, b = 60 } },
-  [267] = { { p = 73, how = "walk", t = "night", a = 66, b = 69 }, { p = 74, how = "walk", t = "night", a = 66, b = 69 } },
-  [268] = { { p = 38, how = "walk", t = "night", a = 58, b = 60 } },
-  [269] = { { p = 73, how = "walk", t = "night", a = 66, b = 69 }, { p = 74, how = "walk", t = "night", a = 66, b = 69 } },
-  [270] = { { p = 22, how = "walk", t = "day", a = 20, b = 23 }, { p = 22, how = "surf", a = 20, b = 23 }, { p = 130, how = "walk", a = 25, b = 29 } },
-  [271] = { { p = 132, how = "walk", a = 30, b = 33 }, { p = 91, how = "surf", a = 30, b = 33 }, { p = 91, how = "walk", t = "day", a = 31, b = 34 }, { p = 76, how = "walk", t = "day", a = 52, b = 55 }, { p = 76, how = "surf", a = 52, b = 55 } },
-  [272] = { { p = 38, how = "surf", a = 60, b = 64 } },
-  [273] = { { p = 89, how = "walk", t = "day", a = 24, b = 27 }, { p = 91, how = "walk", t = "day", a = 29, b = 32 } },
-  [274] = { { p = 65, how = "walk", t = "day", a = 52, b = 55 } },
-  [275] = { { p = 38, how = "walk", t = "night", a = 61, b = 64 } },
-  [276] = { { p = 5, how = "walk", t = "day", a = 16, b = 19 } },
-  [277] = { { p = 77, how = "walk", a = 58, b = 61 } },
-  [278] = { { p = 8, how = "surf", a = 40, b = 43 }, { p = 16, how = "walk", t = "day", a = 42, b = 45 }, { p = 97, how = "surf", a = 52, b = 55 } },
-  [279] = { { p = 16, how = "surf", a = 44, b = 47 }, { p = 96, how = "surf", a = 44, b = 47 }, { p = 97, how = "surf", a = 44, b = 58 }, { p = 98, how = "surf", a = 44, b = 47 } },
-  [280] = { { p = 25, how = "walk", t = "day", a = 32, b = 35 }, { p = 26, how = "walk", t = "day", a = 32, b = 35 }, { p = 27, how = "walk", t = "day", a = 32, b = 35 }, { p = 28, how = "walk", t = "day", a = 32, b = 35 } },
-  [281] = { { p = 73, how = "walk", t = "day", a = 64, b = 67 }, { p = 74, how = "walk", t = "day", a = 64, b = 67 } },
-  [282] = { { p = 39, how = "walk", a = 70, b = 73 } },
-  [283] = { { p = 22, how = "walk", t = "day", a = 20, b = 23 } },
-  [284] = { { p = 76, how = "walk", t = "day", a = 52, b = 55 } },
-  [285] = { { p = 89, how = "walk", t = "day", a = 27, b = 30 }, { p = 65, how = "walk", t = "day", a = 50, b = 53 } },
-  [286] = { { p = 38, how = "walk", t = "day", a = 60, b = 63 } },
-  [287] = { { p = 73, how = "walk", t = "day", a = 62, b = 65 }, { p = 74, how = "walk", t = "day", a = 62, b = 65 } },
-  [288] = { { p = 18, how = "walk", t = "day", a = 36, b = 39 }, { p = 19, how = "walk", t = "day", a = 36, b = 39 }, { p = 20, how = "walk", t = "day", a = 36, b = 39 }, { p = 21, how = "walk", t = "day", a = 36, b = 39 } },
-  [289] = { { p = 40, how = "walk", t = "day", a = 58, b = 62 } },
-  [290] = { { p = 89, how = "walk", t = "day", a = 24, b = 27 }, { p = 91, how = "walk", t = "day", a = 29, b = 32 }, { p = 65, how = "walk", t = "night", a = 50, b = 53 } },
-  [291] = { { p = 38, how = "walk", t = "night", a = 60, b = 63 } },
-  [294] = { { p = 29, how = "walk", a = 33, b = 36 }, { p = 30, how = "walk", a = 33, b = 36 }, { p = 31, how = "walk", a = 33, b = 36 }, { p = 93, how = "walk", a = 38, b = 41 }, { p = 12, how = "walk", a = 40, b = 43 }, { p = 13, how = "walk", a = 40, b = 43 } },
-  [295] = { { p = 40, how = "walk", t = "night", a = 57, b = 60 } },
-  [297] = { { p = 72, how = "walk", a = 68, b = 71 } },
-  [299] = { { p = 24, how = "walk", a = 28, b = 31 }, { p = 5, how = "walk", a = 34, b = 37 }, { p = 7, how = "walk", a = 35, b = 38 }, { p = 43, how = "walk", a = 45, b = 47 }, { p = 44, how = "walk", a = 45, b = 47 }, { p = 46, how = "walk", a = 46, b = 48 }, { p = 45, how = "walk", a = 47, b = 49 } },
-  [300] = { { p = 64, how = "walk", t = "day", a = 50, b = 53 } },
-  [301] = { { p = 41, how = "walk", t = "day", a = 60, b = 63 } },
-  [302] = { { p = 32, how = "walk", a = 30, b = 33 }, { p = 33, how = "walk", a = 40, b = 43 }, { p = 45, how = "walk", a = 47, b = 49 }, { p = 46, how = "walk", a = 47, b = 49 }, { p = 48, how = "walk", a = 49, b = 51 } },
-  [303] = { { p = 33, how = "walk", a = 40, b = 43 } },
-  [304] = { { p = 32, how = "walk", a = 30, b = 33 }, { p = 91, how = "walk", t = "day", a = 30, b = 33 } },
-  [305] = { { p = 94, how = "walk", a = 29, b = 32 }, { p = 91, how = "walk", t = "night", a = 32, b = 33 }, { p = 6, how = "walk", a = 36, b = 39 }, { p = 33, how = "walk", a = 42, b = 45 }, { p = 43, how = "walk", a = 45, b = 47 }, { p = 44, how = "walk", a = 45, b = 47 }, { p = 46, how = "walk", a = 46, b = 49 }, { p = 45, how = "walk", a = 47, b = 49 }, { p = 47, how = "walk", a = 48, b = 50 }, { p = 105, how = "walk", a = 50, b = 53 }, { p = 104, how = "walk", a = 53, b = 55 } },
-  [308] = { { p = 72, how = "walk", a = 68, b = 71 } },
-  [309] = { { p = 6, how = "walk", t = "day", a = 30, b = 33 }, { p = 92, how = "walk", t = "day", a = 30, b = 33 }, { p = 99, how = "walk", a = 42, b = 45 } },
-  [310] = { { p = 93, how = "walk", t = "day", a = 39, b = 42 }, { p = 99, how = "once", a = 48, b = 48 } },
-  [312] = { { p = 17, how = "walk", t = "day", a = 38, b = 41 } },
-  [313] = { { p = 76, how = "walk", t = "night", a = 50, b = 53 } },
-  [314] = { { p = 76, how = "walk", t = "night", a = 50, b = 53 } },
-  [315] = { { p = 91, how = "surf", a = 28, b = 31 } },
-  [316] = { { p = 34, how = "walk", a = 28, b = 31 } },
-  [317] = { { p = 12, how = "walk", a = 40, b = 43 }, { p = 13, how = "walk", a = 40, b = 43 } },
-  [318] = { { p = 16, how = "surf", a = 42, b = 45 }, { p = 96, how = "surf", a = 42, b = 45 }, { p = 97, how = "surf", a = 42, b = 45 }, { p = 98, how = "surf", a = 42, b = 45 }, { p = 125, how = "dive", a = 46, b = 49 } },
-  [319] = { { p = 125, how = "dive", a = 47, b = 49 }, { p = 58, how = "fish", a = 54, b = 57 }, { p = 134, how = "surf", a = 60, b = 63 } },
-  [320] = { { p = 16, how = "surf", a = 42, b = 45 }, { p = 96, how = "surf", a = 42, b = 45 }, { p = 97, how = "surf", a = 42, b = 45 }, { p = 98, how = "surf", a = 42, b = 45 }, { p = 125, how = "dive", a = 45, b = 47 } },
-  [321] = { { p = 134, how = "surf", a = 61, b = 64 } },
-  [322] = { { p = 1, how = "walk", a = 31, b = 33 }, { p = 91, how = "walk", t = "day", a = 32, b = 35 }, { p = 75, how = "walk", t = "day", a = 52, b = 55 } },
-  [323] = { { p = 4, how = "walk", a = 50, b = 54 }, { p = 50, how = "walk", a = 58, b = 61 }, { p = 51, how = "walk", a = 58, b = 61 }, { p = 52, how = "walk", a = 58, b = 61 }, { p = 53, how = "walk", a = 58, b = 61 } },
-  [324] = { { p = 131, how = "walk", t = "day", a = 25, b = 28 }, { p = 126, how = "walk", a = 30, b = 33 }, { p = 2, how = "walk", a = 33, b = 35 }, { p = 91, how = "walk", t = "day", a = 33, b = 35 }, { p = 3, how = "walk", a = 35, b = 37 }, { p = 128, how = "walk", t = "day", a = 40, b = 43 }, { p = 75, how = "walk", t = "day", a = 52, b = 55 }, { p = 50, how = "walk", a = 56, b = 59 }, { p = 51, how = "walk", a = 56, b = 59 }, { p = 52, how = "walk", a = 56, b = 59 }, { p = 53, how = "walk", a = 56, b = 59 } },
-  [325] = { { p = 86, how = "walk", a = 22, b = 25 }, { p = 87, how = "walk", a = 22, b = 25 } },
-  [326] = { { p = 17, how = "walk", t = "day", a = 40, b = 43 }, { p = 66, how = "walk", t = "day", a = 60, b = 63 } },
-  [327] = { { p = 86, how = "walk", t = "day", a = 22, b = 25 }, { p = 88, how = "walk", t = "day", a = 22, b = 25 } },
-  [328] = { { p = 5, how = "walk", a = 16, b = 36 }, { p = 6, how = "walk", t = "day", a = 34, b = 37 }, { p = 102, how = "walk", a = 42, b = 45 }, { p = 103, how = "walk", a = 42, b = 45 } },
-  [329] = { { p = 5, how = "walk", a = 36, b = 38 }, { p = 6, how = "walk", t = "day", a = 37, b = 39 }, { p = 102, how = "walk", a = 43, b = 46 }, { p = 103, how = "walk", a = 43, b = 46 }, { p = 100, how = "walk", a = 44, b = 46 }, { p = 81, how = "walk", t = "day", a = 68, b = 71 }, { p = 82, how = "walk", t = "day", a = 68, b = 71 } },
-  [330] = { { p = 81, how = "walk", t = "day", a = 70, b = 73 }, { p = 82, how = "walk", t = "day", a = 70, b = 73 } },
-  [331] = { { p = 83, how = "walk", t = "day", a = 20, b = 23 }, { p = 84, how = "walk", t = "day", a = 20, b = 23 }, { p = 85, how = "walk", t = "day", a = 20, b = 23 }, { p = 5, how = "walk", t = "day", a = 33, b = 36 }, { p = 102, how = "walk", a = 42, b = 45 }, { p = 103, how = "walk", a = 42, b = 45 } },
-  [332] = { { p = 5, how = "walk", t = "night", a = 35, b = 38 }, { p = 6, how = "walk", t = "night", a = 35, b = 38 }, { p = 128, how = "walk", t = "day", a = 41, b = 44 }, { p = 49, how = "walk", a = 44, b = 46 }, { p = 78, how = "walk", t = "night", a = 60, b = 63 }, { p = 79, how = "walk", t = "night", a = 60, b = 63 }, { p = 80, how = "walk", t = "night", a = 60, b = 63 }, { p = 81, how = "walk", t = "night", a = 68, b = 71 }, { p = 82, how = "walk", t = "night", a = 68, b = 71 } },
-  [334] = { { p = 66, how = "walk", t = "day", a = 60, b = 63 } },
-  [335] = { { p = 77, how = "walk", a = 56, b = 59 } },
-  [336] = { { p = 78, how = "walk", t = "day", a = 58, b = 61 }, { p = 79, how = "walk", t = "day", a = 58, b = 61 }, { p = 80, how = "walk", t = "day", a = 58, b = 61 } },
-  [337] = { { p = 46, how = "walk", a = 47, b = 49 }, { p = 45, how = "walk", a = 48, b = 49 }, { p = 69, how = "walk", t = "night", a = 60, b = 63 }, { p = 70, how = "walk", t = "night", a = 60, b = 63 }, { p = 71, how = "walk", t = "night", a = 60, b = 63 } },
-  [338] = { { p = 48, how = "walk", a = 50, b = 51 }, { p = 69, how = "walk", t = "day", a = 60, b = 63 }, { p = 70, how = "walk", t = "day", a = 60, b = 63 }, { p = 71, how = "walk", t = "day", a = 60, b = 63 } },
-  [339] = { { p = 83, how = "surf", a = 20, b = 23 }, { p = 22, how = "fish", a = 21, b = 24 }, { p = 89, how = "surf", a = 27, b = 30 }, { p = 90, how = "fish", a = 28, b = 31 }, { p = 76, how = "surf", a = 51, b = 54 } },
-  [340] = { { p = 89, how = "surf", a = 29, b = 30 }, { p = 47, how = "surf", a = 48, b = 50 } },
-  [341] = { { p = 89, how = "surf", a = 27, b = 30 }, { p = 34, how = "fish", a = 28, b = 31 }, { p = 16, how = "walk", a = 45, b = 48 } },
-  [342] = { { p = 76, how = "walk", t = "day", a = 52, b = 55 } },
-  [343] = { { p = 83, how = "walk", a = 20, b = 23 }, { p = 86, how = "walk", a = 22, b = 25 }, { p = 87, how = "walk", a = 22, b = 25 }, { p = 25, how = "walk", t = "day", a = 32, b = 35 }, { p = 26, how = "walk", t = "day", a = 32, b = 35 }, { p = 27, how = "walk", t = "day", a = 32, b = 35 }, { p = 28, how = "walk", t = "day", a = 32, b = 35 }, { p = 5, how = "walk", a = 34, b = 37 }, { p = 6, how = "walk", a = 34, b = 37 }, { p = 7, how = "walk", a = 35, b = 38 }, { p = 100, how = "walk", a = 43, b = 46 }, { p = 102, how = "walk", a = 43, b = 46 }, { p = 103, how = "walk", a = 43, b = 46 } },
-  [344] = { { p = 5, how = "walk", t = "night", a = 38, b = 39 }, { p = 6, how = "walk", t = "night", a = 38, b = 40 }, { p = 7, how = "walk", a = 38, b = 40 }, { p = 100, how = "walk", a = 45, b = 47 }, { p = 69, how = "walk", t = "day", a = 62, b = 65 }, { p = 70, how = "walk", t = "day", a = 62, b = 65 }, { p = 71, how = "walk", t = "day", a = 62, b = 65 } },
-  [349] = { { p = 90, how = "fish", a = 29, b = 32 } },
-  [350] = { { p = 58, how = "surf", a = 59, b = 62 } },
-  [351] = { { p = 76, how = "walk", t = "day", a = 51, b = 54 } },
-  [352] = { { p = 73, how = "walk", t = "day", a = 62, b = 65 }, { p = 74, how = "walk", t = "day", a = 62, b = 65 } },
-  [353] = { { p = 35, how = "walk", t = "night", a = 24, b = 27 } },
-  [354] = { { p = 61, how = "walk", a = 62, b = 65 }, { p = 62, how = "walk", a = 62, b = 65 }, { p = 63, how = "walk", a = 62, b = 65 }, { p = 59, how = "walk", a = 68, b = 71 }, { p = 60, how = "walk", a = 68, b = 71 }, { p = 81, how = "walk", t = "night", a = 68, b = 71 }, { p = 82, how = "walk", t = "night", a = 68, b = 71 } },
-  [355] = { { p = 35, how = "walk", t = "night", a = 24, b = 27 } },
-  [356] = { { p = 61, how = "walk", a = 62, b = 65 }, { p = 62, how = "walk", a = 62, b = 65 }, { p = 63, how = "walk", a = 62, b = 65 }, { p = 59, how = "walk", a = 68, b = 71 }, { p = 60, how = "walk", a = 68, b = 71 } },
-  [357] = { { p = 66, how = "walk", t = "day", a = 58, b = 61 } },
-  [358] = { { p = 46, how = "walk", a = 47, b = 49 } },
-  [359] = { { p = 105, how = "walk", a = 52, b = 54 }, { p = 77, how = "walk", t = "night", a = 57, b = 60 } },
-  [361] = { { p = 9, how = "walk", a = 38, b = 41 }, { p = 10, how = "walk", a = 38, b = 41 }, { p = 11, how = "walk", a = 38, b = 41 }, { p = 105, how = "walk", a = 48, b = 53 }, { p = 104, how = "walk", a = 51, b = 54 } },
-  [362] = { { p = 105, how = "walk", t = "night", a = 53, b = 55 }, { p = 106, how = "walk", a = 54, b = 57 }, { p = 67, how = "walk", a = 64, b = 67 }, { p = 68, how = "walk", a = 64, b = 67 } },
-  [363] = { { p = 16, how = "walk", a = 45, b = 48 }, { p = 105, how = "walk", a = 49, b = 52 }, { p = 58, how = "walk", t = "day", a = 52, b = 55 } },
-  [364] = { { p = 105, how = "walk", a = 51, b = 54 }, { p = 106, how = "walk", a = 54, b = 57 } },
-  [365] = { { p = 41, how = "surf", a = 62, b = 66 } },
-  [366] = { { p = 125, how = "dive", a = 43, b = 46 }, { p = 56, how = "dive", a = 56, b = 59 }, { p = 57, how = "dive", a = 56, b = 59 } },
-  [367] = { { p = 125, how = "dive", a = 45, b = 47 }, { p = 56, how = "dive", a = 59, b = 62 }, { p = 57, how = "dive", a = 59, b = 62 } },
-  [368] = { { p = 125, how = "dive", a = 45, b = 47 }, { p = 56, how = "dive", a = 59, b = 62 }, { p = 57, how = "dive", a = 59, b = 62 } },
-  [369] = { { p = 125, how = "dive", a = 46, b = 51 }, { p = 56, how = "dive", a = 57, b = 60 }, { p = 57, how = "dive", a = 57, b = 60 }, { p = 133, how = "dive", a = 62, b = 65 } },
-  [370] = { { p = 96, how = "fish", a = 42, b = 45 }, { p = 125, how = "dive", a = 42, b = 45 } },
-  [372] = { { p = 39, how = "walk", a = 68, b = 71 } },
-  [373] = { { p = 39, how = "walk", a = 72, b = 75 } },
-  [375] = { { p = 39, how = "walk", a = 68, b = 71 } },
+  [1] = { { p = 98, how = "walk", a = 28, b = 30 }, { p = 72, how = "walk", t = "day", a = 51, b = 54 } },
+  [4] = { { p = 57, how = "walk", a = 57, b = 60 }, { p = 58, how = "walk", a = 57, b = 60 }, { p = 59, how = "walk", a = 57, b = 60 }, { p = 60, how = "walk", a = 57, b = 60 } },
+  [7] = { { p = 23, how = "walk", t = "day", a = 43, b = 46 } },
+  [10] = { { p = 72, how = "walk", t = "day", a = 50, b = 53 } },
+  [11] = { { p = 72, how = "walk", t = "night", a = 53, b = 56 } },
+  [12] = { { p = 45, how = "walk", t = "day", a = 58, b = 61 } },
+  [13] = { { p = 72, how = "walk", t = "day", a = 50, b = 53 } },
+  [14] = { { p = 72, how = "walk", t = "night", a = 53, b = 56 } },
+  [15] = { { p = 45, how = "walk", t = "night", a = 60, b = 63 } },
+  [16] = { { p = 71, how = "walk", t = "day", a = 50, b = 53 } },
+  [17] = { { p = 25, how = "walk", t = "day", a = 36, b = 39 }, { p = 26, how = "walk", t = "day", a = 36, b = 39 }, { p = 27, how = "walk", t = "day", a = 36, b = 39 }, { p = 28, how = "walk", t = "day", a = 36, b = 39 } },
+  [19] = { { p = 42, how = "walk", t = "day", a = 24, b = 27 }, { p = 41, how = "walk", a = 28, b = 31 }, { p = 71, how = "walk", t = "night", a = 50, b = 53 } },
+  [20] = { { p = 101, how = "walk", a = 28, b = 31 }, { p = 10, how = "walk", a = 35, b = 38 }, { p = 11, how = "walk", a = 35, b = 38 }, { p = 100, how = "walk", t = "day", a = 38, b = 41 }, { p = 19, how = "walk", a = 40, b = 43 }, { p = 20, how = "walk", a = 40, b = 43 } },
+  [21] = { { p = 93, how = "walk", t = "day", a = 22, b = 25 } },
+  [22] = { { p = 102, how = "walk", t = "day", a = 42, b = 45 } },
+  [23] = { { p = 93, how = "walk", t = "day", a = 22, b = 25 }, { p = 95, how = "walk", t = "day", a = 22, b = 25 }, { p = 13, how = "walk", t = "day", a = 30, b = 33 }, { p = 99, how = "walk", t = "day", a = 30, b = 33 }, { p = 5, how = "walk", a = 34, b = 36 } },
+  [24] = { { p = 101, how = "walk", t = "day", a = 29, b = 32 }, { p = 5, how = "walk", a = 35, b = 38 }, { p = 85, how = "walk", t = "day", a = 60, b = 63 }, { p = 86, how = "walk", t = "day", a = 60, b = 63 }, { p = 87, how = "walk", t = "day", a = 60, b = 63 } },
+  [25] = { { p = 24, how = "walk", t = "day", a = 38, b = 41 } },
+  [26] = { { p = 106, how = "walk", a = 44, b = 46 }, { p = 47, how = "walk", t = "night", a = 56, b = 59 } },
+  [27] = { { p = 12, how = "walk", a = 16, b = 36 }, { p = 90, how = "walk", t = "day", a = 20, b = 23 }, { p = 91, how = "walk", t = "day", a = 20, b = 23 }, { p = 92, how = "walk", t = "day", a = 20, b = 23 }, { p = 93, how = "walk", t = "day", a = 22, b = 25 }, { p = 95, how = "walk", t = "day", a = 22, b = 25 }, { p = 154, how = "walk", t = "day", a = 22, b = 25 }, { p = 96, how = "walk", t = "day", a = 24, b = 27 }, { p = 121, how = "walk", a = 26, b = 28 }, { p = 122, how = "walk", a = 26, b = 28 }, { p = 123, how = "walk", a = 26, b = 28 }, { p = 43, how = "walk", t = "day", a = 32, b = 35 }, { p = 13, how = "walk", t = "day", a = 34, b = 37 }, { p = 109, how = "walk", a = 42, b = 45 }, { p = 110, how = "walk", a = 42, b = 45 }, { p = 12, how = "once", a = 14, b = 16 } },
+  [28] = { { p = 135, how = "walk", a = 24, b = 27 }, { p = 101, how = "walk", t = "day", a = 29, b = 32 }, { p = 43, how = "walk", t = "day", a = 34, b = 36 }, { p = 12, how = "walk", t = "night", a = 35, b = 38 }, { p = 13, how = "walk", t = "night", a = 35, b = 38 }, { p = 14, how = "walk", a = 36, b = 38 }, { p = 151, how = "walk", t = "day", a = 40, b = 43 }, { p = 102, how = "walk", t = "day", a = 42, b = 45 }, { p = 56, how = "walk", t = "day", a = 43, b = 46 }, { p = 107, how = "walk", a = 44, b = 46 }, { p = 85, how = "walk", t = "day", a = 60, b = 63 }, { p = 86, how = "walk", t = "day", a = 60, b = 63 }, { p = 87, how = "walk", t = "day", a = 60, b = 63 }, { p = 128, how = "walk", a = 67, b = 69 }, { p = 88, how = "walk", t = "day", a = 68, b = 71 }, { p = 89, how = "walk", t = "day", a = 68, b = 71 } },
+  [29] = { { p = 98, how = "walk", t = "day", a = 28, b = 31 } },
+  [30] = { { p = 25, how = "walk", t = "night", a = 36, b = 39 } },
+  [31] = { { p = 47, how = "walk", a = 58, b = 61 } },
+  [32] = { { p = 98, how = "walk", t = "day", a = 28, b = 31 } },
+  [33] = { { p = 25, how = "walk", t = "night", a = 36, b = 39 } },
+  [34] = { { p = 47, how = "walk", a = 58, b = 61 } },
+  [35] = { { p = 76, how = "walk", t = "night", a = 60, b = 63 }, { p = 77, how = "walk", t = "night", a = 60, b = 63 }, { p = 78, how = "walk", t = "night", a = 60, b = 63 } },
+  [36] = { { p = 73, how = "walk", t = "night", a = 61, b = 64 }, { p = 76, how = "walk", t = "night", a = 63, b = 66 }, { p = 77, how = "walk", t = "night", a = 63, b = 66 }, { p = 78, how = "walk", t = "night", a = 63, b = 66 } },
+  [37] = { { p = 90, how = "walk", t = "day", a = 20, b = 23 }, { p = 91, how = "walk", t = "day", a = 20, b = 23 }, { p = 92, how = "walk", t = "day", a = 20, b = 23 }, { p = 98, how = "walk", t = "night", a = 32, b = 35 } },
+  [38] = { { p = 47, how = "walk", t = "day", a = 56, b = 59 } },
+  [39] = { { p = 98, how = "walk", t = "day", a = 28, b = 31 } },
+  [40] = { { p = 48, how = "walk", t = "day", a = 60, b = 63 } },
+  [41] = { { p = 12, how = "walk", t = "night", a = 16, b = 19 }, { p = 142, how = "walk", a = 17, b = 20 }, { p = 139, how = "walk", a = 19, b = 23 }, { p = 29, how = "walk", t = "night", a = 20, b = 23 }, { p = 90, how = "walk", t = "night", a = 20, b = 23 }, { p = 91, how = "walk", t = "night", a = 20, b = 23 }, { p = 143, how = "walk", a = 21, b = 24 }, { p = 93, how = "walk", t = "night", a = 22, b = 25 }, { p = 30, how = "walk", a = 28, b = 31 }, { p = 1, how = "walk", a = 30, b = 32 }, { p = 39, how = "walk", a = 30, b = 33 } },
+  [42] = { { p = 140, how = "walk", a = 28, b = 32 }, { p = 101, how = "walk", t = "night", a = 29, b = 32 }, { p = 144, how = "walk", a = 30, b = 33 }, { p = 145, how = "walk", a = 31, b = 34 }, { p = 2, how = "walk", a = 33, b = 35 }, { p = 43, how = "walk", t = "night", a = 33, b = 36 }, { p = 25, how = "walk", t = "night", a = 36, b = 39 }, { p = 100, how = "walk", t = "night", a = 38, b = 41 }, { p = 19, how = "walk", a = 40, b = 43 }, { p = 20, how = "walk", a = 40, b = 43 }, { p = 102, how = "walk", t = "night", a = 42, b = 45 }, { p = 50, how = "walk", a = 44, b = 47 }, { p = 51, how = "walk", a = 44, b = 47 }, { p = 56, how = "walk", t = "night", a = 44, b = 46 }, { p = 147, how = "walk", a = 44, b = 47 }, { p = 53, how = "walk", a = 46, b = 49 }, { p = 52, how = "walk", a = 47, b = 49 }, { p = 54, how = "walk", a = 48, b = 50 }, { p = 124, how = "walk", a = 52, b = 55 }, { p = 150, how = "walk", a = 52, b = 55 }, { p = 82, how = "walk", t = "night", a = 54, b = 57 }, { p = 61, how = "walk", a = 58, b = 61 }, { p = 62, how = "walk", a = 58, b = 61 }, { p = 84, how = "walk", t = "night", a = 58, b = 61 }, { p = 85, how = "walk", t = "night", a = 60, b = 63 }, { p = 86, how = "walk", t = "night", a = 60, b = 63 }, { p = 87, how = "walk", t = "night", a = 60, b = 63 }, { p = 127, how = "walk", a = 65, b = 68 }, { p = 128, how = "walk", a = 67, b = 70 }, { p = 88, how = "walk", t = "night", a = 68, b = 71 }, { p = 89, how = "walk", t = "night", a = 68, b = 71 }, { p = 129, how = "walk", a = 69, b = 71 }, { p = 130, how = "surf", a = 71, b = 73 } },
+  [43] = { { p = 29, how = "walk", t = "day", a = 20, b = 23 }, { p = 96, how = "walk", a = 24, b = 30 }, { p = 153, how = "walk", a = 24, b = 27 }, { p = 98, how = "walk", a = 28, b = 32 }, { p = 13, how = "walk", a = 30, b = 33 } },
+  [44] = { { p = 72, how = "walk", t = "day", a = 52, b = 55 } },
+  [45] = { { p = 45, how = "walk", t = "day", a = 60, b = 63 } },
+  [46] = { { p = 139, how = "walk", a = 19, b = 23 }, { p = 143, how = "walk", a = 21, b = 24 }, { p = 30, how = "walk", a = 28, b = 31 }, { p = 140, how = "walk", a = 28, b = 32 }, { p = 98, how = "walk", t = "day", a = 29, b = 32 } },
+  [47] = { { p = 98, how = "walk", t = "night", a = 31, b = 32 }, { p = 68, how = "walk", a = 63, b = 66 }, { p = 69, how = "walk", a = 63, b = 66 }, { p = 70, how = "walk", a = 63, b = 66 } },
+  [48] = { { p = 98, how = "walk", a = 29, b = 32 }, { p = 72, how = "walk", t = "night", a = 50, b = 53 } },
+  [49] = { { p = 80, how = "walk", t = "night", a = 64, b = 67 }, { p = 81, how = "walk", t = "night", a = 64, b = 67 } },
+  [50] = { { p = 12, how = "walk", t = "day", a = 16, b = 19 }, { p = 90, how = "walk", t = "day", a = 20, b = 23 } },
+  [51] = { { p = 36, how = "walk", a = 32, b = 35 }, { p = 37, how = "walk", a = 32, b = 35 }, { p = 38, how = "walk", a = 32, b = 35 }, { p = 43, how = "walk", t = "day", a = 33, b = 36 }, { p = 40, how = "walk", a = 42, b = 45 } },
+  [52] = { { p = 101, how = "walk", a = 28, b = 31 }, { p = 21, how = "walk", a = 38, b = 41 }, { p = 22, how = "walk", a = 38, b = 41 }, { p = 71, how = "walk", t = "night", a = 50, b = 53 } },
+  [53] = { { p = 101, how = "walk", t = "night", a = 29, b = 32 } },
+  [54] = { { p = 12, how = "surf", a = 16, b = 19 }, { p = 29, how = "surf", a = 20, b = 23 }, { p = 90, how = "surf", a = 20, b = 23 }, { p = 12, how = "walk", a = 21, b = 25 }, { p = 137, how = "walk", a = 26, b = 30 }, { p = 96, how = "surf", a = 27, b = 30 }, { p = 98, how = "walk", t = "day", a = 28, b = 31 }, { p = 155, how = "walk", a = 28, b = 31 }, { p = 98, how = "surf", a = 28, b = 31 } },
+  [55] = { { p = 101, how = "walk", a = 30, b = 32 }, { p = 98, how = "surf", a = 32, b = 33 }, { p = 83, how = "surf", a = 52, b = 55 }, { p = 130, how = "surf", a = 71, b = 73 } },
+  [56] = { { p = 98, how = "walk", t = "day", a = 28, b = 31 } },
+  [57] = { { p = 25, how = "walk", t = "day", a = 36, b = 39 }, { p = 26, how = "walk", t = "day", a = 36, b = 39 }, { p = 27, how = "walk", t = "day", a = 36, b = 39 }, { p = 28, how = "walk", t = "day", a = 36, b = 39 }, { p = 84, how = "walk", a = 58, b = 61 }, { p = 79, how = "walk", a = 68, b = 71 } },
+  [58] = { { p = 90, how = "walk", t = "day", a = 20, b = 23 } },
+  [59] = { { p = 47, how = "walk", t = "day", a = 56, b = 59 } },
+  [60] = { { p = 12, how = "surf", a = 18, b = 21 }, { p = 12, how = "walk", a = 20, b = 24 }, { p = 153, how = "walk", a = 24, b = 27 }, { p = 96, how = "surf", a = 24, b = 27 }, { p = 96, how = "fish", a = 24, b = 27 }, { p = 137, how = "walk", a = 26, b = 30 }, { p = 98, how = "walk", a = 28, b = 32 }, { p = 98, how = "surf", a = 28, b = 31 }, { p = 116, how = "dive", a = 40, b = 43 } },
+  [61] = { { p = 96, how = "surf", a = 28, b = 30 }, { p = 98, how = "walk", a = 30, b = 33 }, { p = 155, how = "walk", a = 30, b = 33 }, { p = 98, how = "surf", a = 30, b = 33 } },
+  [62] = { { p = 47, how = "surf", a = 56, b = 60 } },
+  [63] = { { p = 32, how = "walk", t = "day", a = 32, b = 35 }, { p = 33, how = "walk", t = "day", a = 32, b = 35 }, { p = 34, how = "walk", t = "day", a = 32, b = 35 }, { p = 35, how = "walk", t = "day", a = 32, b = 35 } },
+  [64] = { { p = 68, how = "walk", a = 62, b = 65 }, { p = 69, how = "walk", a = 62, b = 65 }, { p = 70, how = "walk", a = 62, b = 65 } },
+  [66] = { { p = 96, how = "walk", a = 24, b = 29 }, { p = 98, how = "walk", t = "day", a = 30, b = 33 } },
+  [67] = { { p = 25, how = "walk", t = "day", a = 36, b = 39 }, { p = 26, how = "walk", t = "day", a = 36, b = 39 }, { p = 27, how = "walk", t = "day", a = 36, b = 39 }, { p = 28, how = "walk", t = "day", a = 36, b = 39 }, { p = 127, how = "walk", a = 66, b = 68 }, { p = 128, how = "walk", a = 68, b = 70 } },
+  [68] = { { p = 128, how = "walk", a = 68, b = 70 }, { p = 79, how = "walk", a = 70, b = 73 } },
+  [69] = { { p = 98, how = "walk", a = 29, b = 32 }, { p = 13, how = "walk", a = 30, b = 33 }, { p = 72, how = "walk", t = "day", a = 50, b = 53 } },
+  [70] = { { p = 45, how = "walk", t = "day", a = 58, b = 61 } },
+  [71] = { { p = 45, how = "walk", t = "day", a = 62, b = 65 } },
+  [72] = { { p = 15, how = "surf", a = 40, b = 43 }, { p = 15, how = "fish", a = 40, b = 43 }, { p = 23, how = "surf", a = 42, b = 45 }, { p = 103, how = "surf", a = 42, b = 45 }, { p = 104, how = "surf", a = 42, b = 45 }, { p = 105, how = "surf", a = 42, b = 45 }, { p = 148, how = "dive", a = 43, b = 46 }, { p = 117, how = "dive", a = 46, b = 49 } },
+  [73] = { { p = 54, how = "surf", a = 48, b = 50 }, { p = 117, how = "dive", a = 48, b = 51 }, { p = 157, how = "surf", a = 60, b = 63 } },
+  [74] = { { p = 31, how = "smash", a = 12, b = 15 }, { p = 12, how = "walk", a = 16, b = 19 }, { p = 142, how = "walk", a = 17, b = 20 }, { p = 90, how = "walk", a = 20, b = 23 }, { p = 93, how = "walk", a = 22, b = 25 }, { p = 94, how = "walk", a = 22, b = 25 }, { p = 154, how = "walk", t = "day", a = 22, b = 25 }, { p = 96, how = "walk", a = 24, b = 27 }, { p = 121, how = "walk", a = 26, b = 28 }, { p = 122, how = "walk", a = 26, b = 28 }, { p = 123, how = "walk", a = 26, b = 28 }, { p = 30, how = "walk", a = 28, b = 31 }, { p = 31, how = "walk", a = 28, b = 31 }, { p = 97, how = "walk", a = 28, b = 31 }, { p = 98, how = "walk", a = 28, b = 33 }, { p = 149, how = "walk", t = "day", a = 28, b = 31 }, { p = 1, how = "walk", a = 30, b = 33 }, { p = 13, how = "walk", a = 30, b = 33 }, { p = 39, how = "walk", a = 30, b = 33 }, { p = 99, how = "walk", a = 30, b = 33 } },
+  [75] = { { p = 101, how = "walk", a = 29, b = 32 }, { p = 118, how = "walk", a = 29, b = 31 }, { p = 119, how = "walk", a = 29, b = 31 }, { p = 120, how = "walk", a = 29, b = 31 }, { p = 97, how = "walk", a = 30, b = 33 }, { p = 98, how = "walk", a = 30, b = 35 }, { p = 144, how = "walk", a = 30, b = 33 }, { p = 149, how = "walk", a = 31, b = 34 }, { p = 2, how = "walk", a = 32, b = 35 }, { p = 36, how = "walk", a = 32, b = 35 }, { p = 37, how = "walk", a = 32, b = 35 }, { p = 38, how = "walk", a = 32, b = 35 }, { p = 3, how = "walk", a = 34, b = 37 }, { p = 12, how = "walk", a = 34, b = 37 }, { p = 13, how = "walk", a = 35, b = 38 }, { p = 100, how = "walk", a = 38, b = 41 }, { p = 102, how = "walk", a = 42, b = 45 }, { p = 56, how = "walk", a = 43, b = 46 }, { p = 50, how = "walk", a = 44, b = 47 }, { p = 51, how = "walk", a = 44, b = 47 }, { p = 54, how = "walk", a = 48, b = 50 }, { p = 125, how = "walk", a = 50, b = 53 }, { p = 82, how = "walk", a = 54, b = 57 }, { p = 76, how = "walk", t = "day", a = 62, b = 65 }, { p = 77, how = "walk", t = "day", a = 62, b = 65 }, { p = 78, how = "walk", t = "day", a = 62, b = 65 }, { p = 127, how = "walk", a = 65, b = 67 }, { p = 128, how = "walk", a = 67, b = 69 }, { p = 129, how = "walk", a = 69, b = 72 }, { p = 132, how = "walk", a = 74, b = 76 }, { p = 133, how = "walk", a = 74, b = 76 } },
+  [76] = { { p = 4, how = "walk", a = 52, b = 55 }, { p = 57, how = "walk", a = 60, b = 63 }, { p = 58, how = "walk", a = 60, b = 63 }, { p = 59, how = "walk", a = 60, b = 63 }, { p = 60, how = "walk", a = 60, b = 63 } },
+  [77] = { { p = 12, how = "walk", a = 17, b = 20 }, { p = 154, how = "walk", t = "day", a = 23, b = 26 }, { p = 96, how = "walk", a = 24, b = 29 }, { p = 149, how = "walk", a = 29, b = 32 }, { p = 151, how = "walk", t = "day", a = 40, b = 43 }, { p = 71, how = "walk", t = "day", a = 50, b = 53 } },
+  [78] = { { p = 4, how = "walk", a = 52, b = 55 }, { p = 71, how = "walk", t = "day", a = 53, b = 56 } },
+  [79] = { { p = 12, how = "walk", a = 22, b = 25 }, { p = 96, how = "surf", a = 27, b = 30 }, { p = 98, how = "walk", t = "day", a = 28, b = 31 }, { p = 23, how = "walk", a = 42, b = 48 } },
+  [80] = { { p = 65, how = "walk", t = "day", a = 54, b = 57 } },
+  [81] = { { p = 90, how = "walk", a = 22, b = 25 }, { p = 42, how = "walk", t = "day", a = 24, b = 27 }, { p = 96, how = "walk", a = 25, b = 28 }, { p = 138, how = "walk", a = 28, b = 32 }, { p = 13, how = "walk", t = "day", a = 30, b = 33 }, { p = 99, how = "walk", t = "day", a = 30, b = 33 }, { p = 43, how = "walk", a = 32, b = 35 }, { p = 44, how = "walk", a = 35, b = 38 }, { p = 106, how = "walk", a = 42, b = 45 } },
+  [82] = { { p = 44, how = "walk", a = 37, b = 39 }, { p = 21, how = "walk", a = 40, b = 43 }, { p = 22, how = "walk", a = 40, b = 43 }, { p = 102, how = "walk", a = 40, b = 43 }, { p = 106, how = "walk", a = 44, b = 46 }, { p = 55, how = "walk", a = 49, b = 51 }, { p = 125, how = "walk", a = 50, b = 53 } },
+  [83] = { { p = 23, how = "walk", a = 44, b = 47 }, { p = 83, how = "walk", t = "day", a = 50, b = 53 } },
+  [84] = { { p = 12, how = "walk", a = 17, b = 20 }, { p = 90, how = "walk", t = "day", a = 20, b = 23 }, { p = 93, how = "walk", t = "day", a = 23, b = 26 } },
+  [85] = { { p = 23, how = "walk", a = 44, b = 47 }, { p = 73, how = "walk", t = "day", a = 60, b = 63 } },
+  [86] = { { p = 147, how = "walk", a = 44, b = 47 }, { p = 125, how = "walk", a = 49, b = 52 } },
+  [87] = { { p = 125, how = "walk", a = 52, b = 54 }, { p = 150, how = "walk", a = 52, b = 55 }, { p = 152, how = "walk", a = 52, b = 55 }, { p = 61, how = "walk", a = 59, b = 62 }, { p = 62, how = "walk", a = 59, b = 62 }, { p = 74, how = "walk", a = 64, b = 67 }, { p = 75, how = "walk", a = 64, b = 67 } },
+  [88] = { { p = 90, how = "walk", a = 22, b = 25 }, { p = 41, how = "walk", a = 28, b = 31 }, { p = 13, how = "walk", a = 31, b = 34 } },
+  [89] = { { p = 146, how = "walk", a = 29, b = 32 }, { p = 21, how = "walk", a = 41, b = 44 }, { p = 22, how = "walk", a = 41, b = 44 } },
+  [90] = { { p = 8, how = "surf", a = 34, b = 37 }, { p = 148, how = "dive", a = 40, b = 43 }, { p = 103, how = "fish", a = 42, b = 45 }, { p = 111, how = "dive", a = 45, b = 48 } },
+  [91] = { { p = 117, how = "dive", a = 49, b = 51 }, { p = 48, how = "surf", a = 61, b = 64 } },
+  [92] = { { p = 93, how = "walk", t = "night", a = 22, b = 25 }, { p = 42, how = "walk", t = "night", a = 24, b = 27 }, { p = 96, how = "walk", t = "night", a = 24, b = 27 } },
+  [93] = { { p = 101, how = "walk", t = "night", a = 29, b = 32 }, { p = 100, how = "walk", t = "night", a = 38, b = 41 }, { p = 129, how = "walk", a = 69, b = 71 } },
+  [94] = { { p = 66, how = "walk", a = 70, b = 73 }, { p = 67, how = "walk", a = 70, b = 73 }, { p = 129, how = "walk", a = 70, b = 72 } },
+  [95] = { { p = 12, how = "walk", a = 17, b = 20 }, { p = 36, how = "walk", a = 30, b = 33 }, { p = 37, how = "walk", a = 30, b = 33 }, { p = 38, how = "walk", a = 30, b = 33 }, { p = 145, how = "walk", a = 31, b = 34 }, { p = 100, how = "walk", a = 36, b = 39 }, { p = 102, how = "walk", a = 40, b = 43 }, { p = 50, how = "walk", a = 45, b = 47 }, { p = 51, how = "walk", a = 45, b = 47 } },
+  [96] = { { p = 13, how = "walk", t = "night", a = 30, b = 33 }, { p = 99, how = "walk", t = "night", a = 30, b = 33 }, { p = 32, how = "walk", t = "night", a = 32, b = 35 }, { p = 33, how = "walk", t = "night", a = 32, b = 35 }, { p = 34, how = "walk", t = "night", a = 32, b = 35 }, { p = 35, how = "walk", t = "night", a = 32, b = 35 } },
+  [97] = { { p = 66, how = "walk", a = 68, b = 71 }, { p = 67, how = "walk", a = 68, b = 71 } },
+  [98] = { { p = 96, how = "surf", a = 27, b = 30 }, { p = 8, how = "walk", a = 34, b = 37 }, { p = 23, how = "walk", a = 42, b = 45 } },
+  [99] = { { p = 23, how = "walk", t = "day", a = 44, b = 47 }, { p = 54, how = "surf", a = 48, b = 50 }, { p = 65, how = "walk", t = "day", a = 54, b = 57 } },
+  [100] = { { p = 42, how = "walk", t = "day", a = 25, b = 28 }, { p = 96, how = "walk", a = 25, b = 28 }, { p = 138, how = "walk", a = 28, b = 32 }, { p = 13, how = "walk", a = 30, b = 34 }, { p = 99, how = "walk", a = 30, b = 33 }, { p = 43, how = "walk", t = "night", a = 32, b = 35 }, { p = 44, how = "walk", a = 35, b = 38 } },
+  [101] = { { p = 102, how = "walk", a = 40, b = 43 }, { p = 21, how = "walk", a = 41, b = 44 }, { p = 22, how = "walk", a = 41, b = 44 }, { p = 106, how = "walk", a = 43, b = 46 }, { p = 55, how = "walk", a = 49, b = 51 } },
+  [102] = { { p = 98, how = "walk", a = 28, b = 32 }, { p = 23, how = "walk", t = "day", a = 42, b = 45 } },
+  [103] = { { p = 65, how = "walk", t = "day", a = 54, b = 57 } },
+  [104] = { { p = 12, how = "walk", a = 16, b = 19 }, { p = 96, how = "walk", t = "day", a = 24, b = 27 }, { p = 121, how = "walk", a = 27, b = 29 }, { p = 122, how = "walk", a = 27, b = 29 }, { p = 123, how = "walk", a = 27, b = 29 }, { p = 118, how = "walk", a = 28, b = 30 }, { p = 119, how = "walk", a = 28, b = 30 }, { p = 120, how = "walk", a = 28, b = 30 }, { p = 5, how = "walk", a = 34, b = 37 } },
+  [105] = { { p = 5, how = "walk", a = 36, b = 38 }, { p = 102, how = "walk", t = "day", a = 42, b = 45 }, { p = 56, how = "walk", t = "day", a = 44, b = 46 }, { p = 127, how = "walk", a = 66, b = 68 } },
+  [106] = { { p = 25, how = "walk", t = "day", a = 35, b = 38 }, { p = 26, how = "walk", t = "day", a = 35, b = 38 }, { p = 27, how = "walk", t = "day", a = 35, b = 38 }, { p = 28, how = "walk", t = "day", a = 35, b = 38 } },
+  [107] = { { p = 25, how = "walk", t = "day", a = 35, b = 38 }, { p = 26, how = "walk", t = "day", a = 35, b = 38 }, { p = 27, how = "walk", t = "day", a = 35, b = 38 }, { p = 28, how = "walk", t = "day", a = 35, b = 38 } },
+  [108] = { { p = 72, how = "walk", t = "day", a = 51, b = 54 } },
+  [109] = { { p = 90, how = "walk", a = 22, b = 25 }, { p = 41, how = "walk", a = 28, b = 31 } },
+  [110] = { { p = 146, how = "walk", a = 29, b = 32 }, { p = 21, how = "walk", a = 40, b = 43 }, { p = 22, how = "walk", a = 40, b = 43 } },
+  [111] = { { p = 96, how = "walk", a = 24, b = 27 }, { p = 3, how = "walk", a = 34, b = 37 }, { p = 9, how = "walk", a = 34, b = 37 } },
+  [112] = { { p = 82, how = "walk", a = 54, b = 57 } },
+  [113] = { { p = 80, how = "walk", t = "day", a = 63, b = 66 }, { p = 81, how = "walk", t = "day", a = 63, b = 66 } },
+  [114] = { { p = 72, how = "walk", t = "day", a = 50, b = 53 } },
+  [115] = { { p = 73, how = "walk", t = "day", a = 59, b = 62 } },
+  [116] = { { p = 15, how = "surf", a = 40, b = 43 }, { p = 15, how = "fish", a = 40, b = 43 }, { p = 148, how = "dive", a = 40, b = 43 }, { p = 112, how = "dive", a = 43, b = 46 }, { p = 104, how = "surf", a = 52, b = 55 } },
+  [117] = { { p = 148, how = "dive", a = 45, b = 48 }, { p = 115, how = "dive", a = 49, b = 52 }, { p = 61, how = "walk", a = 58, b = 61 }, { p = 62, how = "walk", a = 58, b = 61 }, { p = 65, how = "surf", a = 58, b = 61 } },
+  [118] = { { p = 12, how = "surf", a = 18, b = 21 }, { p = 29, how = "surf", a = 20, b = 23 }, { p = 29, how = "fish", a = 20, b = 23 }, { p = 96, how = "surf", a = 24, b = 30 }, { p = 96, how = "fish", a = 24, b = 27 }, { p = 98, how = "walk", a = 28, b = 32 }, { p = 101, how = "walk", a = 28, b = 31 }, { p = 98, how = "surf", a = 28, b = 31 }, { p = 116, how = "dive", a = 40, b = 43 }, { p = 112, how = "dive", a = 43, b = 46 } },
+  [119] = { { p = 96, how = "surf", a = 29, b = 31 }, { p = 97, how = "fish", a = 31, b = 34 }, { p = 116, how = "dive", a = 42, b = 45 }, { p = 83, how = "surf", a = 52, b = 55 }, { p = 65, how = "fish", a = 54, b = 57 } },
+  [120] = { { p = 8, how = "surf", a = 34, b = 37 }, { p = 23, how = "walk", t = "night", a = 42, b = 45 }, { p = 148, how = "dive", a = 42, b = 45 }, { p = 112, how = "dive", a = 43, b = 47 }, { p = 104, how = "surf", a = 52, b = 55 } },
+  [121] = { { p = 8, how = "surf", a = 38, b = 40 }, { p = 113, how = "dive", a = 48, b = 50 }, { p = 104, how = "surf", a = 55, b = 57 }, { p = 48, how = "walk", t = "night", a = 61, b = 64 }, { p = 49, how = "walk", t = "night", a = 61, b = 64 }, { p = 48, how = "surf", a = 61, b = 64 } },
+  [123] = { { p = 98, how = "walk", a = 30, b = 33 }, { p = 72, how = "walk", t = "day", a = 51, b = 54 } },
+  [124] = { { p = 16, how = "walk", a = 39, b = 42 }, { p = 17, how = "walk", a = 39, b = 42 }, { p = 18, how = "walk", a = 39, b = 42 }, { p = 125, how = "walk", t = "night", a = 51, b = 54 }, { p = 152, how = "walk", a = 51, b = 54 }, { p = 124, how = "walk", a = 52, b = 55 }, { p = 150, how = "walk", a = 52, b = 55 }, { p = 126, how = "walk", a = 54, b = 56 }, { p = 74, how = "walk", a = 62, b = 65 }, { p = 75, how = "walk", a = 62, b = 65 } },
+  [125] = { { p = 138, how = "walk", a = 30, b = 33 } },
+  [126] = { { p = 98, how = "walk", a = 34, b = 35 }, { p = 3, how = "walk", a = 35, b = 37 }, { p = 4, how = "walk", a = 51, b = 55 }, { p = 57, how = "walk", a = 56, b = 59 }, { p = 58, how = "walk", a = 56, b = 59 }, { p = 59, how = "walk", a = 56, b = 59 }, { p = 60, how = "walk", a = 56, b = 59 } },
+  [128] = { { p = 71, how = "walk", t = "day", a = 50, b = 53 } },
+  [129] = { { p = 12, how = "surf", a = 15, b = 20 }, { p = 12, how = "walk", a = 18, b = 26 }, { p = 29, how = "fish", a = 20, b = 23 }, { p = 96, how = "fish", a = 24, b = 27 }, { p = 98, how = "surf", a = 25, b = 30 }, { p = 41, how = "fish", a = 28, b = 31 }, { p = 97, how = "fish", a = 28, b = 31 }, { p = 116, how = "dive", a = 38, b = 45 }, { p = 15, how = "fish", a = 40, b = 43 }, { p = 103, how = "fish", a = 42, b = 45 } },
+  [130] = { { p = 65, how = "fish", a = 55, b = 58 } },
+  [131] = { { p = 136, how = "walk", a = 28, b = 30 }, { p = 98, how = "walk", a = 30, b = 32 }, { p = 96, how = "surf", a = 30, b = 31 }, { p = 125, how = "walk", a = 53, b = 55 }, { p = 104, how = "surf", a = 56, b = 58 } },
+  [132] = { { p = 101, how = "walk", a = 28, b = 31 }, { p = 146, how = "walk", a = 29, b = 32 } },
+  [133] = { { p = 71, how = "walk", t = "day", a = 51, b = 54 } },
+  [137] = { { p = 13, how = "walk", a = 31, b = 34 }, { p = 44, how = "walk", a = 38, b = 40 } },
+  [139] = { { p = 131, how = "dive", a = 73, b = 74 } },
+  [147] = { { p = 12, how = "walk", a = 20, b = 23 } },
+  [148] = { { p = 156, how = "dive", a = 63, b = 66 }, { p = 141, how = "once", a = 36, b = 36 } },
+  [149] = { { p = 46, how = "walk", a = 72, b = 75 } },
+  [158] = { { p = 137, how = "walk", a = 26, b = 28 } },
+  [161] = { { p = 93, how = "walk", t = "day", a = 22, b = 25 } },
+  [163] = { { p = 93, how = "walk", t = "night", a = 22, b = 25 }, { p = 96, how = "walk", t = "night", a = 27, b = 30 }, { p = 98, how = "walk", t = "night", a = 28, b = 32 }, { p = 23, how = "walk", t = "night", a = 43, b = 46 }, { p = 71, how = "walk", t = "night", a = 50, b = 53 }, { p = 80, how = "walk", t = "night", a = 62, b = 65 }, { p = 81, how = "walk", t = "night", a = 62, b = 65 } },
+  [164] = { { p = 125, how = "walk", t = "night", a = 49, b = 52 }, { p = 83, how = "walk", t = "night", a = 53, b = 56 }, { p = 84, how = "walk", t = "night", a = 58, b = 61 }, { p = 73, how = "walk", t = "night", a = 60, b = 63 } },
+  [165] = { { p = 96, how = "walk", t = "day", a = 27, b = 30 }, { p = 72, how = "walk", t = "day", a = 50, b = 53 } },
+  [167] = { { p = 96, how = "walk", t = "night", a = 27, b = 30 }, { p = 98, how = "walk", t = "night", a = 28, b = 31 }, { p = 72, how = "walk", t = "night", a = 50, b = 53 } },
+  [169] = { { p = 48, how = "walk", t = "night", a = 62, b = 65 }, { p = 49, how = "walk", t = "night", a = 62, b = 65 }, { p = 129, how = "walk", a = 70, b = 72 }, { p = 132, how = "walk", a = 74, b = 77 }, { p = 133, how = "walk", a = 74, b = 77 } },
+  [170] = { { p = 148, how = "dive", a = 40, b = 43 }, { p = 113, how = "dive", a = 45, b = 48 }, { p = 104, how = "surf", a = 52, b = 55 }, { p = 63, how = "dive", a = 56, b = 59 }, { p = 64, how = "dive", a = 56, b = 59 } },
+  [171] = { { p = 148, how = "dive", a = 45, b = 51 }, { p = 113, how = "dive", a = 47, b = 50 }, { p = 54, how = "surf", a = 49, b = 50 }, { p = 115, how = "dive", a = 49, b = 52 }, { p = 65, how = "surf", a = 58, b = 61 }, { p = 63, how = "dive", a = 58, b = 61 }, { p = 64, how = "dive", a = 58, b = 61 }, { p = 156, how = "dive", a = 62, b = 65 }, { p = 130, how = "surf", a = 72, b = 73 }, { p = 131, how = "dive", a = 72, b = 74 } },
+  [177] = { { p = 12, how = "walk", t = "day", a = 16, b = 19 }, { p = 7, how = "walk", a = 34, b = 37 }, { p = 35, how = "once", a = 30, b = 30 } },
+  [178] = { { p = 7, how = "walk", a = 37, b = 39 }, { p = 24, how = "walk", t = "day", a = 40, b = 43 }, { p = 73, how = "walk", t = "night", a = 60, b = 63 } },
+  [179] = { { p = 12, how = "walk", a = 17, b = 20 }, { p = 71, how = "walk", t = "day", a = 50, b = 53 } },
+  [181] = { { p = 48, how = "walk", t = "day", a = 61, b = 64 } },
+  [182] = { { p = 80, how = "walk", t = "day", a = 66, b = 69 }, { p = 81, how = "walk", t = "day", a = 66, b = 69 } },
+  [183] = { { p = 12, how = "surf", a = 16, b = 19 }, { p = 136, how = "walk", a = 24, b = 28 }, { p = 96, how = "surf", a = 24, b = 27 }, { p = 153, how = "walk", t = "day", a = 25, b = 28 }, { p = 101, how = "walk", a = 28, b = 31 }, { p = 155, how = "walk", a = 28, b = 31 }, { p = 98, how = "surf", a = 28, b = 31 }, { p = 13, how = "surf", a = 30, b = 33 } },
+  [185] = { { p = 12, how = "walk", a = 36, b = 39 } },
+  [186] = { { p = 98, how = "surf", a = 33, b = 36 } },
+  [187] = { { p = 12, how = "walk", a = 16, b = 19 }, { p = 96, how = "walk", t = "day", a = 24, b = 27 }, { p = 13, how = "walk", a = 30, b = 32 } },
+  [189] = { { p = 45, how = "walk", t = "day", a = 59, b = 62 } },
+  [191] = { { p = 12, how = "walk", a = 16, b = 19 }, { p = 96, how = "walk", t = "day", a = 24, b = 27 }, { p = 98, how = "walk", a = 28, b = 32 }, { p = 13, how = "walk", a = 30, b = 32 } },
+  [193] = { { p = 12, how = "walk", a = 16, b = 19 }, { p = 98, how = "walk", t = "day", a = 29, b = 32 }, { p = 7, how = "walk", a = 34, b = 37 } },
+  [194] = { { p = 12, how = "surf", a = 16, b = 19 }, { p = 12, how = "walk", a = 20, b = 24 }, { p = 90, how = "surf", a = 20, b = 23 }, { p = 153, how = "walk", a = 25, b = 28 }, { p = 98, how = "walk", t = "day", a = 28, b = 31 }, { p = 101, how = "walk", a = 28, b = 30 }, { p = 155, how = "walk", a = 28, b = 31 }, { p = 13, how = "surf", a = 30, b = 33 } },
+  [195] = { { p = 140, how = "walk", a = 30, b = 33 }, { p = 13, how = "surf", a = 32, b = 33 }, { p = 54, how = "walk", a = 48, b = 50 }, { p = 83, how = "walk", t = "day", a = 52, b = 55 }, { p = 130, how = "surf", a = 71, b = 73 } },
+  [198] = { { p = 29, how = "walk", t = "night", a = 20, b = 23 }, { p = 90, how = "walk", t = "night", a = 20, b = 23 }, { p = 91, how = "walk", t = "night", a = 20, b = 23 }, { p = 96, how = "walk", t = "night", a = 24, b = 27 }, { p = 13, how = "walk", t = "night", a = 30, b = 33 }, { p = 99, how = "walk", t = "night", a = 30, b = 33 } },
+  [199] = { { p = 61, how = "walk", a = 59, b = 62 }, { p = 62, how = "walk", a = 59, b = 62 } },
+  [200] = { { p = 139, how = "walk", a = 20, b = 23 }, { p = 98, how = "walk", t = "night", a = 29, b = 32 }, { p = 32, how = "walk", t = "night", a = 32, b = 35 }, { p = 33, how = "walk", t = "night", a = 32, b = 35 }, { p = 34, how = "walk", t = "night", a = 32, b = 35 }, { p = 35, how = "walk", t = "night", a = 32, b = 35 }, { p = 25, how = "walk", t = "night", a = 34, b = 37 }, { p = 10, how = "walk", a = 36, b = 38 }, { p = 11, how = "walk", a = 36, b = 38 }, { p = 102, how = "walk", t = "night", a = 41, b = 44 }, { p = 125, how = "walk", t = "night", a = 50, b = 52 } },
+  [201] = { { p = 32, how = "walk", a = 32, b = 35 }, { p = 33, how = "walk", a = 32, b = 35 }, { p = 34, how = "walk", a = 32, b = 35 }, { p = 35, how = "walk", a = 32, b = 35 }, { p = 68, how = "walk", a = 60, b = 63 }, { p = 69, how = "walk", a = 60, b = 63 }, { p = 70, how = "walk", a = 60, b = 63 } },
+  [202] = { { p = 68, how = "walk", a = 60, b = 63 }, { p = 69, how = "walk", a = 60, b = 63 }, { p = 70, how = "walk", a = 60, b = 63 }, { p = 66, how = "walk", a = 67, b = 70 }, { p = 67, how = "walk", a = 67, b = 70 } },
+  [203] = { { p = 98, how = "walk", t = "day", a = 29, b = 32 } },
+  [204] = { { p = 96, how = "walk", t = "day", a = 27, b = 30 }, { p = 98, how = "walk", a = 28, b = 32 }, { p = 125, how = "walk", t = "day", a = 48, b = 51 }, { p = 72, how = "walk", t = "day", a = 50, b = 53 } },
+  [206] = { { p = 142, how = "walk", a = 17, b = 20 }, { p = 13, how = "walk", a = 35, b = 38 } },
+  [207] = { { p = 90, how = "walk", a = 20, b = 23 }, { p = 135, how = "walk", a = 24, b = 27 }, { p = 101, how = "walk", a = 28, b = 31 }, { p = 118, how = "walk", a = 29, b = 31 }, { p = 119, how = "walk", a = 29, b = 31 }, { p = 120, how = "walk", a = 29, b = 31 }, { p = 13, how = "walk", a = 30, b = 38 }, { p = 99, how = "walk", a = 30, b = 33 }, { p = 43, how = "walk", a = 33, b = 36 }, { p = 12, how = "walk", a = 34, b = 37 } },
+  [208] = { { p = 54, how = "walk", a = 49, b = 50 }, { p = 125, how = "walk", a = 53, b = 55 }, { p = 126, how = "walk", a = 55, b = 57 }, { p = 127, how = "walk", a = 66, b = 68 }, { p = 128, how = "walk", a = 68, b = 70 }, { p = 132, how = "walk", a = 75, b = 77 }, { p = 133, how = "walk", a = 75, b = 77 } },
+  [209] = { { p = 101, how = "walk", t = "day", a = 28, b = 31 } },
+  [211] = { { p = 103, how = "fish", a = 42, b = 45 }, { p = 148, how = "dive", a = 43, b = 46 }, { p = 111, how = "dive", a = 45, b = 48 } },
+  [213] = { { p = 31, how = "smash", a = 12, b = 15 }, { p = 143, how = "walk", a = 21, b = 24 }, { p = 31, how = "walk", a = 29, b = 32 }, { p = 5, how = "walk", a = 35, b = 38 } },
+  [214] = { { p = 98, how = "walk", a = 31, b = 33 } },
+  [215] = { { p = 134, how = "walk", a = 34, b = 38 }, { p = 16, how = "walk", a = 38, b = 41 }, { p = 17, how = "walk", a = 38, b = 41 }, { p = 18, how = "walk", a = 38, b = 41 }, { p = 125, how = "walk", a = 49, b = 54 }, { p = 152, how = "walk", a = 51, b = 54 }, { p = 124, how = "walk", a = 52, b = 55 }, { p = 150, how = "walk", a = 52, b = 55 }, { p = 126, how = "walk", a = 54, b = 56 }, { p = 74, how = "walk", a = 62, b = 65 }, { p = 75, how = "walk", a = 62, b = 65 } },
+  [216] = { { p = 98, how = "walk", t = "day", a = 28, b = 31 } },
+  [218] = { { p = 1, how = "walk", a = 30, b = 33 }, { p = 144, how = "walk", a = 30, b = 33 }, { p = 2, how = "walk", a = 32, b = 35 }, { p = 98, how = "walk", a = 32, b = 35 }, { p = 82, how = "walk", a = 52, b = 55 } },
+  [219] = { { p = 98, how = "walk", a = 34, b = 35 }, { p = 55, how = "walk", a = 49, b = 51 }, { p = 4, how = "walk", a = 50, b = 54 }, { p = 57, how = "walk", a = 58, b = 61 }, { p = 58, how = "walk", a = 58, b = 61 }, { p = 59, how = "walk", a = 58, b = 61 }, { p = 60, how = "walk", a = 58, b = 61 } },
+  [220] = { { p = 134, how = "walk", a = 34, b = 38 }, { p = 16, how = "walk", a = 38, b = 41 }, { p = 17, how = "walk", a = 38, b = 41 }, { p = 18, how = "walk", a = 38, b = 41 }, { p = 125, how = "walk", t = "day", a = 48, b = 53 }, { p = 124, how = "walk", a = 51, b = 54 } },
+  [221] = { { p = 125, how = "walk", a = 52, b = 54 }, { p = 126, how = "walk", a = 54, b = 57 }, { p = 74, how = "walk", a = 64, b = 67 }, { p = 75, how = "walk", a = 64, b = 67 } },
+  [222] = { { p = 8, how = "walk", a = 35, b = 38 }, { p = 8, how = "surf", a = 35, b = 38 }, { p = 15, how = "surf", a = 41, b = 44 }, { p = 148, how = "dive", a = 42, b = 45 }, { p = 112, how = "dive", a = 43, b = 46 }, { p = 147, how = "walk", a = 44, b = 47 }, { p = 104, how = "surf", a = 52, b = 55 }, { p = 131, how = "dive", a = 72, b = 74 } },
+  [223] = { { p = 136, how = "walk", a = 24, b = 28 }, { p = 15, how = "fish", a = 40, b = 43 }, { p = 103, how = "fish", a = 42, b = 45 }, { p = 148, how = "dive", a = 43, b = 46 }, { p = 111, how = "dive", a = 45, b = 48 }, { p = 114, how = "dive", a = 45, b = 48 }, { p = 104, how = "surf", a = 53, b = 56 } },
+  [224] = { { p = 148, how = "dive", a = 45, b = 47 }, { p = 111, how = "dive", a = 47, b = 50 }, { p = 114, how = "dive", a = 47, b = 50 }, { p = 65, how = "fish", a = 54, b = 57 }, { p = 156, how = "dive", a = 62, b = 65 }, { p = 131, how = "dive", a = 72, b = 74 } },
+  [225] = { { p = 134, how = "walk", a = 35, b = 38 }, { p = 23, how = "walk", a = 42, b = 45 }, { p = 125, how = "walk", a = 49, b = 53 }, { p = 152, how = "walk", a = 51, b = 54 }, { p = 150, how = "walk", a = 52, b = 55 } },
+  [226] = { { p = 23, how = "surf", a = 43, b = 46 }, { p = 103, how = "surf", a = 43, b = 46 }, { p = 104, how = "surf", a = 43, b = 46 }, { p = 105, how = "surf", a = 43, b = 46 }, { p = 148, how = "dive", a = 46, b = 49 }, { p = 114, how = "dive", a = 47, b = 50 }, { p = 115, how = "dive", a = 49, b = 52 }, { p = 115, how = "static", a = 54, b = 54 }, { p = 157, how = "surf", a = 61, b = 64 } },
+  [227] = { { p = 97, how = "walk", a = 29, b = 32 }, { p = 98, how = "walk", a = 29, b = 33 }, { p = 12, how = "walk", a = 36, b = 39 }, { p = 13, how = "walk", a = 36, b = 40 }, { p = 44, how = "walk", a = 36, b = 39 }, { p = 23, how = "walk", a = 44, b = 47 }, { p = 56, how = "walk", t = "day", a = 45, b = 46 }, { p = 107, how = "walk", a = 45, b = 46 }, { p = 125, how = "walk", a = 50, b = 53 }, { p = 84, how = "walk", a = 57, b = 60 }, { p = 108, how = "once", a = 44, b = 48 } },
+  [228] = { { p = 29, how = "walk", t = "night", a = 20, b = 23 }, { p = 90, how = "walk", t = "night", a = 20, b = 23 }, { p = 91, how = "walk", t = "night", a = 20, b = 23 }, { p = 154, how = "walk", t = "day", a = 23, b = 26 }, { p = 96, how = "walk", t = "night", a = 24, b = 27 }, { p = 149, how = "walk", a = 29, b = 32 }, { p = 13, how = "walk", t = "night", a = 30, b = 33 }, { p = 98, how = "walk", t = "night", a = 30, b = 35 }, { p = 99, how = "walk", t = "night", a = 30, b = 33 }, { p = 2, how = "walk", a = 32, b = 34 }, { p = 3, how = "walk", a = 34, b = 36 }, { p = 151, how = "walk", t = "day", a = 41, b = 44 } },
+  [229] = { { p = 102, how = "walk", a = 40, b = 43 }, { p = 4, how = "walk", a = 51, b = 54 }, { p = 82, how = "walk", t = "night", a = 55, b = 58 } },
+  [230] = { { p = 148, how = "dive", a = 50, b = 51 }, { p = 65, how = "surf", a = 61, b = 64 } },
+  [231] = { { p = 12, how = "walk", t = "day", a = 17, b = 20 }, { p = 96, how = "walk", a = 24, b = 29 }, { p = 98, how = "walk", t = "day", a = 28, b = 31 }, { p = 27, how = "once", a = 34, b = 34 } },
+  [232] = { { p = 82, how = "walk", t = "day", a = 54, b = 57 }, { p = 132, how = "walk", a = 74, b = 77 }, { p = 133, how = "walk", a = 74, b = 77 } },
+  [242] = { { p = 48, how = "walk", t = "day", a = 62, b = 65 } },
+  [246] = { { p = 135, how = "walk", a = 22, b = 25 }, { p = 96, how = "walk", a = 25, b = 28 }, { p = 145, how = "walk", a = 31, b = 34 } },
+  [247] = { { p = 102, how = "walk", a = 43, b = 46 }, { p = 129, how = "walk", a = 70, b = 72 }, { p = 132, how = "walk", a = 75, b = 77 }, { p = 133, how = "walk", a = 75, b = 77 } },
+  [261] = { { p = 12, how = "walk", t = "night", a = 16, b = 19 } },
+  [262] = { { p = 100, how = "walk", t = "night", a = 38, b = 41 }, { p = 102, how = "walk", t = "night", a = 42, b = 45 }, { p = 82, how = "walk", t = "night", a = 54, b = 57 }, { p = 85, how = "walk", t = "night", a = 60, b = 63 }, { p = 86, how = "walk", t = "night", a = 60, b = 63 }, { p = 87, how = "walk", t = "night", a = 60, b = 63 } },
+  [263] = { { p = 12, how = "walk", t = "day", a = 16, b = 19 }, { p = 12, how = "once", a = 14, b = 16 } },
+  [264] = { { p = 90, how = "walk", t = "day", a = 22, b = 25 }, { p = 100, how = "walk", t = "day", a = 38, b = 41 }, { p = 83, how = "walk", t = "day", a = 52, b = 55 } },
+  [265] = { { p = 72, how = "walk", t = "day", a = 50, b = 53 } },
+  [266] = { { p = 45, how = "walk", t = "day", a = 58, b = 60 } },
+  [267] = { { p = 80, how = "walk", t = "night", a = 66, b = 69 }, { p = 81, how = "walk", t = "night", a = 66, b = 69 } },
+  [268] = { { p = 45, how = "walk", t = "night", a = 58, b = 60 } },
+  [269] = { { p = 80, how = "walk", t = "night", a = 66, b = 69 }, { p = 81, how = "walk", t = "night", a = 66, b = 69 } },
+  [270] = { { p = 29, how = "walk", t = "day", a = 20, b = 23 }, { p = 29, how = "surf", a = 20, b = 23 }, { p = 153, how = "walk", a = 25, b = 29 } },
+  [271] = { { p = 155, how = "walk", a = 30, b = 33 }, { p = 98, how = "surf", a = 30, b = 33 }, { p = 98, how = "walk", t = "day", a = 31, b = 34 }, { p = 83, how = "walk", t = "day", a = 52, b = 55 }, { p = 83, how = "surf", a = 52, b = 55 } },
+  [272] = { { p = 45, how = "surf", a = 60, b = 64 } },
+  [273] = { { p = 96, how = "walk", t = "day", a = 24, b = 27 }, { p = 98, how = "walk", t = "day", a = 29, b = 32 } },
+  [274] = { { p = 72, how = "walk", t = "day", a = 52, b = 55 } },
+  [275] = { { p = 45, how = "walk", t = "night", a = 61, b = 64 } },
+  [276] = { { p = 12, how = "walk", t = "day", a = 16, b = 19 } },
+  [277] = { { p = 84, how = "walk", a = 58, b = 61 } },
+  [278] = { { p = 15, how = "surf", a = 40, b = 43 }, { p = 23, how = "walk", t = "day", a = 42, b = 45 }, { p = 104, how = "surf", a = 52, b = 55 } },
+  [279] = { { p = 23, how = "surf", a = 44, b = 47 }, { p = 103, how = "surf", a = 44, b = 47 }, { p = 104, how = "surf", a = 44, b = 58 }, { p = 105, how = "surf", a = 44, b = 47 } },
+  [280] = { { p = 32, how = "walk", t = "day", a = 32, b = 35 }, { p = 33, how = "walk", t = "day", a = 32, b = 35 }, { p = 34, how = "walk", t = "day", a = 32, b = 35 }, { p = 35, how = "walk", t = "day", a = 32, b = 35 } },
+  [281] = { { p = 80, how = "walk", t = "day", a = 64, b = 67 }, { p = 81, how = "walk", t = "day", a = 64, b = 67 } },
+  [282] = { { p = 46, how = "walk", a = 70, b = 73 } },
+  [283] = { { p = 29, how = "walk", t = "day", a = 20, b = 23 } },
+  [284] = { { p = 83, how = "walk", t = "day", a = 52, b = 55 } },
+  [285] = { { p = 96, how = "walk", t = "day", a = 27, b = 30 }, { p = 72, how = "walk", t = "day", a = 50, b = 53 } },
+  [286] = { { p = 45, how = "walk", t = "day", a = 60, b = 63 } },
+  [287] = { { p = 80, how = "walk", t = "day", a = 62, b = 65 }, { p = 81, how = "walk", t = "day", a = 62, b = 65 } },
+  [288] = { { p = 25, how = "walk", t = "day", a = 36, b = 39 }, { p = 26, how = "walk", t = "day", a = 36, b = 39 }, { p = 27, how = "walk", t = "day", a = 36, b = 39 }, { p = 28, how = "walk", t = "day", a = 36, b = 39 } },
+  [289] = { { p = 47, how = "walk", t = "day", a = 58, b = 62 } },
+  [290] = { { p = 96, how = "walk", t = "day", a = 24, b = 27 }, { p = 98, how = "walk", t = "day", a = 29, b = 32 }, { p = 72, how = "walk", t = "night", a = 50, b = 53 } },
+  [291] = { { p = 45, how = "walk", t = "night", a = 60, b = 63 } },
+  [294] = { { p = 36, how = "walk", a = 33, b = 36 }, { p = 37, how = "walk", a = 33, b = 36 }, { p = 38, how = "walk", a = 33, b = 36 }, { p = 100, how = "walk", a = 38, b = 41 }, { p = 19, how = "walk", a = 40, b = 43 }, { p = 20, how = "walk", a = 40, b = 43 } },
+  [295] = { { p = 47, how = "walk", t = "night", a = 57, b = 60 } },
+  [297] = { { p = 79, how = "walk", a = 68, b = 71 } },
+  [299] = { { p = 31, how = "walk", a = 28, b = 31 }, { p = 12, how = "walk", a = 34, b = 37 }, { p = 14, how = "walk", a = 35, b = 38 }, { p = 50, how = "walk", a = 45, b = 47 }, { p = 51, how = "walk", a = 45, b = 47 }, { p = 53, how = "walk", a = 46, b = 48 }, { p = 52, how = "walk", a = 47, b = 49 } },
+  [300] = { { p = 71, how = "walk", t = "day", a = 50, b = 53 } },
+  [301] = { { p = 48, how = "walk", t = "day", a = 60, b = 63 } },
+  [302] = { { p = 39, how = "walk", a = 30, b = 33 }, { p = 9, how = "walk", a = 35, b = 38 }, { p = 40, how = "walk", a = 40, b = 43 }, { p = 52, how = "walk", a = 47, b = 49 }, { p = 53, how = "walk", a = 47, b = 49 }, { p = 55, how = "walk", a = 49, b = 51 } },
+  [303] = { { p = 8, how = "walk", a = 36, b = 39 }, { p = 9, how = "walk", a = 36, b = 39 }, { p = 40, how = "walk", a = 40, b = 43 } },
+  [304] = { { p = 39, how = "walk", a = 30, b = 33 }, { p = 98, how = "walk", t = "day", a = 30, b = 33 }, { p = 9, how = "walk", a = 34, b = 37 } },
+  [305] = { { p = 101, how = "walk", a = 29, b = 32 }, { p = 98, how = "walk", t = "night", a = 32, b = 33 }, { p = 9, how = "walk", a = 36, b = 38 }, { p = 13, how = "walk", a = 36, b = 39 }, { p = 40, how = "walk", a = 42, b = 45 }, { p = 50, how = "walk", a = 45, b = 47 }, { p = 51, how = "walk", a = 45, b = 47 }, { p = 53, how = "walk", a = 46, b = 49 }, { p = 52, how = "walk", a = 47, b = 49 }, { p = 54, how = "walk", a = 48, b = 50 }, { p = 125, how = "walk", a = 50, b = 53 }, { p = 124, how = "walk", a = 53, b = 55 } },
+  [308] = { { p = 79, how = "walk", a = 68, b = 71 } },
+  [309] = { { p = 13, how = "walk", t = "day", a = 30, b = 33 }, { p = 99, how = "walk", t = "day", a = 30, b = 33 }, { p = 106, how = "walk", a = 42, b = 45 } },
+  [310] = { { p = 100, how = "walk", t = "day", a = 39, b = 42 }, { p = 106, how = "once", a = 48, b = 48 } },
+  [312] = { { p = 24, how = "walk", t = "day", a = 38, b = 41 } },
+  [313] = { { p = 83, how = "walk", t = "night", a = 50, b = 53 } },
+  [314] = { { p = 83, how = "walk", t = "night", a = 50, b = 53 } },
+  [315] = { { p = 98, how = "surf", a = 28, b = 31 } },
+  [316] = { { p = 41, how = "walk", a = 28, b = 31 } },
+  [317] = { { p = 19, how = "walk", a = 40, b = 43 }, { p = 20, how = "walk", a = 40, b = 43 } },
+  [318] = { { p = 23, how = "surf", a = 42, b = 45 }, { p = 103, how = "surf", a = 42, b = 45 }, { p = 104, how = "surf", a = 42, b = 45 }, { p = 105, how = "surf", a = 42, b = 45 }, { p = 114, how = "dive", a = 46, b = 49 }, { p = 148, how = "dive", a = 46, b = 49 } },
+  [319] = { { p = 148, how = "dive", a = 47, b = 49 }, { p = 111, how = "dive", a = 48, b = 50 }, { p = 115, how = "dive", a = 49, b = 52 }, { p = 65, how = "fish", a = 54, b = 57 }, { p = 157, how = "surf", a = 60, b = 63 } },
+  [320] = { { p = 23, how = "surf", a = 42, b = 45 }, { p = 103, how = "surf", a = 42, b = 45 }, { p = 104, how = "surf", a = 42, b = 45 }, { p = 105, how = "surf", a = 42, b = 45 }, { p = 148, how = "dive", a = 45, b = 47 }, { p = 114, how = "dive", a = 46, b = 49 } },
+  [321] = { { p = 157, how = "surf", a = 61, b = 64 } },
+  [322] = { { p = 1, how = "walk", a = 31, b = 33 }, { p = 98, how = "walk", t = "day", a = 32, b = 35 }, { p = 82, how = "walk", t = "day", a = 52, b = 55 } },
+  [323] = { { p = 4, how = "walk", a = 50, b = 54 }, { p = 57, how = "walk", a = 58, b = 61 }, { p = 58, how = "walk", a = 58, b = 61 }, { p = 59, how = "walk", a = 58, b = 61 }, { p = 60, how = "walk", a = 58, b = 61 } },
+  [324] = { { p = 154, how = "walk", t = "day", a = 25, b = 28 }, { p = 149, how = "walk", a = 30, b = 33 }, { p = 2, how = "walk", a = 33, b = 35 }, { p = 98, how = "walk", t = "day", a = 33, b = 35 }, { p = 3, how = "walk", a = 35, b = 37 }, { p = 151, how = "walk", t = "day", a = 40, b = 43 }, { p = 82, how = "walk", t = "day", a = 52, b = 55 }, { p = 57, how = "walk", a = 56, b = 59 }, { p = 58, how = "walk", a = 56, b = 59 }, { p = 59, how = "walk", a = 56, b = 59 }, { p = 60, how = "walk", a = 56, b = 59 } },
+  [325] = { { p = 93, how = "walk", a = 22, b = 25 }, { p = 94, how = "walk", a = 22, b = 25 } },
+  [326] = { { p = 24, how = "walk", t = "day", a = 40, b = 43 }, { p = 73, how = "walk", t = "day", a = 60, b = 63 } },
+  [327] = { { p = 93, how = "walk", t = "day", a = 22, b = 25 }, { p = 95, how = "walk", t = "day", a = 22, b = 25 } },
+  [328] = { { p = 12, how = "walk", a = 16, b = 36 }, { p = 13, how = "walk", t = "day", a = 34, b = 37 }, { p = 109, how = "walk", a = 42, b = 45 }, { p = 110, how = "walk", a = 42, b = 45 } },
+  [329] = { { p = 12, how = "walk", a = 36, b = 38 }, { p = 13, how = "walk", t = "day", a = 37, b = 39 }, { p = 109, how = "walk", a = 43, b = 46 }, { p = 110, how = "walk", a = 43, b = 46 }, { p = 107, how = "walk", a = 44, b = 46 }, { p = 88, how = "walk", t = "day", a = 68, b = 71 }, { p = 89, how = "walk", t = "day", a = 68, b = 71 } },
+  [330] = { { p = 6, how = "static", a = 45, b = 45 }, { p = 88, how = "walk", t = "day", a = 70, b = 73 }, { p = 89, how = "walk", t = "day", a = 70, b = 73 } },
+  [331] = { { p = 90, how = "walk", t = "day", a = 20, b = 23 }, { p = 91, how = "walk", t = "day", a = 20, b = 23 }, { p = 92, how = "walk", t = "day", a = 20, b = 23 }, { p = 12, how = "walk", t = "day", a = 33, b = 36 }, { p = 109, how = "walk", a = 42, b = 45 }, { p = 110, how = "walk", a = 42, b = 45 } },
+  [332] = { { p = 12, how = "walk", t = "night", a = 35, b = 38 }, { p = 13, how = "walk", t = "night", a = 35, b = 38 }, { p = 151, how = "walk", t = "day", a = 41, b = 44 }, { p = 56, how = "walk", a = 44, b = 46 }, { p = 85, how = "walk", t = "night", a = 60, b = 63 }, { p = 86, how = "walk", t = "night", a = 60, b = 63 }, { p = 87, how = "walk", t = "night", a = 60, b = 63 }, { p = 88, how = "walk", t = "night", a = 68, b = 71 }, { p = 89, how = "walk", t = "night", a = 68, b = 71 } },
+  [334] = { { p = 7, how = "walk", a = 38, b = 39 }, { p = 73, how = "walk", t = "day", a = 60, b = 63 } },
+  [335] = { { p = 84, how = "walk", a = 56, b = 59 } },
+  [336] = { { p = 85, how = "walk", t = "day", a = 58, b = 61 }, { p = 86, how = "walk", t = "day", a = 58, b = 61 }, { p = 87, how = "walk", t = "day", a = 58, b = 61 } },
+  [337] = { { p = 7, how = "walk", a = 35, b = 38 }, { p = 53, how = "walk", a = 47, b = 49 }, { p = 52, how = "walk", a = 48, b = 49 }, { p = 76, how = "walk", t = "night", a = 60, b = 63 }, { p = 77, how = "walk", t = "night", a = 60, b = 63 }, { p = 78, how = "walk", t = "night", a = 60, b = 63 } },
+  [338] = { { p = 7, how = "walk", a = 35, b = 38 }, { p = 55, how = "walk", a = 50, b = 51 }, { p = 76, how = "walk", t = "day", a = 60, b = 63 }, { p = 77, how = "walk", t = "day", a = 60, b = 63 }, { p = 78, how = "walk", t = "day", a = 60, b = 63 } },
+  [339] = { { p = 90, how = "surf", a = 20, b = 23 }, { p = 29, how = "fish", a = 21, b = 24 }, { p = 96, how = "surf", a = 27, b = 30 }, { p = 97, how = "fish", a = 28, b = 31 }, { p = 116, how = "dive", a = 40, b = 43 }, { p = 83, how = "surf", a = 51, b = 54 } },
+  [340] = { { p = 96, how = "surf", a = 29, b = 30 }, { p = 54, how = "surf", a = 48, b = 50 } },
+  [341] = { { p = 96, how = "surf", a = 27, b = 30 }, { p = 41, how = "fish", a = 28, b = 31 }, { p = 23, how = "walk", a = 45, b = 48 } },
+  [342] = { { p = 83, how = "walk", t = "day", a = 52, b = 55 } },
+  [343] = { { p = 90, how = "walk", a = 20, b = 23 }, { p = 93, how = "walk", a = 22, b = 25 }, { p = 94, how = "walk", a = 22, b = 25 }, { p = 121, how = "walk", a = 26, b = 28 }, { p = 122, how = "walk", a = 26, b = 28 }, { p = 123, how = "walk", a = 26, b = 28 }, { p = 118, how = "walk", a = 28, b = 30 }, { p = 119, how = "walk", a = 28, b = 30 }, { p = 120, how = "walk", a = 28, b = 30 }, { p = 32, how = "walk", t = "day", a = 32, b = 35 }, { p = 33, how = "walk", t = "day", a = 32, b = 35 }, { p = 34, how = "walk", t = "day", a = 32, b = 35 }, { p = 35, how = "walk", t = "day", a = 32, b = 35 }, { p = 12, how = "walk", a = 34, b = 37 }, { p = 13, how = "walk", a = 34, b = 37 }, { p = 14, how = "walk", a = 35, b = 38 }, { p = 107, how = "walk", a = 43, b = 46 }, { p = 109, how = "walk", a = 43, b = 46 }, { p = 110, how = "walk", a = 43, b = 46 } },
+  [344] = { { p = 12, how = "walk", t = "night", a = 38, b = 39 }, { p = 13, how = "walk", t = "night", a = 38, b = 40 }, { p = 14, how = "walk", a = 38, b = 40 }, { p = 107, how = "walk", a = 45, b = 47 }, { p = 76, how = "walk", t = "day", a = 62, b = 65 }, { p = 77, how = "walk", t = "day", a = 62, b = 65 }, { p = 78, how = "walk", t = "day", a = 62, b = 65 } },
+  [349] = { { p = 97, how = "fish", a = 29, b = 32 } },
+  [350] = { { p = 8, how = "static", a = 45, b = 45 }, { p = 65, how = "surf", a = 59, b = 62 } },
+  [351] = { { p = 83, how = "walk", t = "day", a = 51, b = 54 } },
+  [352] = { { p = 10, how = "static", a = 42, b = 42 }, { p = 80, how = "walk", t = "day", a = 62, b = 65 }, { p = 81, how = "walk", t = "day", a = 62, b = 65 } },
+  [353] = { { p = 42, how = "walk", t = "night", a = 24, b = 27 }, { p = 10, how = "walk", a = 34, b = 37 }, { p = 11, how = "walk", a = 34, b = 37 } },
+  [354] = { { p = 10, how = "walk", a = 37, b = 39 }, { p = 11, how = "walk", a = 37, b = 39 }, { p = 68, how = "walk", a = 62, b = 65 }, { p = 69, how = "walk", a = 62, b = 65 }, { p = 70, how = "walk", a = 62, b = 65 }, { p = 66, how = "walk", a = 68, b = 71 }, { p = 67, how = "walk", a = 68, b = 71 }, { p = 88, how = "walk", t = "night", a = 68, b = 71 }, { p = 89, how = "walk", t = "night", a = 68, b = 71 } },
+  [355] = { { p = 42, how = "walk", t = "night", a = 24, b = 27 }, { p = 10, how = "walk", a = 34, b = 37 }, { p = 11, how = "walk", a = 34, b = 37 } },
+  [356] = { { p = 68, how = "walk", a = 62, b = 65 }, { p = 69, how = "walk", a = 62, b = 65 }, { p = 70, how = "walk", a = 62, b = 65 }, { p = 66, how = "walk", a = 68, b = 71 }, { p = 67, how = "walk", a = 68, b = 71 } },
+  [357] = { { p = 73, how = "walk", t = "day", a = 58, b = 61 } },
+  [358] = { { p = 53, how = "walk", a = 47, b = 49 } },
+  [359] = { { p = 125, how = "walk", a = 52, b = 54 }, { p = 84, how = "walk", t = "night", a = 57, b = 60 } },
+  [361] = { { p = 16, how = "walk", a = 38, b = 41 }, { p = 17, how = "walk", a = 38, b = 41 }, { p = 18, how = "walk", a = 38, b = 41 }, { p = 125, how = "walk", a = 48, b = 53 }, { p = 124, how = "walk", a = 51, b = 54 } },
+  [362] = { { p = 125, how = "walk", t = "night", a = 53, b = 55 }, { p = 126, how = "walk", a = 54, b = 57 }, { p = 74, how = "walk", a = 64, b = 67 }, { p = 75, how = "walk", a = 64, b = 67 } },
+  [363] = { { p = 23, how = "walk", a = 45, b = 48 }, { p = 125, how = "walk", a = 49, b = 52 }, { p = 65, how = "walk", t = "day", a = 52, b = 55 } },
+  [364] = { { p = 125, how = "walk", a = 51, b = 54 }, { p = 126, how = "walk", a = 54, b = 57 } },
+  [365] = { { p = 48, how = "surf", a = 62, b = 66 } },
+  [366] = { { p = 148, how = "dive", a = 43, b = 46 }, { p = 113, how = "dive", a = 45, b = 48 }, { p = 63, how = "dive", a = 56, b = 59 }, { p = 64, how = "dive", a = 56, b = 59 } },
+  [367] = { { p = 148, how = "dive", a = 45, b = 47 }, { p = 117, how = "dive", a = 47, b = 50 }, { p = 113, how = "static", a = 52, b = 52 }, { p = 63, how = "dive", a = 59, b = 62 }, { p = 64, how = "dive", a = 59, b = 62 } },
+  [368] = { { p = 148, how = "dive", a = 45, b = 47 }, { p = 117, how = "dive", a = 47, b = 50 }, { p = 63, how = "dive", a = 59, b = 62 }, { p = 64, how = "dive", a = 59, b = 62 } },
+  [369] = { { p = 8, how = "walk", a = 37, b = 39 }, { p = 8, how = "surf", a = 37, b = 39 }, { p = 148, how = "dive", a = 46, b = 51 }, { p = 115, how = "dive", a = 50, b = 53 }, { p = 63, how = "dive", a = 57, b = 60 }, { p = 64, how = "dive", a = 57, b = 60 }, { p = 156, how = "dive", a = 62, b = 65 } },
+  [370] = { { p = 103, how = "fish", a = 42, b = 45 }, { p = 148, how = "dive", a = 42, b = 45 }, { p = 112, how = "dive", a = 43, b = 46 } },
+  [372] = { { p = 46, how = "walk", a = 68, b = 71 } },
+  [373] = { { p = 46, how = "walk", a = 72, b = 75 } },
+  [375] = { { p = 46, how = "walk", a = 68, b = 71 } },
  },
  shadow = {
   [3] = { { who = "SHADOW RAID boss - use a RAID BEACON (after the credits)", lv = 62 } },
   [6] = { { who = "SHADOW RAID boss - use a RAID BEACON (after the credits)", lv = 62 } },
   [9] = { { who = "SHADOW RAID boss - use a RAID BEACON (after the credits)", lv = 62 } },
-  [15] = { { who = "held by TRACKER HOLM", lv = 66, ps = { 224 } } },
-  [18] = { { who = "held by SKY SCOUT VEY", lv = 62, ps = { 216 } } },
-  [22] = { { who = "held by SNAGEM BOSS GRIT", lv = 42, ps = { 147 } } },
-  [24] = { { who = "held by SNAGEM SMUGGLER", lv = 44, ps = { 145 } } },
-  [28] = { { who = "held by DISTILLER ORSK", lv = 61, ps = { 174 } } },
-  [34] = { { who = "held by TRACKER RHET", lv = 43, ps = { 240 } } },
-  [35] = { { who = "held by LIEUTENANT SOLENNE", lv = 61, ps = { 70 } } },
-  [36] = { { who = "held by CREWMAN TALLIS", lv = 62, ps = { 71 } } },
-  [38] = { { who = "held by LIEUTENANT ASHE", lv = 62, ps = { 204 } } },
-  [42] = { { who = "held by DISTILLER KESTE", lv = 63, ps = { 177 } } },
-  [45] = { { who = "held by TRACKER SAPLA", lv = 65, ps = { 224 } } },
-  [47] = { { who = "held by CELL BOSS HOLLE", lv = 55, ps = { 188 } } },
-  [51] = { { who = "held by DRILL HAND BRIX", lv = 58, ps = { 50 } } },
-  [53] = { { who = "held by WORKS HAND IVO", lv = 60, ps = { 173 } } },
-  [57] = { { who = "held by CUTTER RANE", lv = 45, ps = { 103 } } },
-  [59] = { { who = "held by CORE TECH CORVIN", lv = 67, ps = { 180 } } },
-  [65] = { { who = "held by REMNANT DELVER KESS", lv = 72, ps = { 234 } } },
-  [66] = { { who = "held by RUNNER PIK", lv = 46, ps = { 246 } } },
-  [67] = { { who = "held by HAND BURL", lv = 56, ps = { 205 } } },
-  [68] = { { who = "held by CIPHER OFFICER VESK", lv = 47, ps = { 213 } } },
-  [73] = { { who = "held by BOOM WARDEN GRISK", lv = 60, ps = { 158 } } },
-  [74] = { { who = "held by MINE GUARDS TANNER & OSK", lv = 47, ps = { 44 } } },
-  [75] = { { who = "held by WINCHMAN DRAY", lv = 60, ps = { 208 } } },
-  [76] = { { who = "held by ADMIN HARROW", lv = 64, ps = { 175 } } },
-  [78] = { { who = "held by DRILL BOSS CARRAN", lv = 60, ps = { 51 } } },
-  [81] = { { who = "held by PEON SLUICE", lv = 30, ps = { 138 } } },
-  [82] = { { who = "held by MAGNET TECH IONE", lv = 64, ps = { 210 } } },
-  [83] = { { who = "held by CREW SPOTTER PIP", lv = 62, ps = { 221 } } },
-  [84] = { { who = "held by CIPHER PEON", lv = 27, ps = { 136 } } },
-  [85] = { { who = "held by CREWMAN DASK", lv = 63, ps = { 66 } } },
-  [87] = { { who = "held by DIGGER DRIFT", lv = 63, ps = { 225 } } },
-  [88] = { { who = "held by PEON SLUICE", lv = 29, ps = { 137 } } },
-  [91] = { { who = "held by DIGGER SHALE", lv = 64, ps = { 226 } } },
-  [93] = { { who = "held by DISTILLER BRAM", lv = 64, ps = { 177 } } },
-  [94] = { { who = "held by BINDER OSK", lv = 74, ps = { 235 } } },
-  [95] = { { who = "held by BRASK", lv = 34, ps = { 140 } } },
-  [96] = { { who = "held by SCIENTIST VELL", lv = 50, ps = { 48 } } },
-  [97] = { { who = "roams the wild", t = "night", lv = 38, ps = { 86, 91, 6, 94, 95 } } },
-  [99] = { { who = "held by DECKHAND ROOK", lv = 36, ps = { 230 } } },
-  [100] = { { who = "held by SIGNALS TECH", lv = 41, ps = { 144 } } },
-  [101] = { { who = "held by CREWWOMAN BRISA", lv = 63, ps = { 191 } } },
-  [105] = { { who = "held by LIEUTENANT PYRA", lv = 58, ps = { 52 } } },
-  [107] = { { who = "held by FOREMAN DRAYCE", lv = 59, ps = { 207 } } },
-  [109] = { { who = "held by PEON SLUICE", lv = 29, ps = { 138 } } },
-  [110] = { { who = "held by WARDEN SLATE", lv = 57, ps = { 206 } } },
-  [111] = { { who = "held by DIGGER BRACK", lv = 64, ps = { 243 } } },
-  [112] = { { who = "held by SLAG HAND OREN", lv = 58, ps = { 53 } } },
-  [114] = { { who = "held by TRACKER RUSH", lv = 64, ps = { 223 } } },
-  [115] = { { who = "held by FOREMAN DRAYCE", lv = 60, ps = { 207 } } },
-  [117] = { { who = "held by RUNNER TAPP", lv = 62, ps = { 158 } } },
-  [121] = { { who = "held by SIGNALS HAND KADE", lv = 60, ps = { 78 } } },
-  [122] = { { who = "held by SIGNALS HAND DOV", lv = 60, ps = { 79 } } },
-  [123] = { { who = "held by CELL BOSS RUSK", lv = 54, ps = { 187 } } },
-  [124] = { { who = "held by DOSING TECH MERRIT", lv = 63, ps = { 176 } } },
-  [125] = { { who = "held by SCOUT NIX", lv = 35, ps = { 229 } } },
-  [126] = { { who = "held by LOOKOUT CINDRA", lv = 58, ps = { 196 } } },
-  [127] = { { who = "held by CIPHER PEON LOCK", lv = 31, ps = { 146 } } },
-  [128] = { { who = "held by HUNTER KAYA", lv = 72, ps = { 242 } } },
-  [130] = { { who = "held by LOOKOUT CRADDOCK", lv = 64, ps = { 158 } } },
-  [133] = { { who = "caged at the Fernbrake enemy camp - free it", lv = 38, ps = { 245 } } },
-  [136] = { { who = "held by DROVER COLE", lv = 58, ps = { 237 } } },
-  [137] = { { who = "held by SIGNALS TECH", lv = 42, ps = { 144 } } },
-  [139] = { { who = "held by DIGGER SCREE", lv = 64, ps = { 228 } } },
-  [140] = { { who = "held by PUMP TECH SALL", lv = 49, ps = { 47 } } },
-  [141] = { { who = "held by DIGGER TALUS", lv = 63, ps = { 227 } } },
-  [142] = { { who = "held by DIRECTOR THANE", lv = 70, ps = { 181 } } },
-  [143] = { { who = "held by TRAPPER CHIEF ODRIC", lv = 74, ps = { 242 } } },
-  [144] = { { who = "held by ADMIN HALVARD", lv = 44, ps = { 143 } } },
-  [145] = { { who = "held by STORM LEAD LIESEL", lv = 46, ps = { 144 } } },
-  [146] = { { who = "held by SMUGGLER BOSS KILNER", lv = 48, ps = { 145 } } },
-  [147] = { { who = "held by CELL BOSS VOSS", lv = 55, ps = { 148 } } },
-  [148] = { { who = "held by FIRST MATE BRANDT", lv = 66, ps = { 219 } } },
-  [149] = { { who = "held by POACHER GRAFF", lv = 73, ps = { 239 } } },
-  [150] = { { who = "held by CAPTAIN VANE", lv = 46, ps = { 172 } } },
-  [151] = { { who = "held by THE COLLECTOR", lv = 41, ps = { 171 } } },
-  [157] = { { who = "held by SENTRY KELD", lv = 66, ps = { 244 } } },
-  [163] = { { who = "held by SIGNALS HAND LORN", lv = 62, ps = { 165 } } },
-  [169] = { { who = "held by LIEUTENANT HESTA", lv = 65, ps = { 217 } } },
-  [170] = { { who = "held by PUMP TECH ODA", lv = 49, ps = { 47 } } },
-  [171] = { { who = "held by TECH BRANN", lv = 68, ps = { 203 } } },
-  [178] = { { who = "held by REMNANT DELVER ISKAR", lv = 63, ps = { 182 } } },
-  [179] = { { who = "held by SIGNALS TECH HOLT", lv = 38, ps = { 88 } } },
-  [181] = { { who = "held by VESK", lv = 38, ps = { 232 } } },
-  [182] = { { who = "held by COLLECTOR VESNA", lv = 62, ps = { 238 } } },
-  [189] = { { who = "held by CREW RAIDER RENK", lv = 63, ps = { 221 } } },
-  [196] = { { who = "held by PSYCHIC CELA", lv = 44, ps = { 241 } } },
-  [202] = { { who = "held by REMNANT DELVER BRENN", lv = 64, ps = { 183 } } },
-  [203] = { { who = "held by ADMIN HARROW", lv = 64, ps = { 175 } } },
-  [208] = { { who = "held by VOID HAND PIKE", lv = 65, ps = { 194 } } },
-  [212] = { { who = "held by BRASK", lv = 58, ps = { 151 } } },
-  [219] = { { who = "held by LIEUTENANT VARGA", lv = 56, ps = { 154 } } },
-  [222] = { { who = "held by SKY SCOUT HARL", lv = 60, ps = { 214 } } },
-  [224] = { { who = "held by DISTILLER WENNA", lv = 61, ps = { 174 } } },
-  [228] = { { who = "held by CIPHER PEON DACE", lv = 24, ps = { 135 } } },
-  [230] = { { who = "held by SALVAGER DREDGE", lv = 64, ps = { 233 } } },
-  [231] = { { who = "held by SURVEYOR HOLT", lv = 45, ps = { 49 } } },
-  [232] = { { who = "held by DIGGER PIKE", lv = 57, ps = { 152 } } },
-  [233] = { { who = "held by SIGNALS TECH NOLL", lv = 62, ps = { 165 } } },
-  [239] = { { who = "held by SIGNALS OFFICER SABLE", lv = 41, ps = { 179 } } },
+  [15] = { { who = "held by TRACKER HOLM", lv = 66, ps = { 247 } } },
+  [18] = { { who = "held by SKY SCOUT VEY", lv = 62, ps = { 239 } } },
+  [22] = { { who = "held by SNAGEM BOSS GRIT", lv = 42, ps = { 170 } } },
+  [24] = { { who = "held by SNAGEM SMUGGLER", lv = 44, ps = { 168 } } },
+  [28] = { { who = "held by DISTILLER ORSK", lv = 61, ps = { 197 } } },
+  [34] = { { who = "held by TRACKER RHET", lv = 43, ps = { 263 } } },
+  [35] = { { who = "held by LIEUTENANT SOLENNE", lv = 61, ps = { 77 } } },
+  [36] = { { who = "held by CREWMAN TALLIS", lv = 62, ps = { 78 } } },
+  [38] = { { who = "held by LIEUTENANT ASHE", lv = 62, ps = { 227 } } },
+  [42] = { { who = "held by DISTILLER KESTE", lv = 63, ps = { 200 } } },
+  [45] = { { who = "held by TRACKER SAPLA", lv = 65, ps = { 247 } } },
+  [47] = { { who = "held by CELL BOSS HOLLE", lv = 55, ps = { 211 } } },
+  [51] = { { who = "held by DRILL HAND BRIX", lv = 58, ps = { 57 } } },
+  [53] = { { who = "held by WORKS HAND IVO", lv = 60, ps = { 196 } } },
+  [57] = { { who = "held by CUTTER RANE", lv = 45, ps = { 110 } } },
+  [59] = { { who = "held by CORE TECH CORVIN", lv = 67, ps = { 203 } } },
+  [65] = { { who = "held by REMNANT DELVER KESS", lv = 72, ps = { 257 } } },
+  [66] = { { who = "held by RUNNER PIK", lv = 46, ps = { 269 } } },
+  [67] = { { who = "held by HAND BURL", lv = 56, ps = { 228 } } },
+  [68] = { { who = "held by CIPHER OFFICER VESK", lv = 47, ps = { 236 } } },
+  [73] = { { who = "held by BOOM WARDEN GRISK", lv = 60, ps = { 181 } } },
+  [74] = { { who = "held by MINE GUARDS TANNER & OSK", lv = 47, ps = { 51 } } },
+  [75] = { { who = "held by WINCHMAN DRAY", lv = 60, ps = { 231 } } },
+  [76] = { { who = "held by ADMIN HARROW", lv = 64, ps = { 198 } } },
+  [78] = { { who = "held by DRILL BOSS CARRAN", lv = 60, ps = { 58 } } },
+  [81] = { { who = "held by PEON SLUICE", lv = 30, ps = { 161 } } },
+  [82] = { { who = "held by MAGNET TECH IONE", lv = 64, ps = { 233 } } },
+  [83] = { { who = "held by CREW SPOTTER PIP", lv = 62, ps = { 244 } } },
+  [84] = { { who = "held by CIPHER PEON", lv = 27, ps = { 159 } } },
+  [85] = { { who = "held by CREWMAN DASK", lv = 63, ps = { 73 } } },
+  [87] = { { who = "held by DIGGER DRIFT", lv = 63, ps = { 248 } } },
+  [88] = { { who = "held by PEON SLUICE", lv = 29, ps = { 160 } } },
+  [91] = { { who = "held by DIGGER SHALE", lv = 64, ps = { 249 } } },
+  [93] = { { who = "held by DISTILLER BRAM", lv = 64, ps = { 200 } } },
+  [94] = { { who = "held by BINDER OSK", lv = 74, ps = { 258 } } },
+  [95] = { { who = "held by BRASK", lv = 34, ps = { 163 } } },
+  [96] = { { who = "held by SCIENTIST VELL", lv = 50, ps = { 55 } } },
+  [97] = { { who = "roams the wild", t = "night", lv = 38, ps = { 93, 98, 13, 101, 102 } } },
+  [99] = { { who = "held by DECKHAND ROOK", lv = 36, ps = { 253 } } },
+  [100] = { { who = "held by SIGNALS TECH", lv = 41, ps = { 167 } } },
+  [101] = { { who = "held by CREWWOMAN BRISA", lv = 63, ps = { 214 } } },
+  [105] = { { who = "held by LIEUTENANT PYRA", lv = 58, ps = { 59 } } },
+  [107] = { { who = "held by FOREMAN DRAYCE", lv = 59, ps = { 230 } } },
+  [109] = { { who = "held by PEON SLUICE", lv = 29, ps = { 161 } } },
+  [110] = { { who = "held by WARDEN SLATE", lv = 57, ps = { 229 } } },
+  [111] = { { who = "held by DIGGER BRACK", lv = 64, ps = { 266 } } },
+  [112] = { { who = "held by SLAG HAND OREN", lv = 58, ps = { 60 } } },
+  [114] = { { who = "held by TRACKER RUSH", lv = 64, ps = { 246 } } },
+  [115] = { { who = "held by FOREMAN DRAYCE", lv = 60, ps = { 230 } } },
+  [117] = { { who = "held by RUNNER TAPP", lv = 62, ps = { 181 } } },
+  [121] = { { who = "held by SIGNALS HAND KADE", lv = 60, ps = { 85 } } },
+  [122] = { { who = "held by SIGNALS HAND DOV", lv = 60, ps = { 86 } } },
+  [123] = { { who = "held by CELL BOSS RUSK", lv = 54, ps = { 210 } } },
+  [124] = { { who = "held by DOSING TECH MERRIT", lv = 63, ps = { 199 } } },
+  [125] = { { who = "held by SCOUT NIX", lv = 35, ps = { 252 } } },
+  [126] = { { who = "held by LOOKOUT CINDRA", lv = 58, ps = { 219 } } },
+  [127] = { { who = "held by CIPHER PEON LOCK", lv = 31, ps = { 169 } } },
+  [128] = { { who = "held by HUNTER KAYA", lv = 72, ps = { 265 } } },
+  [130] = { { who = "held by LOOKOUT CRADDOCK", lv = 64, ps = { 181 } } },
+  [133] = { { who = "caged at the Fernbrake enemy camp - free it", lv = 38, ps = { 268 } } },
+  [136] = { { who = "held by DROVER COLE", lv = 58, ps = { 260 } } },
+  [137] = { { who = "held by SIGNALS TECH", lv = 42, ps = { 167 } } },
+  [139] = { { who = "held by DIGGER SCREE", lv = 64, ps = { 251 } } },
+  [140] = { { who = "held by PUMP TECH SALL", lv = 49, ps = { 54 } } },
+  [141] = { { who = "held by DIGGER TALUS", lv = 63, ps = { 250 } } },
+  [142] = { { who = "held by DIRECTOR THANE", lv = 70, ps = { 204 } } },
+  [143] = { { who = "held by TRAPPER CHIEF ODRIC", lv = 74, ps = { 265 } } },
+  [144] = { { who = "held by ADMIN HALVARD", lv = 44, ps = { 166 } } },
+  [145] = { { who = "held by STORM LEAD LIESEL", lv = 46, ps = { 167 } } },
+  [146] = { { who = "held by SMUGGLER BOSS KILNER", lv = 48, ps = { 168 } } },
+  [147] = { { who = "held by CELL BOSS VOSS", lv = 55, ps = { 171 } } },
+  [148] = { { who = "held by FIRST MATE BRANDT", lv = 66, ps = { 242 } } },
+  [149] = { { who = "held by POACHER GRAFF", lv = 73, ps = { 262 } } },
+  [150] = { { who = "held by CAPTAIN VANE", lv = 46, ps = { 195 } } },
+  [151] = { { who = "held by THE COLLECTOR", lv = 41, ps = { 194 } } },
+  [157] = { { who = "held by SENTRY KELD", lv = 66, ps = { 267 } } },
+  [163] = { { who = "held by SIGNALS HAND LORN", lv = 62, ps = { 188 } } },
+  [169] = { { who = "held by LIEUTENANT HESTA", lv = 65, ps = { 240 } } },
+  [170] = { { who = "held by PUMP TECH ODA", lv = 49, ps = { 54 } } },
+  [171] = { { who = "held by TECH BRANN", lv = 68, ps = { 226 } } },
+  [178] = { { who = "held by REMNANT DELVER ISKAR", lv = 63, ps = { 205 } } },
+  [179] = { { who = "held by SIGNALS TECH HOLT", lv = 38, ps = { 95 } } },
+  [181] = { { who = "held by VESK", lv = 38, ps = { 255 } } },
+  [182] = { { who = "held by COLLECTOR VESNA", lv = 62, ps = { 261 } } },
+  [189] = { { who = "held by CREW RAIDER RENK", lv = 63, ps = { 244 } } },
+  [196] = { { who = "held by PSYCHIC CELA", lv = 44, ps = { 264 } } },
+  [199] = { { who = "held by REFINER-ADMIN CAIRN", lv = 52, ps = { 271 } } },
+  [202] = { { who = "held by REMNANT DELVER BRENN", lv = 64, ps = { 206 } } },
+  [203] = { { who = "held by ADMIN HARROW", lv = 64, ps = { 198 } } },
+  [208] = { { who = "held by VOID HAND PIKE", lv = 65, ps = { 217 } } },
+  [212] = { { who = "held by BRASK", lv = 58, ps = { 174 } } },
+  [219] = { { who = "held by LIEUTENANT VARGA", lv = 56, ps = { 177 } } },
+  [222] = { { who = "held by SKY SCOUT HARL", lv = 60, ps = { 237 } } },
+  [224] = { { who = "held by DISTILLER WENNA", lv = 61, ps = { 197 } } },
+  [228] = { { who = "held by CIPHER PEON DACE", lv = 24, ps = { 158 } } },
+  [230] = { { who = "held by SALVAGER DREDGE", lv = 64, ps = { 256 } } },
+  [231] = { { who = "held by SURVEYOR HOLT", lv = 45, ps = { 56 } } },
+  [232] = { { who = "held by DIGGER PIKE", lv = 57, ps = { 175 } } },
+  [233] = { { who = "held by SIGNALS TECH NOLL", lv = 62, ps = { 188 } } },
+  [239] = { { who = "held by SIGNALS OFFICER SABLE", lv = 41, ps = { 202 } } },
   [242] = { { who = "SHADOW RAID boss - use a RAID BEACON (after the credits)", lv = 64 } },
-  [246] = { { who = "held by RIGGER MOSS", lv = 55, ps = { 152 } } },
-  [247] = { { who = "held by FOREMAN GRAMM", lv = 51, ps = { 247 } } },
-  [249] = { { who = "held by CAPTAIN MORROW", lv = 70, ps = { 160 } } },
-  [250] = { { who = "held by CINDER", lv = 72, ps = { 168 } } },
-  [251] = { { who = "held by FENN", lv = 68, ps = { 167 } } },
-  [252] = { { who = "held by BROOD KEEPER ISKA", lv = 36, ps = { 169 } } },
-  [255] = { { who = "held by BROOD KEEPER DORNE", lv = 36, ps = { 169 } } },
-  [258] = { { who = "held by ADMIN THESSALY", lv = 38, ps = { 170 } } },
-  [262] = { { who = "held by ADMIN LISETTE", lv = 66, ps = { 178 } } },
-  [264] = { { who = "roams the wild", t = "day", lv = 34, ps = { 5, 83, 86, 89, 6 } } },
-  [275] = { { who = "held by DIRECTOR THANE", lv = 69, ps = { 181 } } },
-  [277] = { { who = "held by WORKS HAND PETRA", lv = 60, ps = { 173 } } },
-  [279] = { { who = "held by PILOT QUILLON", lv = 63, ps = { 215 } } },
-  [281] = { { who = "held by SCIENTIST AURIEN", lv = 48, ps = { 44 } } },
-  [282] = { { who = "held by ARCHIVIST VORN", lv = 76, ps = { 236 } } },
-  [284] = { { who = "held by SKY SCOUT LIRA", lv = 65, ps = { 218 } } },
-  [288] = { { who = "held by SCRAPKING JUDD", lv = 46, ps = { 100 } } },
-  [289] = { { who = "held by BRASK", lv = 38, ps = { 231 } } },
-  [290] = { { who = "held by HARVESTER LISK", lv = 47, ps = { 43 } } },
-  [291] = { { who = "held by CREW DIGGER NELL", lv = 64, ps = { 222 } } },
-  [297] = { { who = "held by PUMP HAND DREY", lv = 62, ps = { 175 } } },
-  [299] = { { who = "held by LIEUTENANT KORR", lv = 64, ps = { 211 } } },
-  [302] = { { who = "held by SIGNALWOMAN TESS", lv = 38, ps = { 185 } } },
-  [303] = { { who = "held by CIPHER OFFICER VESK", lv = 40, ps = { 186 } } },
-  [304] = { { who = "held by HAULER BRISCO", lv = 46, ps = { 43 } } },
-  [305] = { { who = "held by BRASK", lv = 63, ps = { 209 } } },
-  [306] = { { who = "held by DIRECTOR THANE", lv = 68, ps = { 181 } } },
-  [308] = { { who = "held by WARDEN OSSIAN", lv = 65, ps = { 178 } } },
-  [309] = { { who = "held by CIPHER PEON", lv = 32, ps = { 141 } } },
-  [310] = { { who = "held by LOADER GRUSK", lv = 44, ps = { 212 } } },
-  [317] = { { who = "held by LOADER DREW", lv = 36, ps = { 184 } } },
-  [319] = { { who = "held by DIVER CORVO", lv = 58, ps = { 156 } } },
-  [321] = { { who = "held by BOSUN KELLAN", lv = 60, ps = { 158 } } },
-  [322] = { { who = "held by GRAVEL", lv = 32, ps = { 139 } } },
-  [323] = { { who = "held by FUEL TECH RASK", lv = 64, ps = { 192 } } },
-  [324] = { { who = "held by LIEUTENANT BRISK", lv = 58, ps = { 153 } } },
-  [326] = { { who = "held by LT. HARKE", lv = 65, ps = { 193 } } },
-  [328] = { { who = "held by CIPHER PEON DACE", lv = 24, ps = { 135 } } },
-  [329] = { { who = "held by REFINER-ADMIN CAIRN", lv = 52, ps = { 248 } } },
-  [330] = { { who = "held by VOID HAND ROSK", lv = 67, ps = { 200 } } },
-  [332] = { { who = "held by DIRECTOR THANE", lv = 68, ps = { 181 } } },
-  [334] = { { who = "held by VOID HAND ISOLDE", lv = 66, ps = { 195 } } },
-  [335] = { { who = "held by ADMIN LISETTE", lv = 65, ps = { 178 } } },
-  [336] = { { who = "held by ADMIN LISETTE", lv = 65, ps = { 178 } } },
-  [337] = { { who = "held by LT. HARKE", lv = 65, ps = { 193 } } },
-  [338] = { { who = "held by LIEUTENANT SOREN", lv = 59, ps = { 50 } } },
-  [340] = { { who = "held by SKY SCOUT MIRREN", lv = 61, ps = { 214 } } },
-  [342] = { { who = "held by ADMIN LISETTE", lv = 66, ps = { 178 } } },
-  [343] = { { who = "held by GRAVEL", lv = 32, ps = { 139 } } },
-  [344] = { { who = "held by ADJUTANT CORVEN", lv = 67, ps = { 199 } } },
-  [345] = { { who = "held by HARVESTER DUNN", lv = 48, ps = { 46 } } },
-  [346] = { { who = "held by VOID HAND TOVE", lv = 67, ps = { 201 } } },
-  [347] = { { who = "held by CRYSTAL CUTTER MAEVE", lv = 49, ps = { 45 } } },
-  [348] = { { who = "held by SURVEYOR NELL", lv = 68, ps = { 202 } } },
-  [350] = { { who = "held by LIEUTENANT VASK", lv = 62, ps = { 156 } } },
-  [351] = { { who = "roams the wild", w = "in the weather zones, while the weather blows", lv = 42, ps = { 105, 86, 89, 91, 94 } } },
-  [352] = { { who = "held by ADMIN LISETTE", lv = 65, ps = { 178 } } },
-  [353] = { { who = "held by DRILL FOREMAN KORVO", lv = 49, ps = { 46 } } },
-  [354] = { { who = "held by ADMIN LISETTE", lv = 66, ps = { 178 } } },
-  [355] = { { who = "held by HARVESTER VOSKA", lv = 48, ps = { 44 } } },
-  [356] = { { who = "held by CORE TECH VALE", lv = 66, ps = { 180 } } },
-  [358] = { { who = "held by CREWMAN OTTO", lv = 63, ps = { 191 } } },
-  [361] = { { who = "held by WEATHER UNIT SCOUT RIME-7", lv = 40, ps = { 142 } } },
-  [362] = { { who = "held by VOID HAND VALE", lv = 66, ps = { 198 } } },
-  [364] = { { who = "held by RAIDER SKATE", lv = 56, ps = { 220 } } },
-  [365] = { { who = "held by ADJUTANT CORVEN", lv = 67, ps = { 199 } } },
-  [368] = { { who = "held by RAIDER GULLY", lv = 58, ps = { 158 } } },
-  [369] = { { who = "held by DIVER NERISE", lv = 59, ps = { 197 } } },
-  [371] = { { who = "held by CELL BOSS GARNET", lv = 55, ps = { 149 } } },
-  [372] = { { who = "held by SQUAD CLERK MOTT", lv = 56, ps = { 189 } } },
-  [374] = { { who = "held by CELL BOSS ESKER", lv = 55, ps = { 150 } } },
-  [375] = { { who = "held by DACE", lv = 57, ps = { 190 } } },
-  [376] = { { who = "held by REFINER-ADMIN CAIRN", lv = 54, ps = { 248 } } },
-  [377] = { { who = "held by CRAG", lv = 66, ps = { 162 } } },
-  [378] = { { who = "held by RIME", lv = 66, ps = { 163 } } },
-  [379] = { { who = "held by VOSSLER", lv = 68, ps = { 164 } } },
-  [380] = { { who = "held by POACHER HASK", lv = 64, ps = { 158 } } },
-  [381] = { { who = "held by POACHER RELL", lv = 64, ps = { 159 } } },
-  [382] = { { who = "held by CAPTAIN ONDRA", lv = 66, ps = { 157 } } },
-  [383] = { { who = "held by Dr. KESSIT", lv = 65, ps = { 155 } } },
-  [384] = { { who = "held by SKELL", lv = 72, ps = { 161 } } },
-  [385] = { { who = "held by VESK", lv = 66, ps = { 165 } } },
-  [386] = { { who = "held by MARRICK", lv = 70, ps = { 166 } } },
+  [246] = { { who = "held by RIGGER MOSS", lv = 55, ps = { 175 } } },
+  [247] = { { who = "held by FOREMAN GRAMM", lv = 51, ps = { 270 } } },
+  [249] = { { who = "held by CAPTAIN MORROW", lv = 70, ps = { 183 } } },
+  [250] = { { who = "held by CINDER", lv = 72, ps = { 191 } } },
+  [251] = { { who = "held by FENN", lv = 68, ps = { 190 } } },
+  [252] = { { who = "held by BROOD KEEPER ISKA", lv = 36, ps = { 192 } } },
+  [255] = { { who = "held by BROOD KEEPER DORNE", lv = 36, ps = { 192 } } },
+  [258] = { { who = "held by ADMIN THESSALY", lv = 38, ps = { 193 } } },
+  [262] = { { who = "held by ADMIN LISETTE", lv = 66, ps = { 201 } } },
+  [264] = { { who = "roams the wild", t = "day", lv = 34, ps = { 12, 90, 93, 96, 13 } } },
+  [275] = { { who = "held by DIRECTOR THANE", lv = 69, ps = { 204 } } },
+  [277] = { { who = "held by WORKS HAND PETRA", lv = 60, ps = { 196 } } },
+  [279] = { { who = "held by PILOT QUILLON", lv = 63, ps = { 238 } } },
+  [281] = { { who = "held by SCIENTIST AURIEN", lv = 48, ps = { 51 } } },
+  [282] = { { who = "held by ARCHIVIST VORN", lv = 76, ps = { 259 } } },
+  [284] = { { who = "held by SKY SCOUT LIRA", lv = 65, ps = { 241 } } },
+  [288] = { { who = "held by SCRAPKING JUDD", lv = 46, ps = { 107 } } },
+  [289] = { { who = "held by BRASK", lv = 38, ps = { 254 } } },
+  [290] = { { who = "held by HARVESTER LISK", lv = 47, ps = { 50 } } },
+  [291] = { { who = "held by CREW DIGGER NELL", lv = 64, ps = { 245 } } },
+  [295] = { { who = "held by MAJOR STATIC", lv = 34, ps = { 272 } } },
+  [297] = { { who = "held by PUMP HAND DREY", lv = 62, ps = { 198 } } },
+  [299] = { { who = "held by LIEUTENANT KORR", lv = 64, ps = { 234 } } },
+  [302] = { { who = "held by SIGNALWOMAN TESS", lv = 38, ps = { 208 } } },
+  [303] = { { who = "held by CIPHER OFFICER VESK", lv = 40, ps = { 209 } } },
+  [304] = { { who = "held by HAULER BRISCO", lv = 46, ps = { 50 } } },
+  [305] = { { who = "held by BRASK", lv = 63, ps = { 232 } } },
+  [306] = { { who = "held by DIRECTOR THANE", lv = 68, ps = { 204 } } },
+  [308] = { { who = "held by WARDEN OSSIAN", lv = 65, ps = { 201 } } },
+  [309] = { { who = "held by CIPHER PEON", lv = 32, ps = { 164 } } },
+  [310] = { { who = "held by LOADER GRUSK", lv = 44, ps = { 235 } } },
+  [317] = { { who = "held by LOADER DREW", lv = 36, ps = { 207 } } },
+  [319] = { { who = "held by DIVER CORVO", lv = 58, ps = { 179 } } },
+  [321] = { { who = "held by BOSUN KELLAN", lv = 60, ps = { 181 } } },
+  [322] = { { who = "held by GRAVEL", lv = 32, ps = { 162 } } },
+  [323] = { { who = "held by FUEL TECH RASK", lv = 64, ps = { 215 } } },
+  [324] = { { who = "held by LIEUTENANT BRISK", lv = 58, ps = { 176 } } },
+  [326] = { { who = "held by LT. HARKE", lv = 65, ps = { 216 } } },
+  [328] = { { who = "held by CIPHER PEON DACE", lv = 24, ps = { 158 } } },
+  [330] = { { who = "held by VOID HAND ROSK", lv = 67, ps = { 223 } } },
+  [332] = { { who = "held by DIRECTOR THANE", lv = 68, ps = { 204 } } },
+  [334] = { { who = "held by VOID HAND ISOLDE", lv = 66, ps = { 218 } } },
+  [335] = { { who = "held by ADMIN LISETTE", lv = 65, ps = { 201 } } },
+  [336] = { { who = "held by ADMIN LISETTE", lv = 65, ps = { 201 } } },
+  [337] = { { who = "held by LT. HARKE", lv = 65, ps = { 216 } } },
+  [338] = { { who = "held by LIEUTENANT SOREN", lv = 59, ps = { 57 } } },
+  [340] = { { who = "held by SKY SCOUT MIRREN", lv = 61, ps = { 237 } } },
+  [342] = { { who = "held by ADMIN LISETTE", lv = 66, ps = { 201 } } },
+  [343] = { { who = "held by GRAVEL", lv = 32, ps = { 162 } } },
+  [344] = { { who = "held by ADJUTANT CORVEN", lv = 67, ps = { 222 } } },
+  [345] = { { who = "held by HARVESTER DUNN", lv = 48, ps = { 53 } } },
+  [346] = { { who = "held by VOID HAND TOVE", lv = 67, ps = { 224 } } },
+  [347] = { { who = "held by CRYSTAL CUTTER MAEVE", lv = 49, ps = { 52 } } },
+  [348] = { { who = "held by SURVEYOR NELL", lv = 68, ps = { 225 } } },
+  [350] = { { who = "held by LIEUTENANT VASK", lv = 62, ps = { 179 } } },
+  [351] = { { who = "roams the wild", w = "in the weather zones, while the weather blows", lv = 42, ps = { 125, 93, 96, 98, 101 } } },
+  [352] = { { who = "held by ADMIN LISETTE", lv = 65, ps = { 201 } } },
+  [353] = { { who = "held by DRILL FOREMAN KORVO", lv = 49, ps = { 53 } } },
+  [354] = { { who = "held by ADMIN LISETTE", lv = 66, ps = { 201 } } },
+  [355] = { { who = "held by HARVESTER VOSKA", lv = 48, ps = { 51 } } },
+  [356] = { { who = "held by CORE TECH VALE", lv = 66, ps = { 203 } } },
+  [358] = { { who = "held by CREWMAN OTTO", lv = 63, ps = { 214 } } },
+  [361] = { { who = "held by WEATHER UNIT SCOUT RIME-7", lv = 40, ps = { 165 } } },
+  [362] = { { who = "held by VOID HAND VALE", lv = 66, ps = { 221 } } },
+  [364] = { { who = "held by RAIDER SKATE", lv = 56, ps = { 243 } } },
+  [365] = { { who = "held by ADJUTANT CORVEN", lv = 67, ps = { 222 } } },
+  [368] = { { who = "held by RAIDER GULLY", lv = 58, ps = { 181 } } },
+  [369] = { { who = "held by DIVER NERISE", lv = 59, ps = { 220 } } },
+  [371] = { { who = "held by CELL BOSS GARNET", lv = 55, ps = { 172 } } },
+  [372] = { { who = "held by SQUAD CLERK MOTT", lv = 56, ps = { 212 } } },
+  [373] = { { who = "held by REFINER-ADMIN CAIRN", lv = 54, ps = { 271 } } },
+  [374] = { { who = "held by CELL BOSS ESKER", lv = 55, ps = { 173 } } },
+  [375] = { { who = "held by DACE", lv = 57, ps = { 213 } } },
+  [377] = { { who = "held by CRAG", lv = 66, ps = { 185 } } },
+  [378] = { { who = "held by RIME", lv = 66, ps = { 186 } } },
+  [379] = { { who = "held by VOSSLER", lv = 68, ps = { 187 } } },
+  [380] = { { who = "held by POACHER HASK", lv = 64, ps = { 181 } } },
+  [381] = { { who = "held by POACHER RELL", lv = 64, ps = { 182 } } },
+  [382] = { { who = "held by CAPTAIN ONDRA", lv = 66, ps = { 180 } } },
+  [383] = { { who = "held by Dr. KESSIT", lv = 65, ps = { 178 } } },
+  [384] = { { who = "held by SKELL", lv = 72, ps = { 184 } } },
+  [385] = { { who = "held by VESK", lv = 66, ps = { 188 } } },
+  [386] = { { who = "held by MARRICK", lv = 70, ps = { 189 } } },
  },
  gift = {
-  [1] = { { who = "a gift in the side quest \"The Caretakers' Request\"", lv = 50, ps = { 249 } } },
-  [27] = { { who = "a choice of one of two in the quest \"Brigg's Fence\"", lv = 15, ps = { 250 } } },
-  [54] = { { who = "a gift in the chapter \"The Old Waterworks\"", lv = 24, ps = { 251 } } },
-  [63] = { { who = "a gift in the side quest \"Grandmother's Wish\"", lv = 30, ps = { 252 } } },
-  [74] = { { who = "a gift in the side quest \"Quill's Lamp\"", lv = 26, ps = { 253 } } },
-  [95] = { { who = "a gift in the side quest \"Miner's Lament\"", lv = 30, ps = { 253 } } },
-  [131] = { { who = "prize of Realgam's SILVER CUP", lv = 40, ps = { 254 } } },
-  [133] = { { who = "a gift in the chapter \"The Umbral Works\"", lv = 40, ps = { 255 } }, { who = "prize of Realgam's BRONZE CUP", lv = 25, ps = { 254 } } },
-  [138] = { { who = "revive the HELIX FOSSIL at Realgam's cups - the fossil lies here:", lv = 20, ps = { 256 } } },
-  [140] = { { who = "revive the DOME FOSSIL at Realgam's cups - the fossil lies here:", lv = 20, ps = { 257 } } },
-  [142] = { { who = "prize of Realgam's GOLD CUP", lv = 45, ps = { 254 } } },
-  [170] = { { who = "a gift in the side quest \"B4 Lights\"", lv = 30, ps = { 258 } } },
-  [172] = { { who = "an EGG in the side quest \"Second Egg\"", ps = { 259 } } },
-  [175] = { { who = "an EGG in the chapter \"Recovery Squad\"", ps = { 260 } } },
+  [1] = { { who = "a gift in the side quest \"The Caretakers' Request\"", lv = 50, ps = { 273 } } },
+  [27] = { { who = "a choice of one of two in the quest \"Brigg's Fence\"", lv = 15, ps = { 274 } } },
+  [54] = { { who = "a gift in the chapter \"The Old Waterworks\"", lv = 24, ps = { 275 } } },
+  [63] = { { who = "a gift in the side quest \"Grandmother's Wish\"", lv = 30, ps = { 276 } } },
+  [74] = { { who = "a gift in the side quest \"Quill's Lamp\"", lv = 26, ps = { 277 } } },
+  [95] = { { who = "a gift in the side quest \"Miner's Lament\"", lv = 30, ps = { 277 } } },
+  [131] = { { who = "a gift in the side quest \"Deep Time\"", lv = 20, ps = { 274 } }, { who = "prize of Realgam's SILVER CUP", lv = 40, ps = { 278 } } },
+  [133] = { { who = "a gift in the chapter \"The Umbral Works\"", lv = 40, ps = { 279 } }, { who = "prize of Realgam's BRONZE CUP", lv = 25, ps = { 278 } } },
+  [138] = { { who = "a gift in the side quest \"Deep Time\"", lv = 20, ps = { 274 } }, { who = "revive the HELIX FOSSIL at Realgam's cups - the fossil lies here:", lv = 20, ps = { 280 } } },
+  [140] = { { who = "a gift in the side quest \"Deep Time\"", lv = 20, ps = { 274 } }, { who = "revive the DOME FOSSIL at Realgam's cups - the fossil lies here:", lv = 20, ps = { 281 } } },
+  [142] = { { who = "a gift in the side quest \"Deep Time\"", lv = 20, ps = { 274 } }, { who = "prize of Realgam's GOLD CUP", lv = 45, ps = { 278 } } },
+  [170] = { { who = "a gift in the side quest \"B4 Lights\"", lv = 30, ps = { 282 } } },
+  [172] = { { who = "an EGG in the side quest \"Second Egg\"", ps = { 283 } } },
+  [175] = { { who = "an EGG in the chapter \"Recovery Squad\"", ps = { 284 } } },
   [196] = { { who = "with you from the start of the story" } },
   [197] = { { who = "with you from the start of the story" } },
-  [263] = { { who = "a choice of one of two in the quest \"Brigg's Fence\"", lv = 15, ps = { 250 } } },
-  [270] = { { who = "a gift in the side quest \"Pipe Dreams\"", lv = 22, ps = { 261 } } },
-  [298] = { { who = "an EGG in the chapter \"Dust Trail\"", ps = { 251 } } },
-  [311] = { { who = "a gift from Duking in the original story", ps = { 253 } } },
-  [322] = { { who = "a gift in the chapter \"Rustgate\"", lv = 28, ps = { 253 } } },
-  [333] = { { who = "a gift in the chapter \"The Elders' Trials\"", lv = 34, ps = { 255 } }, { who = "a gift in the side quest \"Lost Hiker\"", lv = 30, ps = { 262 } } },
-  [345] = { { who = "revive the ROOT FOSSIL at Realgam's cups - the fossil lies here:", lv = 20, ps = { 263 } } },
-  [347] = { { who = "revive the CLAW FOSSIL at Realgam's cups - the fossil lies here:", lv = 20, ps = { 264 } } },
-  [349] = { { who = "a gift in the side quest \"Cove Nets\"", lv = 25, ps = { 265 } } },
-  [357] = { { who = "a gift in the chapter \"The Elders' Trials\"", lv = 60, ps = { 255 } } },
-  [358] = { { who = "a gift in the chapter \"The Brightvein\"", lv = 45, ps = { 266 } } },
+  [246] = { { who = "a gift in the side quest \"Deep Time\"", lv = 20, ps = { 274 } } },
+  [263] = { { who = "a choice of one of two in the quest \"Brigg's Fence\"", lv = 15, ps = { 274 } } },
+  [270] = { { who = "a gift in the side quest \"Pipe Dreams\"", lv = 22, ps = { 285 } } },
+  [298] = { { who = "an EGG in the chapter \"Dust Trail\"", ps = { 275 } } },
+  [311] = { { who = "a gift from Duking in the original story", ps = { 277 } } },
+  [322] = { { who = "a gift in the chapter \"Rustgate\"", lv = 28, ps = { 277 } } },
+  [333] = { { who = "a gift in the chapter \"The Elders' Trials\"", lv = 34, ps = { 279 } }, { who = "a gift in the side quest \"Lost Hiker\"", lv = 30, ps = { 286 } } },
+  [345] = { { who = "a gift in the side quest \"Deep Time\"", lv = 20, ps = { 274 } }, { who = "revive the ROOT FOSSIL at Realgam's cups - the fossil lies here:", lv = 20, ps = { 287 } } },
+  [347] = { { who = "a gift in the side quest \"Deep Time\"", lv = 20, ps = { 274 } }, { who = "revive the CLAW FOSSIL at Realgam's cups - the fossil lies here:", lv = 20, ps = { 288 } } },
+  [349] = { { who = "a gift in the side quest \"Cove Nets\"", lv = 25, ps = { 289 } } },
+  [357] = { { who = "a gift in the chapter \"The Elders' Trials\"", lv = 60, ps = { 279 } } },
+  [358] = { { who = "a gift in the chapter \"The Brightvein\"", lv = 45, ps = { 290 } } },
  },
 }

@@ -33,6 +33,8 @@ local WATCHED_FILES = {
 -- A marker in one of these is not prose.  Keep the reason with the rule:
 -- a bare pattern list is unreviewable six months from now.
 local ALLOWED = {
+  { pattern = '^%s*%["[^"]*"%] = function',
+    why = "a table keyed by an engine line (BattleText): looked up, not drawn" },
   { pattern = "gmatch", why = "iterating lines, the marker is the separator" },
   { pattern = "gsub", why = "rewriting markers, not printing them" },
   { pattern = ":find%(", why = "searching for a marker" },
@@ -79,7 +81,7 @@ end
 local function stripStringsCalls(body)
   local out, i, n = {}, 1, #body
   while i <= n do
-    local s, e = body:find("Strings%.?s?o?u?r?c?e?%(", i)
+    local s, e = body:find('Strings"?%)?%.?s?o?u?r?c?e?%(', i) -- also require("src.core.Strings")(...)
     local rs = body:find("romText%(", i)
     if rs and (not s or rs < s) then s, e = rs, nil end
     if not s then out[#out + 1] = body:sub(i) break end
@@ -114,7 +116,8 @@ local function offenders(body)
     if not isComment then
       -- a double-quoted literal containing \n, \f or \v
       for literal in line:gmatch('"[^"]*"') do
-        if literal:find("\\[nfv]") and not isAllowed(line) then
+        if literal:find("\\[nfv]") and literal:gsub("\\[nfv]", "") ~= '""' -- a bare line break is glue, not text
+           and not isAllowed(line) then
           out[#out + 1] = { line = lineno, text = code:sub(1, 90) }
           break
         end

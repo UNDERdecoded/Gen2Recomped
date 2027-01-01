@@ -19,6 +19,7 @@ return {
   base = "M1_houseA_1F",
   title = "THE BLACKWATER TRENCH",
   underwater = true,
+  underLook = "glow", -- under1: the look below the water (plus/under/UnderLook1)
   -- 1 = from the Kelp Steps (the lip, facing the camera); 2 = back from the Mere Tunnel (the west throat); 3 = the hatch
   entries = { { 40, 40, -262, 0 }, { -190, 0, 262, 180 }, { 168, 0, 262, 180 } },
   ground = {
@@ -93,6 +94,21 @@ return {
   },
   zones = { { id = "lq05_trench_wild", x = 0, y = 0, z = 150, w = 140, d = 60, h = 30, table = "dex_post.deep_dive", rate = 0.03 } },
   props = {
+    -- under1: dressed along the walls, off every way, item and wheel (nothing here blocks)
+    { id = "un_1", piece = "reef1.vent_chimney", x = 116, y = 0, z = 176, f = 139, scale = 0.60, solid = false }, { id = "un_2", piece = "reef1.glow_bulbs", x = 126, y = 40, z = -244, f = 24, scale = 1.22, solid = false },
+    { id = "un_3", piece = "reef1.glow_bulbs", x = -114, y = 40, z = -284, f = 321, scale = 1.36, solid = false }, { id = "un_4", piece = "reef1.glow_bulbs", x = 126, y = 24, z = 126, f = 87, scale = 0.92, solid = false },
+    { id = "un_5", piece = "reef1.glow_bulbs", x = -104, y = 0, z = 96, f = 139, scale = 1.23, solid = false }, { id = "un_6", piece = "reef1.glow_bulbs", x = -24, y = 0, z = -184, f = 65, scale = 0.90, solid = false },
+    { id = "un_7", piece = "reef1.glow_bulbs", x = 166, y = 0, z = 216, f = 348, scale = 1.23, solid = false }, { id = "un_8", piece = "reef1.glow_bulbs", x = 36, y = 0, z = 186, f = 174, scale = 1.17, solid = false },
+    { id = "un_9", piece = "reef1.glow_bulbs", x = -234, y = 0, z = -164, f = 28, scale = 1.33, solid = false }, { id = "un_10", piece = "reef1.glow_bulbs", x = 96, y = 0, z = -174, f = 209, scale = 0.97, solid = false },
+    { id = "un_11", piece = "reef1.glow_whips", x = -64, y = 40, z = -294, f = 100, scale = 1.25, solid = false }, { id = "un_12", piece = "reef1.glow_whips", x = -214, y = 0, z = 246, f = 191, scale = 1.00, solid = false },
+    { id = "un_13", piece = "reef1.glow_whips", x = -54, y = 0, z = 206, f = 20, scale = 1.37, solid = false }, { id = "un_14", piece = "reef1.glow_whips", x = 96, y = 40, z = -284, f = 349, scale = 0.91, solid = false },
+    { id = "un_15", piece = "reef1.glow_whips", x = -104, y = 0, z = 166, f = 258, scale = 1.04, solid = false }, { id = "un_16", piece = "reef1.glow_whips", x = 86, y = 0, z = 96, f = 17, scale = 1.19, solid = false },
+    { id = "un_17", piece = "reef1.glow_whips", x = 46, y = 0, z = -184, f = 77, scale = 1.23, solid = false }, { id = "un_18", piece = "reef1.basalt_columns", x = -144, y = 40, z = -244, f = 68, scale = 0.99, solid = false },
+    { id = "un_19", piece = "reef1.basalt_columns", x = -154, y = 0, z = 166, f = 3, scale = 1.17, solid = false }, { id = "un_20", piece = "reef1.basalt_columns", x = -4, y = 40, z = -294, f = 342, scale = 1.14, solid = false },
+    { id = "un_21", piece = "reef1.basalt_columns", x = -74, y = 0, z = 136, f = 277, scale = 0.91, solid = false }, { id = "un_22", piece = "reef1.basalt_columns", x = -94, y = 40, z = -234, f = 297, scale = 1.33, solid = false },
+    { id = "un_23", piece = "reef1.basalt_columns", x = -164, y = 0, z = 236, f = 331, scale = 1.05, solid = false }, { id = "un_24", piece = "reef1.tube_sponge", x = 146, y = 40, z = -284, f = 188, scale = 0.94, solid = false },
+    { id = "un_25", piece = "reef1.tube_sponge", x = -14, y = 0, z = 216, f = 276, scale = 0.84, solid = false },
+    -- /under1
     -- the lip: kelp, coral and barnacles against the back wall; the remnant's lowered crates and a dead lamp
     { id = "l_kelp1", piece = "original3.kelp_tall", x = -80, y = 40, z = -296, f = 0, solid = false, scale = 1.1 },
     { id = "l_kelp2", piece = "original3.kelp_tall", x = 60, y = 40, z = -298, f = 60, solid = false, scale = 1.3 },
@@ -101,7 +117,7 @@ return {
     { id = "l_crates", piece = "cipher_lab.metal_crates", x = 110, y = 40, z = -238, f = 0, scale = 0.55 },
     -- the flats: wreckage the undertows dragged here, barnacled rocks, the buoys' anchor blocks
     { id = "f_bow", piece = "original3.ship_bow", x = 210, y = 0, z = -60, f = 250, scale = 0.8 },
-    { id = "f_ruin", piece = "original3.ruin_column", x = -220, y = 0, z = -20, f = 30 },
+    { id = "f_ruin", piece = "reef1.column_sunk", x = -220, y = 0, z = -20, f = 30 },
     { id = "f_barn1", piece = "original3.barnacle_rock", x = 140, y = 0, z = -130, f = 0 },
     { id = "f_barn2", piece = "original3.barnacle_rock", x = -180, y = 0, z = 60, f = 120, scale = 1.2 },
     { id = "f_coral1", piece = "original.coral_rock", x = 30, y = 0, z = -170, f = 40 },
@@ -110,7 +126,7 @@ return {
     { id = "f_weed2", piece = "original.seaweed", x = 230, y = 0, z = -90, f = 80, solid = false },
     { id = "f_anchor", piece = "original2.anchor", x = -120, y = 0, z = 60, f = 200, scale = 0.8 },
     -- the fork: Ondra's divers' cache, a lantern on a crate
-    { id = "k_crates", piece = "under.crate_pair", x = -30, y = 0, z = 196, f = 10, scale = 0.7 },
+    { id = "k_crates", piece = "reef1.crate_sunk", x = -30, y = 0, z = 196, f = 10, scale = 0.98 },
     { id = "k_cyl", piece = "cipher_lab.steel_cylinders", x = 70, y = 0, z = 180, f = 0, scale = 0.55 },
     { id = "k_lamp", piece = "lights.barrel_lantern", x = -40, y = 0, z = 120, f = 0, solid = false },
     -- the west throat: the dark itself (no props in the way); the tunnel's mouth framed by kelp

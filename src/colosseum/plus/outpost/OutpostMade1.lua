@@ -21,7 +21,7 @@ M.MAX = 3      -- toasts shown at once
 M.list = {}    -- the live + waiting toasts, oldest first
 M.stats = { pushed = 0, stacked = 0, drawn = 0 }
 
-local VERB = { made = "MADE!", built = "BUILT!", repaired = "REPAIRED!" }
+local VERB = { made = "MADE!", built = "BUILT!", repaired = "REPAIRED!", found = "FOUND!" } -- outunlock1: found (OutpostDig1)
 M.VERB = VERB
 
 local function sound(id) pcall(function() local O = package.loaded["src.colosseum.plus.outpost.Outpost"]; local s = O and O.session and O.session(); local f = s and s.field and s.field:field(); require("src.colosseum.ColosseumAudio").play(id, f and f.cache) end) end

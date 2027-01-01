@@ -105,8 +105,8 @@ end
 
 local REFUSE = {
   egg = "An Egg cannot be transferred.",
-  item = "A Pokémon holding an item cannot\nbe transferred.",
-  hm = "This Pokémon knows a hidden move.\nIt cannot be transferred.",
+  item = require("src.core.Strings").source("A Pokémon holding an item cannot\nbe transferred."),
+  hm = require("src.core.Strings").source("This Pokémon knows a hidden move.\nIt cannot be transferred."),
 }
 
 function S:toggle(e)

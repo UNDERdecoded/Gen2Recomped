@@ -303,6 +303,12 @@ function M.slab(a)
   local i, j = floor(a.x / 8 + 0.5), floor(a.z / 8 + 0.5)
   local own = 0.93 + 0.07 * hash(i, j, 5)
   local half = math.abs(lo[1] + hi[1]) < 0.4 and math.abs(lo[3] + hi[3]) < 0.4 and math.abs(w - d) < 1 and hash(i, j, 9) > 0.5
+  if half then -- op2: only a piece that LIES FLAT is turned: a roof panel or a roof corner turned round in its own slope opened the hip roofs
+    local ok, W = pcall(function() return a:world() end)
+    local up = ok and type(W) == "table" and W[6]
+    if up and up < 0.995 * math.sqrt(W[2] * W[2] + W[6] * W[6] + W[10] * W[10]) then half = false end
+    if type(a.m.key or r.id or r.name) == "string" and tostring(a.m.key or r.id or r.name):find("roof_tri", 1, true) then half = false end
+  end
   return function(x, z) return own * (0.90 + 0.10 * vn(x, z, 97, 31)) end, half
 end
 

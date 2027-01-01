@@ -1305,7 +1305,7 @@ function Gfx._shadowPass(st)
       for _, a in ipairs(cl) do
         if not Gfx.lodSkip(a) and not (st.kind == "field" and Gfx.shadowCull(a, f, L, R, caps.phone)) then a:draw(avp, lv, opts) end -- gfxperf3: + caps.phone -- ngdefault2: + shadowCull (field actors: world x / y / z)
       end
-      if (st.kind == "field") and st.owner.props and st.owner.props.draw then st.owner.props:draw(avp, lv, opts) end
+      if (st.kind == "field") and st.owner.props and st.owner.props.draw and not (st.owner.room and st.owner.room.terrain) then st.owner.props:draw(avp, lv, opts) end -- under1: not on a + road (room.terrain): the hidden base room's big door is never drawn there, but its shadow lay on the land as a long dark slab
     end
     if SC then for k = #SC.cl, 1, -1 do SC.cl[k] = nil end end -- gfxperf2: the reused list holds no actor past the pass
   end)

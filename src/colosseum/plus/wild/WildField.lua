@@ -402,9 +402,37 @@ local function makeActor(f, mdl, x, y, z, facing, sc)
   return a
 end
 local function modelHeight(mdl)
+  if mdl._mh then return mdl._mh end
   local r = mdl.m.rec
-  return (r and r.bmax and r.bmin) and (r.bmax[2] - r.bmin[2]) or 17
+  local h = (r and r.bmax and r.bmin) and (r.bmax[2] - r.bmin[2]) or 17
+  -- water2: the record's box is the model's rest pose; where that is too low to be true (WAILMER 4 of 20 u: the H_MIN rule blew
+  -- it up to a boat) the follower's own measure of the standing model counts (follow/Follow.rigOf)
+  pcall(function()
+    local A, F = require("src.colosseum.field.FieldActor"), require("src.colosseum.follow.Follow")
+    local info = mdl.info
+    local clip = info and info.idle and mdl.m.anims and info.idle + 1 <= #mdl.m.anims.clips and A.clip(mdl.m, info.idle + 1) or nil
+    local rig = F.rigOf(mdl.m, clip, nil)
+    local ph = rig and tonumber(rig.height)
+    if ph and ph > h * 1.35 and h < Rules.H_MIN then M.stats.remeasured = (M.stats.remeasured or 0) + 1; h = ph end
+  end)
+  mdl._mh = h
+  return h
 end
+M.modelHeight = modelHeight
+-- water2: a small POKeMON is drawn at least H_MIN tall; a flat, wide one (LOTAD's leaf) got as wide as a boat that way: never wider than W_MAX
+local function fieldScale(mdl, sp)
+  local sc = Rules.scaleFor(modelHeight(mdl))
+  local dh = sp and Rules.DEX_U[sp]; if dh and modelHeight(mdl) * sc < dh then sc = dh / modelHeight(mdl) end -- (the disc's MANECTRIC crouches: 12 u for 1.5 m)
+  local w = mdl._mw
+  if not w then
+    local r = mdl.m.rec
+    w = (r and r.bmax and r.bmin) and max(r.bmax[1] - r.bmin[1], r.bmax[3] - r.bmin[3]) or 0
+    mdl._mw = w
+  end
+  if sc > 1 and w * sc > Rules.W_MAX then sc = max(1, Rules.W_MAX / w) end -- (nothing is ever drawn smaller for its width)
+  return sc
+end
+M.fieldScale = fieldScale
 -- cphover1: the seat of a field POKeMON (follow/FollowHover: levitate / fly / ground by its idle) -> the world-unit lift
 -- over the floor for the model origin (0 when unknown), the seat (nil when unknown)
 function M.seatOf(mdl, sp, sc)
@@ -458,12 +486,12 @@ function M.spawnAt(S, session, f, s, forced)
   local mdl = modelFor(f, mon.species)
   if not mdl then M.stats.missing = M.stats.missing + 1; return nil, "no model" end
   local plan = Rules.plan(mon.species, s.surface)
-  local sc = Rules.scaleFor(modelHeight(mdl))
+  local sc = fieldScale(mdl, mon.species)
   local h = modelHeight(mdl) * sc
   local seatU, seat = M.seatOf(mdl, mon.species, sc) -- cphover1
-  if plan == "fly" and seat and seat.cls == "ground" then plan = "walk" end -- cphover1: wings folded = it walks on the ground
+  if plan == "fly" and seat and seat.cls == "ground" then plan = "walk"; if s.surface == "water" and s.water then plan = "swim" end end -- cphover1: wings folded = it walks on the ground (water2: on water it swims: a PELIPPER walked over the sea)
   local baseY = s.y
-  if plan == "swim" then baseY = (s.water or s.y) - h * 0.35
+  if plan == "swim" then baseY = (s.water or s.y) - h * Rules.sinkOf(mon.species)
   elseif plan == "fly" then baseY = s.y + (seat and (M.FLY_LOW + rnd() * 6) or (M.FLY_H + rnd() * 10)) -- cphover1: low, wings out
   elseif plan == "hover" then baseY = s.y + (s.surface == "water" and 3 or 0) + seatU -- cphover1 (was + 6 / + 3 over the battle height)
   elseif plan == "dive" then baseY = s.y + 6 + rnd() * 14 end -- (the seabed camera looks down steeply: low swimmers stay in its frame)
@@ -753,15 +781,15 @@ function M.stepMon(S, session, f, rec, dt, frozen, steps, lead)
   -- the body: base height + the seam's bob (+ a leap)
   local bob = Anim.step(a, rec.handle, rec.plan, mode, speed, rec.t, dt)
   local base = rec.baseY
-  if rec.plan == "swim" and rec.water then base = rec.water - rec.h * 0.35 end
+  if rec.plan == "swim" and rec.water then base = rec.water - rec.h * Rules.sinkOf(rec.sp) end
   if rec.plan == "fly" then base = rec.baseY + (rec.flyU or 0) -- cphover1: (the lowest point a low gap over the flight base)
   elseif rec.plan == "dive" then base = rec.ground + (rec.diveH or 18)
-  elseif rec.seatU then base = rec.ground + rec.seatU + ((rec.plan == "hover" and rec.surface == "water") and 3 or 0) -- cphover1
+  elseif rec.seatU and not (rec.plan == "swim" and rec.water) then base = rec.ground + rec.seatU + ((rec.plan == "hover" and rec.surface == "water") and 3 or 0) -- cphover1
   elseif rec.plan ~= "swim" then base = rec.ground + (rec.plan == "hover" and (rec.surface == "water" and 6 or 3) or 0) end
   if rec.leap then
     rec.leap = rec.leap + dt
     local k = rec.leap / 1.1
-    if k >= 1 then rec.leap = nil else bob = bob + sin(k * pi) * (rec.h * 1.1 + 6) end
+    if k >= 1 then rec.leap = nil else bob = bob + sin(k * pi) * ((rec.h > 16 or Rules.HEAVY[rec.sp]) and rec.h * 0.16 or rec.h * 0.9 + 5) end --[[ ocean1: a WAILMER's leap took it 35 u up, a ball hanging in the sky over the horizon: the big ones breach, half out of the water ]]
   end
   rec.y = base + bob
   a.x, a.y, a.z, a.facing = rec.x, rec.y, rec.z, rec.facing
@@ -937,7 +965,7 @@ function M.claimedTick(S, session, f)
         local gy = floorY(f, bx, bz, by or f.player.y, 80)
         if mdl and gy then
           local plan = row.plan or Rules.plan(row.sp, "land")
-          local sc = Rules.scaleFor(modelHeight(mdl))
+          local sc = fieldScale(mdl, row.sp)
           local seatUc, seatC = M.seatOf(mdl, row.sp, sc) -- cphover1
           if plan == "fly" and seatC and seatC.cls == "ground" then plan = "walk" end -- cphover1: a perched bird stays on the ground
           local rec = { kind = "claimed", row = row, sp = row.sp, plan = plan, temper = "calm", x = bx, y = gy, z = bz, ground = gy,
@@ -1007,7 +1035,7 @@ function M.ambientTick(S, session, f)
   if #S.ambient > 0 and Rules.inView(f.viewProj, x, gy + cfg.h, z, 0.08) then S.ambWhy = "in view"; return end
   local mdl = modelFor(f, sp)
   if not mdl then S.ambWhy = "no model"; return end
-  local sc = Rules.scaleFor(modelHeight(mdl))
+  local sc = fieldScale(mdl, sp)
   local rec = { kind = "ambient", sp = sp, plan = "fly", temper = "calm", x = x, z = z, ground = gy, ground0 = gy, baseY = gy + cfg.h + rnd() * 8,
     homeX = x, homeZ = z, circleR = cfg.r[1] + rnd() * (cfg.r[2] - cfg.r[1]), facing = rnd() * 360, t = rnd() * 10, h = modelHeight(mdl) * sc, sc = sc,
     surface = "air" }

@@ -591,6 +591,7 @@ function M.install(s, def, T, R1)
           local cn = vN(wx, wz, 300, seed + 11)
           local cf = (M.SNOW2 and 0.24 or 0.12) + (M.SNOW2 and 1.85 or 2.1) * sstep(0.36, 0.74, cn) * (0.75 + 0.5 * vN(wx, wz, 110, seed + 12)) -- foliage2: a sparse floor between the clumps (same mean)
           local p = dens * f * scale * cf
+          if s.dress1 then local dq = s.dress1.at(lx, lz); if dq then f = d > roadHalf + 34 and 1 or 0; p = dens * f * scale * cf; if dq.d.green and k ~= T.KIND.rock then kit = M.KIT[T.KIND.green] or kit; p = (M.DENS[T.KIND.green] or dens) * f * scale * cf end; p = p * (s.dress1.cover(lx, lz)) end end -- roaddress1: thicker in a filled place, none on its worn ways
           if kit and p > 0.02 and (not s.flatAt or #(s.flats or {}) == 0 or s.flatAt(lx, lz) < 0.3) and keepM(lx, lz) > 0.99 then
             local h00, h10, h01, h11 = H(i, j), H(i + 1, j), H(i, j + 1), H(i + 1, j + 1)
             if max(h00, h10, h01, h11) - min(h00, h10, h01, h11) < S * 0.9 then
@@ -611,7 +612,7 @@ function M.install(s, def, T, R1)
                 local heart = sstep(0.5, 0.85, cn)
                 local size = (it[4] + (it[5] - it[4]) * hn(hq, cj, seed + 7)) * (0.65 + 0.45 * hn(hq, cj, seed + 8) + 0.3 * heart)
                 local ilx, ilz = fr:toLocal(x, z)
-                if abs(ilx - s.roadX(ilz)) < roadHalf + 26 + size or R1.coverCleared(s, def, ilx, ilz, size) or (Bore and Bore.coverOff(s, ilx, ilz, size)) then
+                if abs(ilx - s.roadX(ilz)) < roadHalf + 26 + size or R1.coverCleared(s, def, ilx, ilz, size) or (s.dress1 and s.dress1.bare(ilx, ilz)) or (Bore and Bore.coverOff(s, ilx, ilz, size)) then
                   -- (off the road's edge, a claim's cleared plot, a tunnel / cave roof)
                 else
                   local br = 0.84 + 0.28 * hn(hq, cj, seed + 9)

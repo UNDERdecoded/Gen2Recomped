@@ -130,7 +130,7 @@ function M.rows(f)
     end
     local wk = mm.worker
     local rate, why = W.rate(rec.bd.machine, wk, mm.hand)
-    rows[#rows + 1] = { text = "WORKER: " .. (wk and (tostring(wk.name):upper() .. " Lv" .. tostring(wk.level)) or "none"), right = wk and ("rate %.2f%s"):format(rate, (wk.shift or 0) >= D.WORK.tire and " TIRED" or "") or "",
+    rows[#rows + 1] = { text = "WORKER: " .. (wk and (tostring(wk.name):upper() .. " Lv" .. tostring(wk.level)) or "none"), right = wk and ("rate %.2f%s"):format(rate * (mm.boost or 1), (wk.shift or 0) >= D.WORK.tire and " TIRED" or "") or "",
       on = true, desc = ("%s runs on %s (helpers: %s). A chooses a party POKeMON."):format(mc.title, table.concat(mc.power, "/"), #mc.alt > 0 and table.concat(mc.alt, "/") or "none"),
       act = function() m.panel = { kind = "assign", n = m.panel.n, sel = 1, scroll = 0, back = m.panel } end }
     if not mc.generator and not mc.grows then
@@ -627,7 +627,7 @@ function M.machineTag(g, sx, sy, sc, rec, mm, b)
   elseif mm.status == "work" and mm.cur then text = ("%s %d%%"):format(O.matName(D.RECIPE[mm.cur].out[1]), floor(W.progress(mm) * 100)); col = COL.ok
   elseif mm.status == "fuel" then text = "NO FUEL"; col = COL.bad
   elseif mm.status == "nopower" then text = "NO WORKER"; col = COL.bad
-  elseif mc.grows then text = ("BERRIES %d"):format((mm.out or {}).berry or 0); col = COL.ok
+  elseif mc.grows then text = ("%s %d"):format(mc.grows == "berry" and "BERRIES" or O.matName(mc.grows), (mm.out or {})[mc.grows] or 0); col = COL.ok
   else text = (mm.status == "mats") and "NEEDS MATERIALS" or "IDLE"; col = COL.dim end
   local n = 0
   for _, k in pairs(mm.out or {}) do n = n + k end

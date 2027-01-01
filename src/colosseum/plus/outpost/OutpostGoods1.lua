@@ -41,7 +41,7 @@ local floor, max, min, ceil = math.floor, math.max, math.min, math.ceil
 G.WORTH = { wood = 10, fibre = 8, stone = 8, clay = 8, sand = 8, gravel = 8, ore = 15, berry = 20, coal = 12, rope = 25,
   plank = 6, brick = 15, metal = 45, glass = 40, steel = 110, diamond = 500, emerald = 600, starshard = 900, disc_blank = 412 }
 
-G.CATS = { "POKe BALLS", "MEDICINE", "FIELD", "BATTLE", "TMS", "TOMES", "KEY ITEMS" }
+G.CATS = { "POKe BALLS", "MEDICINE", "FIELD", "BATTLE", "HELD ITEMS", "TMS", "TOMES", "KEY ITEMS" }
 
 G.DISC = { id = "disc_blank", name = "BLANK DISC", tier = 3, desc = "A pressed metal disc under glass. Record a TM you have held before on it." }
 
@@ -88,6 +88,8 @@ G.ITEMS = {
   R("btl_guard", 73, 1, 15, "BATTLE", { berry = 8, glass = 3, clay = 10 }, { "vial", "#58a878" }, "Stops the other side lowering your stats for a while."),
 }
 
+for _, t in ipairs(require("src.colosseum.plus.outpost.OutpostMore1").ITEMS) do G.ITEMS[#G.ITEMS + 1] = R(t[1], t[2], t[3], t[4], t[5], t[6], t[7], t[8]) end -- outunlock1: more supplies, levels 11-40
+
 -- our own KEY ITEMS (+ item rows; made once, never used up). gate = a + flag the item needs first
 G.KEYS = {
   { key = "gather_satchel", row = 0x7E18, name = "FORAGE SATCHEL", lvl = 22, need = { fibre = 60, rope = 12, steel = 4, emerald = 2 }, icon = { "satchel", "#b0803c" },
@@ -99,6 +101,7 @@ G.KEYS = {
   { key = "tuned_coil", row = 0x7E1B, name = "TUNED COIL", lvl = 31, need = { steel = 8, glass = 8, diamond = 3, emerald = 3 }, icon = { "coil", "#58c890" }, gate = "research.dowser", gateName = "THE DOWSING MCHN",
     desc = "Fits the DOWSING MCHN: it picks up buried items from twice as far." },
 }
+for _, k in ipairs(require("src.colosseum.plus.glide.GlideData1").KEYS) do G.KEYS[#G.KEYS + 1] = k end -- glide1: the four gliders
 G.KEY = {}
 for _, k in ipairs(G.KEYS) do G.KEY[k.key] = k end
 G.BY_ITEM = {}
@@ -262,7 +265,7 @@ function G.room(o, r)
   if G.once(r) then if S.count(o, out) > 0 then return 0, "have" end; return 1 end
   local item = G.itemOf(out)
   if item and G.pocketFull(item) then return 0, "pocket" end
-  local cap = item and G.STACK or (out:sub(1, 2) == "b:" and 999 or OD().BAG_MAX)
+  local cap = item and G.STACK or (out:sub(1, 2) == "b:" and 999 or require("src.colosseum.plus.outpost.OutpostGear1").cap(o)) -- outunlock1: storage gear
   local k = floor((cap - S.count(o, out)) / n)
   if k < 1 then return 0, "full" end
   return k
@@ -427,7 +430,7 @@ function G.wrapItems(PI, I51)
         local on = not st:flag(G.FLAG_LURE)
         st:setFlag(G.FLAG_LURE, on); st.dirty = true
         bag:say(on and "The LURE CHARM rings softly. Wild POKeMON will come more often." or "The LURE CHARM falls silent.")
-      else bag:say(k.desc) end
+      else bag:say(require("src.colosseum.plus.glide.GlideData1").use(G.store(), k.key) or k.desc) end -- glide1: a glider is taken up
       return true
     end })
   end
@@ -444,6 +447,7 @@ function G.install()
   pcall(function() G.wrapWild(require("src.colosseum.plus.PlusBattle")) end)
   pcall(function() G.wrapDowse(require("src.colosseum.plus.research.Research")) end)
   pcall(function() G.wrapItems(require("src.colosseum.plus.items.PlusItems"), require("src.colosseum.field.Items51")) end)
+  pcall(function() require("src.colosseum.plus.outpost.OutpostGear1").install() end) -- outunlock1: wards and lures
   pcall(function() require("src.colosseum.plus.outpost.OutpostGoodsMenu1").install() end)
   return true
 end

@@ -344,6 +344,7 @@ function M.fly0(env, s) -- obuild3: (was M.fly)
         if not okP or abs(px - nx) > 0.3 or abs(pz - nz) > 0.3 then return true end
         local okF, fy, ft = pcall(c.floorAt, c, nx, nz, gy, STEP)
         if not okF or not fy or not M.walkableT(ft, kind) or fy < gy - 40 then return true end
+        if kind == "road" and fy > gy and not (type(ft) == "table" and (ft.ob2 or ft.jumpTop)) and require("src.colosseum.plus.road.BikeSlope1").wall(c, x, z, nx, nz) then return true end -- roadkit1: no hop up a cliff
         for _, n in ipairs(env.cyls or {}) do
           if over3 and n.top then -- obuild3: over his head, by the feet's height on the arc (this read the ground's height only)
             if M.personStops(env, n, x, z, nx, nz, vx, vz, function(d) return max(gy, ab + max(0, arcY(t + d))) end, gy) then return true end

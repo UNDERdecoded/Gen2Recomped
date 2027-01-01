@@ -4,6 +4,6 @@
 return {
   kind = "models",
   list = {
-    { id = "lib_handcar_polB", file = "models/lib_handcar_polB.glb", title = "LIB-POLB: Rail handcar (plank deck, steel frame, four flanged wheels, pump stand + walking beam, brake, tool box, lamp)" },
+    { id = "lib_handcar_polB", file = "models/lib_handcar_ms3.glb", title = "LIB-POLB: Rail handcar (plank deck, steel frame, four flanged wheels, pump stand + walking beam, brake, tool box, lamp)" },
   },
 }

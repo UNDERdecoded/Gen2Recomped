@@ -492,6 +492,7 @@ function M.run(ed, name, after, extra)
   h.redo = {}
   M.stats.commands = M.stats.commands + 1
   M.last = cmd
+  if cmd.digA then local okD, r = pcall(function() return require("src.colosseum.plus.outpost.OutpostDig1").dug(ed, cmd.digB, cmd.digA) end); if okD then cmd.found = r else M.lastError = tostring(r) end end -- outunlock1: what lay in the dug ground (undo / redo never pay)
   return true, cmd
 end
 

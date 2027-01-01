@@ -115,6 +115,7 @@ eq(Input.keyBindings["z"], "b", "a reload reaches the same map as the close")
 
 -- pad captures ride the same deferral
 Input:init()
+local padYBefore = Input.padBindings["y"]
 local padGame = newGame()
 local padBm = openMenu(padGame)
 padBm.index = ROW_B
@@ -122,7 +123,7 @@ press(padBm, "a")
 padBm:onGamepadPressed("y")
 padBm:onGamepadReleased("y")
 eq(padGame.save.options.bindings.b.pad, "y", "a pad capture stores")
-eq(Input.padBindings["y"], nil, "and stays out of the live pad map until close")
+eq(Input.padBindings["y"], padYBefore, "and stays out of the live pad map until close")
 
 -- a second input going down while the first is held backs the capture out
 -- with no keyboard in reach, the pad's Escape (#589)

@@ -76,7 +76,7 @@ function R.data(src)
     seen[sp] = true
     local def = { species = sp }
     def.genderRatio = (eg and eg.gender and eg.gender[sp]) or (src.gender and src.gender[sp])
-    def.eggCycles = (eg and eg.eggCycles and eg.eggCycles[sp]) or R.DEFAULT_CYCLES
+    def.eggCycles = (eg and eg.eggCycles and eg.eggCycles[sp]) or require("src.colosseum.plus.egg.EggData").cycles(sp) -- eg1: by how rare it is (it was 20 for all)
     def.eggGroups = eg and eg.eggGroups and eg.eggGroups[sp] or nil
     def.eggMoves = eg and eg.eggMoves and eg.eggMoves[sp] or {}
     local tm = {}
@@ -237,15 +237,26 @@ function R.hatchSub(party)
   end
   return 1
 end
+-- eg1 (user 2026-12-31: carrying the egg first "give a boost to the hatching time"): cycles an egg loses at a turn of the counter -
+-- 1, + 0.5 for the egg he carries (the first of the party), + 1 with a warm POKeMON along: 1 / 1.5 / 2 / 2.5. The half is kept on
+-- the egg (eggHalf) for the next turn.
+R.CARRY = 0.5
+function R.eggLoss(m, party)
+  local v = R.hatchSub(party) + (party and party[1] == m and R.CARRY or 0) + (tonumber(m.eggHalf) == 0.5 and 0.5 or 0)
+  local n = math.floor(v)
+  return n, v - n
+end
+-- eg1: state.bad[m] = an egg nothing can hatch from (an unknown species): it waits, the others go on
 function R.eggStep(state, party)
   state.counter = ((tonumber(state.counter) or 0) + 1) % 256
   if state.counter ~= 255 then return nil end
-  local sub = R.hatchSub(party)
   for _, m in ipairs(party or {}) do
-    if m.egg and not m.badEgg then
+    if m.egg and not m.badEgg and not (state.bad and state.bad[m]) then
       local c = tonumber(m.eggCycles) or R.DEFAULT_CYCLES
       if c == 0 then return m end
-      m.eggCycles = c - (c >= sub and sub or 1)
+      local sub, half = R.eggLoss(m, party) -- eg1
+      m.eggCycles = math.max(0, c - sub)
+      m.eggHalf = half > 0 and half or nil
     end
   end
   return nil
@@ -313,7 +324,7 @@ end
 -- the hatched POKeMON: level 5, friendship 120, its own name; stats by statsFor(base, level, nature, ivs, evs)
 function R.hatch(m, name, base, statsFor, expFor, growth)
   m.egg = nil
-  m.eggCycles = nil
+  m.eggCycles, m.eggHalf = nil, nil -- eg1
   m.name = name or m.name
   m.level = R.HATCH_LEVEL
   m.friendship = R.HATCH_FRIENDSHIP

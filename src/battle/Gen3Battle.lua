@@ -3296,11 +3296,14 @@ function Gen3Battle.draw(battle)
 
   -- the window opening out of the middle: 1 row a side for 32 frames, then 4
   -- (BattleIntroSlide1 cases 2 and 3); nothing shows outside it
+  -- (the whole surface's width on a wider one; and not over a WORLD -- a mod
+  -- staging the fight on the map fills the window, where these two bars were a
+  -- black box in the middle of the picture)  -- battleui1
   local fi = battle.frlgIntro
-  if fi and fi.t < 60 then
+  if fi and fi.t < 60 and not (battle.worldStaged and battle:worldStaged()) then
     local half = fi.t <= 32 and fi.t or (32 + (fi.t - 32) * 4)
     if half < 80 then
-      local W, H = Gen3Battle.WIDTH, Gen3Battle.HEIGHT
+      local W, H = Gen3Battle.width(battle), Gen3Battle.HEIGHT
       g.setColor(0, 0, 0, 1)
       g.rectangle("fill", 0, 0, W, 80 - half)
       g.rectangle("fill", 0, 80 + half, W, H - 80 - half)

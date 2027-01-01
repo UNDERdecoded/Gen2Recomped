@@ -65,6 +65,16 @@ M.fieldCam = fieldCam
 
 local function cutOf(f) return f and f.scripts and f.scripts.cut end
 
+-- the "!" over somebody (the disc's own mark and sound, field/Spot60): scripts (p.alert) and a trainer who sees Wes (PlusField, sight2)
+function M.alertOn(f, who)
+  if not (f and who) then return false end
+  local ok, shown = pcall(function() return require("src.colosseum.field.Spot60").add(cutOf(f), who) end)
+  if not (ok and shown) then pcall(function() require("src.colosseum.ColosseumAudio").play(0x47, f.cache) end) end
+  M.marks = true
+  M.stats.alerts = M.stats.alerts + 1
+  return true
+end
+
 -- ---- the script side (p.*) -------------------------------------------------------------------------------------
 function M.script(p, runner, th)
   local function F() return M.f end
@@ -109,17 +119,12 @@ function M.script(p, runner, th)
   end
   function p.alert(id)
     local f = F()
-    local cut = cutOf(f)
     if not f then return false end
     local who
     if id == "player" or id == nil then who = f.player
     else for _, a in ipairs(f.npcs or {}) do if a.plusId == id then who = a; break end end end
     if not who then return false end
-    local ok, shown = pcall(function() return require("src.colosseum.field.Spot60").add(cut, who) end)
-    if not (ok and shown) then pcall(function() require("src.colosseum.ColosseumAudio").play(0x47, f.cache) end) end
-    M.marks = true
-    M.stats.alerts = M.stats.alerts + 1
-    return true
+    return M.alertOn(f, who)
   end
 end
 

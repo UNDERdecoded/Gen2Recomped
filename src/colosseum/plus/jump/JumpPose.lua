@@ -26,7 +26,7 @@ local M = {}
 M.stats = { solved = 0, failed = 0, hooks = 0, why = nil, cached = 0 }
 M.byFile = {}                                   -- model file -> solved poses (or false)
 M.live = setmetatable({}, { __mode = "k" })     -- skeleton -> { P = poses, a, b, k, w }
-M.ORDER = { "crouch", "launch", "tuck", "fall", "land", "stride", "sit", "cling", "sitw", "perch", "hold" } -- jump2: + stride; ride2: + sit, cling
+M.ORDER = { "crouch", "launch", "tuck", "fall", "land", "stride", "sit", "cling", "sitw", "perch", "hold", "glide", "glideflare" } -- jump2: + stride; ride2: + sit, cling
 
 local abs, sqrt, max, min = math.abs, math.sqrt, math.max, math.min
 
@@ -71,9 +71,13 @@ M.KEYS = {
   sitw = { lean = 0.14, hand = { 0.00, -0.23, 0.21 }, foot = { 0.29, 0.29, 0.08 } },
   perch = { lean = 0.04, hand = { 0.13, -0.31, -0.07 }, foot = { 0.09, 0.40, 0.25 }, foot_l = { 0.10, 0.42, 0.20 }, foot_r = { 0.08, 0.38, 0.29 } },
   hold = { lean = -0.12, hand = { 0.03, 0.12, 0.23 }, foot = { 0.05, 0.00, -0.02 }, foot_l = { 0.05, 0.02, -0.06 } },
+  -- glide1: under the glider - both hands on the bar before his face, the legs trailing; FLARE = the feet swung forward to land
+  glide = { lean = -0.04, hand = { 0.06, 0.17, 0.23 }, bar = { 0.25, 1.00, 0.24 }, foot = { -0.01, 0.05, -0.17 }, foot_l = { -0.01, 0.03, -0.20 }, foot_r = { -0.01, 0.09, -0.13 } },
+  glideflare = { lean = 0.02, hand = { 0.06, 0.24, 0.19 }, bar = { 0.25, 1.09, 0.20 }, foot = { 0.01, 0.09, 0.17 }, foot_l = { 0.01, 0.06, 0.12 }, foot_r = { 0.01, 0.12, 0.21 } },
   cling = { lean = 0.22, hand = { -0.05, 0.10, 0.26 }, foot = { 0.13, 0.20, 0.15 } },
 }
 M.ITER = 60
+M.SHOULDER = 0.78 -- glide1: H units
 
 -- coordinate descent over the rotation channels of `js` so the world position of joint `e` reaches (tx, ty, tz)
 local function ik(skel, base, fixed, js, e, tx, ty, tz, lim, wy)
@@ -117,10 +121,22 @@ function M.parts(skel, base)
   local kids = {}
   for i = 1, n do local p = skel.joints[i].parent; if p and p > 0 then kids[p] = (kids[p] or 0) + 1 end end
   local hand, feet = {}, {}
+  -- glide1: an arm begins at the SHOULDER. Wes's coat tail hangs farther out than his left hand: it was taken for the hand (the
+  -- left arm hung down in every pose, the coat stuck out). A leaf whose chain begins lower is only taken when no arm is found.
+  local high = {}
+  for i = 1, n do
+    if not kids[i] then
+      local x = pos(W[i])
+      local j, top = skel.joints[i].parent, nil
+      while j and j > 0 do local jx, jy = pos(W[j]); if abs(jx) < abs(x) * 0.15 then break end; top = jy; j = skel.joints[j].parent end
+      if top and top > minY + H * M.SHOULDER then high[i] = true; high[x > 0 and "l" or "r"] = true end
+    end
+  end
+  local function arm(i, x) return M.OLD_HANDS or high[i] or not high[x > 0 and "l" or "r"] end
   for i = 1, n do
     if not kids[i] then
       local x, y = pos(W[i])
-      if y > minY + H * 0.3 and y < hy - H * 0.05 then
+      if arm(i, x) and y > minY + H * 0.3 and y < hy - H * 0.05 then
         if x > 0 and (not hand.l or x > hand.lx) then hand.l, hand.lx = i, x end
         if x < 0 and (not hand.r or x < hand.rx) then hand.r, hand.rx = i, x end
       end
@@ -246,7 +262,9 @@ function M.solveKey(skel, base, P, key, dipDelta)
     local sx, sy, sz = pos(skel.world[P.arms[side][1]])
     local out = (sx >= 0) and 1 or -1
     local kh = K["hand_" .. side] or K.hand -- jump2: a key may pose each side apart (the stride)
-    local o, e = ik(skel, base, off, P.arms[side], P.hand[side], sx + out * kh[1] * H, sy + kh[2] * H, sz + kh[3] * H, 2.6)
+    local tx, ty, tz = sx + out * kh[1] * H, sy + kh[2] * H, sz + kh[3] * H
+    if K.bar then tx, ty, tz = out * K.bar[1] * H, P.minY + K.bar[2] * H, K.bar[3] * H end -- glide1: both hands on one level bar (H units: half its grip, its height, before him)
+    local o, e = ik(skel, base, off, P.arms[side], P.hand[side], tx, ty, tz, 2.6)
     for j, v in pairs(o) do off[j] = v end
     worst = max(worst, e / H)
   end

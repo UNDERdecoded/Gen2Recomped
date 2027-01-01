@@ -55,7 +55,7 @@ local function settleChoice(state)
 end
 
 -- rows are BindingsMenu's BUTTONS order
-local ROW_A, ROW_B, ROW_SELECT = 5, 6, 8
+local ROW_A, ROW_B, ROW_SELECT = 5, 6, 10 -- X, Y (Gen 4) and START sit between
 
 -- ---- (a) pad capture swaps with the row that owns the button --------------
 
@@ -89,7 +89,11 @@ for button, action in pairs(Input.padBindings) do
   seen[action] = button
   actions[#actions + 1] = action
 end
-eq(#actions, 8, "all eight actions still have exactly one pad button")
+-- the hot actions (chat, zoom, touch ...) have pad buttons of their own
+local GB = { a = true, b = true, start = true, select = true, up = true, down = true, left = true, right = true }
+local gb = 0
+for _, action in ipairs(actions) do if GB[action] then gb = gb + 1 end end
+eq(gb, 8, "all eight actions still have exactly one pad button")
 Input:init()
 
 -- ---- (b) a second input while the first is held cancels -------------------
@@ -97,18 +101,18 @@ Input:init()
 -- key then key: the straggling release of the first press writes nothing
 bm.index = ROW_SELECT
 press(bm, "a")
-bm:onKeyPressed("q")
+bm:onKeyPressed("j")
 bm:onKeyPressed("w")
 check(bm.capture == nil, "a second key cancels the armed capture")
-if bm.onKeyReleased then bm:onKeyReleased("q") end
+if bm.onKeyReleased then bm:onKeyReleased("j") end
 check(bindings.select == nil, "the cancelled key capture wrote nothing")
 
 -- key then pad: cancel crosses input kinds too
 press(bm, "a")
-bm:onKeyPressed("q")
+bm:onKeyPressed("j")
 bm:onGamepadPressed("x")
 check(bm.capture == nil, "a pad press cancels a held key capture")
-if bm.onKeyReleased then bm:onKeyReleased("q") end
+if bm.onKeyReleased then bm:onKeyReleased("j") end
 if bm.onGamepadReleased then bm:onGamepadReleased("x") end
 check(bindings.select == nil, "and still nothing stored")
 local writesAfterSwap = game.wroteOptions
@@ -116,12 +120,12 @@ local writesAfterSwap = game.wroteOptions
 -- ---- (c) commit happens on release, not press -----------------------------
 
 press(bm, "a")
-bm:onKeyPressed("q")
+bm:onKeyPressed("j")
 check(bindings.select == nil, "press alone commits nothing (#589)")
 eq(game.wroteOptions, writesAfterSwap, "and touches nothing on disk")
-bm:onKeyReleased("q")
-eq(bindings.select.key, "q", "the release is the commit")
-eq(bm.items[ROW_SELECT].right, "Q/BACK", "the row shows the new key")
+bm:onKeyReleased("j")
+eq(bindings.select.key, "j", "the release is the commit")
+eq(bm.items[ROW_SELECT].right, "J/BACK", "the row shows the new key")
 
 -- ---- (d) SELECT on a row forgets its rebind -------------------------------
 

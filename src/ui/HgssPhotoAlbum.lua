@@ -115,7 +115,7 @@ function A:update()
       self.actions = nil
       if a.cursor == 1 then self.viewing = i
       elseif a.cursor == 2 then
-        self.prompt = { text = txt(self.game, 9, "Is it OK to delete this\nphoto?"), cursor = 2, yes = function()
+        self.prompt = { text = txt(self.game, 9, require("src.core.Strings")("Is it OK to delete this\nphoto?")), cursor = 2, yes = function()
           table.remove(self.album, i)
           if self.cursor > #self.album + 1 then self.cursor = #self.album + 1 end
         end }
@@ -138,7 +138,7 @@ function A:update()
       self.moving = nil
       if from ~= self.cursor then
         self.album[from], self.album[self.cursor] = self.album[self.cursor], self.album[from]
-        self.notice = { text = txt(self.game, 8, "The selected photos were\nswitched.") }
+        self.notice = { text = txt(self.game, 8, require("src.core.Strings")("The selected photos were\nswitched.")) }
       end
     else
       self.actions = { index = self.cursor, cursor = 1 }
@@ -176,7 +176,7 @@ function A:drawBottom()
       if k == self.actions.cursor then S.color({ 255, 228, 150 }); g.rectangle("fill", 188, y, 56, 20) end
       S.text(l, 194, y + 3)
     end
-    S.message(txt(self.game, 6, "What will you do with the\nselected photo?"))
+    S.message(txt(self.game, 6, require("src.core.Strings")("What will you do with the\nselected photo?")))
   elseif self.moving then
     S.message(txt(self.game, 7, "Switch with which photo?"))
   elseif self.prompt then

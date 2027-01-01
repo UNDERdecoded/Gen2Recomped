@@ -21,6 +21,7 @@ return {
   ground = {
     seatProps = true,
     kind = "hall", x0 = -58, z0 = -150, x1 = 58, z1 = 150,
+    openWalls = true, -- im1 (user 2026-12-31: "make sure indoors of the buildings match the outdoor shapes and styles"): im1.league_mid is the four walls, in the outside's marble, leaded windows and frieze
     wallH = 90,
     south = { h = 9, gaps = { { -16, 16 } }, porch = 20 },
     camCut = { h = 10, cope = "capb", capTex = WALL, capTint = { 150, 140, 120 } },
@@ -32,17 +33,16 @@ return {
       doorways = { { x = 0, z = -150, y = 0, f = 0, kind = "door", w = 24, h = 30, depth = 4 } }, -- the door ahead (north)
       hall = {
         surfaces = { carpet = CARPET },
-        cornice = { h = 8, d = 5, s = "band" },
-        skirting = { h = 6, d = 1.5, s = "plate" },
         floor = { ao = { w = 14, a = 0.45 },
           inlays = { { -14, -140, 14, 140, s = "carpet", tint = { 190, 60, 56 } },
             { -22, -22, 22, 22, s = "plate", tint = { 120, 190, 200 }, frame = { w = 2.5, h = 0.8, s = "band" } } } }, -- the tide-blue square behind
-        rim = { w = 60, s = "band", face = "wall", tint = { 204, 190, 160 } },
         apron = { depth = 100, s = "floor", tint = { 190, 176, 150 } },
       },
     },
   },
-  look = { glows = { { 0, 40, -146, 14, c = { 1.0, 0.8, 0.55 }, a = 0.35, pulse = 2 } } },
+  look = { cam = { dist = 225, pitch = 0.72 },
+    pools = { { -58, -129, 40, a = 0.30, glass = { 1, 0 } }, { 58, -129, 40, a = 0.16, glass = { -1, 0 } }, { -58, -86, 40, a = 0.30, glass = { 1, 0 } }, { 58, -86, 40, a = 0.16, glass = { -1, 0 } }, { -58, -43, 40, a = 0.30, glass = { 1, 0 } }, { 58, -43, 40, a = 0.16, glass = { -1, 0 } }, { -58, 0, 40, a = 0.30, glass = { 1, 0 } }, { 58, 0, 40, a = 0.16, glass = { -1, 0 } }, { -58, 43, 40, a = 0.30, glass = { 1, 0 } }, { 58, 43, 40, a = 0.16, glass = { -1, 0 } }, { -58, 86, 40, a = 0.30, glass = { 1, 0 } }, { 58, 86, 40, a = 0.16, glass = { -1, 0 } }, { -58, 129, 40, a = 0.30, glass = { 1, 0 } }, { 58, 129, 40, a = 0.16, glass = { -1, 0 } } }, -- im1: the sun through the leaded windows
+    glows = { { 0, 40, -146, 14, c = { 1.0, 0.8, 0.55 }, a = 0.35, pulse = 2 } } },
   npcs = {},
   triggers = {
     { id = "h2_back", x = 0, y = 0, z = 136, w = 34, d = 10, script = "league.hall_back", uxHint = { icon = "hand" } },
@@ -50,6 +50,7 @@ return {
     { id = "h2_plaque", x = -36, y = 0, z = 0, w = 30, d = 30, script = "league.hall_plaque_2", uxHint = { icon = "look" } },
   },
   props = {
+    { id = "league_walls", piece = "im1.league_mid", x = 0, y = 0, z = 0, f = 0, scale = 1, solid = false },
     { id = "h2_col1", piece = "realgam2.glass_pillar", coll = { "box", w = 6, d = 6 }, scale = 1.2, x = -44, y = -33, z = -90, f = 0 }, -- (sunk: the baked reflection under the floor)
     { id = "h2_col2", piece = "realgam2.glass_pillar", coll = { "box", w = 6, d = 6 }, scale = 1.2, x = 44, y = -33, z = -90, f = 0 },
     { id = "h2_col3", piece = "realgam2.glass_pillar", coll = { "box", w = 6, d = 6 }, scale = 1.2, x = -44, y = -33, z = 90, f = 0 },

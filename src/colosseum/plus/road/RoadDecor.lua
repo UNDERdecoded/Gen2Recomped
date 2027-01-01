@@ -203,7 +203,9 @@ function M.build(st, f, session)
   do local G = require("src.colosseum.plus.road.RoadGate"); if G.MODEL and st.gateZ and not (def.sea or def.seabed) then for _, w in ipairs({ "a", "b" }) do local zg = w == "a" and st.gateZ or (seg.length - st.gateZ); local yaw = math.deg(math.atan2(seg.roadX(zg + 20) - seg.roadX(zg - 20), 40)); place(st, f, content, G.MODEL, seg.roadX(zg), zg, yaw, 1, false) end end end -- polishA round 2: the town gates (library model; RoadGate's pillars keep their colliders)
   -- roadside scatter
   for _, sp in ipairs(M.scatterSpots(seg, def)) do
-    if place(st, f, content, sp[1], sp[2], sp[3], sp[4], sp[5], true) then M.stats.scatter = M.stats.scatter + 1 end
+    local free = true -- fos1: a flat with `clear` keeps the loose rocks off its building
+    for _, fl in ipairs(def.flats or {}) do if fl.clear and (sp[2] - fl.x) ^ 2 + (sp[3] - fl.z) ^ 2 < (fl.r + fl.clear) ^ 2 then free = false end end
+    if free and place(st, f, content, sp[1], sp[2], sp[3], sp[4], sp[5], true) then M.stats.scatter = M.stats.scatter + 1 end
   end
   pcall(require("src.colosseum.plus.road.RoadBiomeDecor").place, st, f, content, place) -- road3: biome / desert / seabed decor (road/RoadBiomeDecor)
   -- stops' own decor (relative to the stop's centre, road units)
@@ -211,7 +213,7 @@ function M.build(st, f, session)
     for _, p in ipairs(stop.decor or {}) do place(st, f, content, p[1], stop.x + (p[2] or 0), stop.z + (p[3] or 0), p[4], p[5], p.solid ~= false) end
   end
   -- extra placements (road units)
-  for _, p in ipairs((def.decor or {}).place or {}) do place(st, f, content, p[1], p[2], p[3], p[4], p[5], p.solid ~= false) end
+  for _, p in ipairs((def.decor or {}).place or {}) do local a = place(st, f, content, p[1], p[2], p[3], p[4], p[5], p.solid ~= false); if a then a.rk1 = p.rk end --[[ roadspeed1: which place it belongs to (RoadMerge) ]] if a and p.rk then require("src.colosseum.plus.road.RoadMore1").sized(st, a, p[5] or 1); require("src.colosseum.plus.road.RoadMore1").reach(a) end --[[ roaddress1: a library original was drawn at its own size whatever the data said ]] if a and p.y then a.y = p.y end --[[ ocean1: `y` = the piece at a set height: what floats or stands in the sea sat on its bed, 60 u down ]] if p.when or p.far then require("src.colosseum.plus.polish.TowerFall1").register(st, a, p) end end -- fos1: + when / far
   pcall(require("src.colosseum.plus.road.RoadFinds").place, st, f, content) -- ROAD round 2: the visible item boxes
   return got
 end
@@ -249,7 +251,7 @@ function M.update(st, f)
           local a = list[i]
           local lim = a.drawFar and (low and a.drawFar * 0.6 or a.drawFar) or far
           local d = math.sqrt((a.x - c[1]) ^ 2 + (a.z - c[3]) ^ 2)
-          a.hidden = d > lim
+          a.hidden = a.gone or d > lim -- fos1: + gone (polish/TowerFall1)
           if a.hidden then h = h + 1 end
           local s = math.abs(d - lim); if s < near then near = s end
         end
@@ -262,7 +264,7 @@ function M.update(st, f)
   end
   for _, a in ipairs(list) do
     local d2 = (a.x - c[1]) ^ 2 + (a.z - c[3]) ^ 2
-    local hide = d2 > (a.drawFar and (low and a.drawFar * 0.6 or a.drawFar) ^ 2 or far2) -- road3: small biome decor has a shorter reach
+    local hide = a.gone or d2 > (a.drawFar and (low and a.drawFar * 0.6 or a.drawFar) ^ 2 or far2) -- road3: small biome decor has a shorter reach
     a.hidden = hide
     if hide then hidden = hidden + 1 end
   end

@@ -118,8 +118,8 @@ return {
     { id = "core_box1", model = "t_box_00", x = -140, y = 0, z = 66, f = 90, solid = true },
   },
   finds = {
-    { id = "core_f1", x = -140, z = 66, item = 24, n = 2 },                -- REVIVE x2
-    { id = "core_f2", x = 140, z = -200, item = 20, n = 1, hidden = true }, -- MAX POTION
+    { id = "lq04_core_f1", x = -140, z = 66, item = 24, n = 2 },                -- REVIVE x2
+    { id = "lq04_core_f2", x = 140, z = -200, item = 20, n = 1, hidden = true }, -- MAX POTION
   },
   doors = {
     { id = "to_rig", x = 0, y = 0, z = 234, r = 10, to = { room = "plus:lq04_rig", entry = 3 } },

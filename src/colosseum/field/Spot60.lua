@@ -43,6 +43,13 @@ function M.update(cut, dt)
   cut.spot60 = #keep > 0 and keep or nil
 end
 
+-- crown1 (seen 2026-12-31): the clip runs at the game's own rate like every other model (0.5 a tick = 30 frames a second, field/FieldActor
+-- CLIP_RATE); at 60 the crown was gone after a third of a second
+function M.rate()
+  local A = require("src.colosseum.field.FieldActor")
+  return (A.FPS or 60) * (A.CLIP_RATE or 0.5)
+end
+
 -- in the field's 3D pass
 function M.draw3d(f, vp, view, opts)
   local cut = f.scripts and f.scripts.cut
@@ -57,7 +64,7 @@ function M.draw3d(f, vp, view, opts)
     local w = s.a
     a.x, a.y, a.z = w.x, w.y + (w.height or 17) + (E7.GAP or 2) - base, w.z
     a.facing = facing
-    a.frame = math.min((a.clip and a.clip.frames or 1) - 0.001, s.t * 60)
+    a.frame = math.min((a.clip and a.clip.frames or 1) - 0.001, s.t * M.rate())
     love.graphics.setColor(1, 1, 1, 1)
     local rec = a.m and a.m.rec
     local keep = rec and rec.lights

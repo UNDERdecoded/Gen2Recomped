@@ -77,9 +77,9 @@ return {
       place = {
         { "original.palm_short", -1450, 2350, 0, 1.3 },
         { "desert.rock_trio", -1560, 2470, 30, 1.2 },
-        { "original2.buoy", -800, 1400, 0, 1 },
+        { "original2.buoy", -800, 1400, 0, 1, y = 0 },
         { "snagem.wreck_hull", 1350, 4280, 40, 1.4 },
-        { "original2.rowboat", 1180, 4180, 120, 1 },
+        { "original2.rowboat", 1180, 4180, 120, 1, y = 0.6 },
         { "desert.stone_peak_a", -1900, 6420, 0, 1.6 },
         { "original2.palm_short_v2", -1820, 6300, 0, 1.3 },
         { "original.palm_short", 1700, 7600, 0, 1.2 },
@@ -93,11 +93,32 @@ return {
         { "original2.palm_short_v2", -700, 10100, 30, 1.4 },
         { "original.palm_short", 650, 10050, 0, 1.5 },
         { "desert.rock_pair_tall", 900, 10600, 0, 1.6 },
-        -- road3: the hidden lagoon's islet (an old shrine stone, a palm) and a buoy over every DIVE spot's dark water
+        -- road3: the hidden lagoon's islet (an old shrine stone, a palm); ocean1: the buoy over every DIVE spot is drawn by ocean/DiveLook1
         { "original3.ruin_column", 3030, 10720, 180, 1 },
         { "original2.palm_short_v2", 2985, 10700, 30, 1 },
-        { "original2.buoy", 560, 1460, 0, 1, solid = false },
-        { "original2.buoy", -2440, 2860, 0, 1, solid = false },
+        -- ocean1: the long legs of the sea: stacks, an arch to ride under, low rocks, reef tops, a sandbar, a light, channel markers (y = 0: the water's level)
+        { "ocean1.sea_stack", -700, 3300, 0, 1, y = 0 },
+        { "ocean1.sea_stack", 640, 5650, 200, 0.85, y = 0 },
+        { "ocean1.sea_stack", -960, 5250, 110, 0.85, y = 0 },
+        { "ocean1.sea_arch", 298, 6500, 0, 1, y = 0 },
+        { "ocean1.sea_rocks", -360, 2700, 20, 1, y = 0 },
+        { "ocean1.sea_rocks", 520, 3350, 140, 1, y = 0 },
+        { "ocean1.sea_rocks", -430, 7950, 250, 1.1, y = 0 },
+        { "ocean1.sea_rocks", 800, 8300, 60, 1, y = 0 },
+        { "ocean1.sea_rocks", 1980, 5500, 300, 1, y = 0 },
+        { "ocean1.reef_top", 700, 4650, 0, 1.1, y = 0 },
+        { "ocean1.reef_top", 1240, 4930, 80, 1.1, y = 0 },
+        { "ocean1.sandbar", -560, 4300, 15, 1, y = 0 },
+        { "ocean1.beacon", -860, 8420, 0, 1, y = 0 },
+        { "ocean1.channel_marker", 130, 900, 0, 1, y = 0 },
+        { "ocean1.channel_marker", -130, 2300, 0, 1, y = 0 },
+        { "ocean1.channel_marker", 130, 3700, 0, 1, y = 0 },
+        { "ocean1.channel_marker", -130, 5100, 0, 1, y = 0 },
+        { "ocean1.channel_marker", 130, 6100, 0, 1, y = 0 },
+        { "ocean1.channel_marker", -130, 7400, 0, 1, y = 0 },
+        { "ocean1.channel_marker", 130, 8600, 0, 1, y = 0 },
+        { "ocean1.gull_post", 170, 9230, 0, 1, y = 0 },
+        { "ocean1.gull_post", -170, 9230, 120, 1, y = 0 },
         -- kyogre7: HOLLOWMERE SEEN FROM THE SEA (the coordinator / user: "the town must be visible from outside"): a low-cost
         -- distant-view proxy of the crater town in the town's own pieces - the TIDE SHRINE (a tall white domed tower) on its
         -- island in the middle, the white town stacked on the ring's north / west / east tops (as the real town climbs its
@@ -132,9 +153,6 @@ return {
         { "phenac.palm", -2470, 2420, 0, 1.3, solid = false },
         { "phenac.palm", -2620, 2360, 0, 1.3, solid = false },
         { "phenac.palm", -2500, 2360, 0, 1.3, solid = false },
-        { "original2.buoy", -1440, 7060, 0, 1, solid = false },
-        { "original2.buoy", 2360, 7760, 0, 1, solid = false },
-        { "original2.buoy", -1040, 9060, 0, 1, solid = false },
       },
     },
     stops = {

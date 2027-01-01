@@ -33,7 +33,7 @@ local GameVersion = require("src.core.GameVersion")
 local TouchControls = {}
 
 -- idle vs pressed overlay opacity
-local ALPHA = 0.65
+local ALPHA = 0.70 -- (user 2026-12-31: 70 %, as the GameCube controls; was 0.65)
 local ALPHA_PRESSED = 0.95
 -- translucent backing disc behind each control: the prompt art is dark
 -- gray, so without it the controls melt into dark map areas

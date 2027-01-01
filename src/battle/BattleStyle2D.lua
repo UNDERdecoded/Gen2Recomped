@@ -367,6 +367,10 @@ local function inScope(st, fn, ...)
   V.current = st.ctx.donor
   BS().ensureLook(st)
   Font.restoreState(st.ctx.fontSnap)
+  local HT = require("src.render.HudTiles") -- battleui1: this donor's own HUD tiles (the last donor's stayed)
+  saved.hud = HT.captureState()
+  st.hudSnap = st.hudSnap or { font = st.data and st.data.font or st.ctx.get and st.ctx.get("font") or nil }
+  HT.restoreState(st.hudSnap)
   local Theme = require("src.ui.Theme")
   local themeSaved = {}
   for k, v in pairs(st.ctx.themeSnap or {}) do themeSaved[k] = Theme[k]; Theme[k] = v end
@@ -427,6 +431,8 @@ local function inScope(st, fn, ...)
   Assets.resolve = saved.resolve
   for k, v in pairs(themeSaved) do Theme[k] = v end
   Font.restoreState(saved.font)
+  st.hudSnap = HT.captureState()
+  HT.restoreState(saved.hud)
   V.current = saved.version
   if not res[1] then error(res[2], 0) end
   return unpack(res, 2, table.maxn(res))

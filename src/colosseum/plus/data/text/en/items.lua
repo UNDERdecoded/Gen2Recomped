@@ -46,5 +46,14 @@ return {
     lure_charm_desc = "Calls wild POKeMON. Use it: on or off.",
     tuned_coil_name = "TUNED COIL",
     tuned_coil_desc = "Doubles the DOWSING MCHN's reach.",
+    -- glide1: the gliders (plus/glide/GlideData1)
+    glider_canvas_name = "CANVAS GLIDER",
+    glider_canvas_desc = "Glide down from high places. Use it to carry it.",
+    glider_reed_name = "REED WING",
+    glider_reed_desc = "Glides farther than canvas. Use it to carry it.",
+    glider_storm_name = "STORM KITE",
+    glider_storm_desc = "Fast, and goes a long way. Use it to carry it.",
+    glider_sky_name = "SKY SAIL",
+    glider_sky_desc = "Hardly comes down at all. Use it to carry it.",
   },
 }

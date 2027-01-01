@@ -1179,10 +1179,20 @@ end
 -- player is never offered a switch that gets reverted under them. What reaches
 -- here is a value that arrived some other way -- a save written before the mod
 -- was installed, the mod manager's own page, another mod.
+--
+-- ...EXCEPT WITH ANOTHER GAME'S BATTLE UI (OPTIONS -> BATTLE UI): that battle
+-- is never staged on the map -- it is the other game's whole screen -- so its
+-- layout is the player's own choice, WIDE included.
+function OverworldBattle.otherBattleUi(g)
+  local ok, donor = pcall(function() return require("src.battle.BattleStyle").donor(g) end)
+  return ok and donor ~= nil
+end
+
 function OverworldBattle.forceOG(g)
   g = g or game()
   local opts = g and g.save and g.save.options
   if not opts or opts.battleLayout ~= "wide" then return false end
+  if OverworldBattle.otherBattleUi(g) then return false end
   opts.battleLayout = "og"
   if g.writeOptions then pcall(g.writeOptions, g) end
   return true
@@ -1224,6 +1234,10 @@ function OverworldBattle.begin(state, battle)
   -- the fight is staged from here on, so the layout it is composed for is not
   -- optional any more (see forceOG)
   OverworldBattle.forceOG()
+  -- (WIDE kept for another game's BATTLE UI: nothing here is composed for it,
+  -- so that battle is not staged, whichever screen it ends up drawn with)
+  local layout = game() and game().save and game().save.options
+  if layout and layout.battleLayout == "wide" then return false end
 
   session = { state = state, arena = arena, battle = battle, shot = nil,
               armed = false, token = "-" }

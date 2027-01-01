@@ -23,9 +23,14 @@
 -- in a flash. No match: "<NAME> can't work this." - it plays by the landing spot a moment and comes back. Never a battle,
 -- never on a door / person / HM site (they are not nodes), roads only (the outpost field).
 
+-- harvfollow1 (user 2026-12-30: "when I have my pokemon following me and then throw it out to harvest something it throws a
+-- second one out instead of just directing the pokemon I have out already to harvest it"): when the POKeMON to throw is the
+-- one walking behind Wes (follow/Follow), no ball: M.out.own - the follower itself runs to the work and back (Follow.lend).
+
 local D = require("src.colosseum.plus.outpost.OutpostData")
 
 local M = {}
+M.USE_FOLLOWER = true -- harvfollow1: false = always a ball and a second body, as before
 M.out = nil       -- { member, phase, t, x, y, z, ..., fo, node }
 M.pick = 1        -- the party index to throw
 M.stats = { throws = 0, works = 0, hits = 0, refusals = 0, recalls = 0, mouse = 0, pad = 0, touch = 0 }
@@ -38,6 +43,7 @@ local floor, max, min, abs, sqrt, sin, cos, rad, deg, atan2 = math.floor, math.m
 local function OP() return require("src.colosseum.plus.outpost.Outpost") end
 local function Rig() return require("src.colosseum.plus.outpost.OutpostRig") end
 local function sound(f, id) pcall(function() require("src.colosseum.ColosseumAudio").play(id, f and f.cache) end) end
+local function Fol() return require("src.colosseum.follow.Follow") end -- harvfollow1
 local function party(f) local shop = f.scripts and f.scripts.shop; return shop and shop.st and shop.st.party or {} end
 
 function M.member(f)
@@ -103,12 +109,17 @@ function M.request(f, why)
   local r = rad(p.facing or 0)
   local tx, tz = p.x + sin(r) * M.RANGE, p.z + cos(r) * M.RANGE
   local ty = (f.coll and f.coll.sample and f.coll:sample(tx, tz)) or p.y
+  if M.sendFollower(f, mem, tx, ty, tz, why) then return true end -- harvfollow1
   M.out = { member = mem, phase = "wind", t = 0, sx = p.x, sy = p.y + 14, sz = p.z, tx = tx, ty = ty, tz = tz, why = why }
   M.stats.throws = M.stats.throws + 1
   M.stats[why] = (M.stats[why] or 0) + 1
   return true
 end
 
+function M.live(n) -- harvfollow1: still a node of this road? (built over, the field remade)
+  for _, k in ipairs(OP().nodes) do if k == n then return true end end
+  return false
+end
 local function nodeNear(x, z, r)
   local best, bd
   for _, n in ipairs(OP().nodes) do
@@ -118,6 +129,46 @@ local function nodeNear(x, z, r)
     end
   end
   return best
+end
+
+-- what the POKeMON does where it is: a throw target's scene, the node it can work, or nothing (the landing's own lines; o.fo stands there)
+local function decide(f, o, targets) -- harvfollow1: out of M.tick, for the follower too
+  local fo = o.fo
+  for _, fn in ipairs(targets and M.TARGETS or {}) do local okT, took = pcall(fn, f, o, "land", o.tx, o.tz); if okT and took then o.plan = "target"; M.stats.targets = (M.stats.targets or 0) + 1; break end end -- build3: a throw target (CAMP: a cage)
+  o.node = o.plan ~= "target" and nodeNear(o.tx, o.tz, M.NEAR) or nil
+  if o.plan == "target" then
+    -- (the target runs its own scene)
+  elseif o.node and M.works(f, o.member, o.node.kind) then
+    o.plan = "work"
+    M.stats.works = M.stats.works + 1
+    OP().float(fo.x, fo.y + 24, fo.z, (tostring(o.member.name or "POKeMON")):upper() .. " GETS TO WORK!", { 0.6, 1, 0.6 })
+  else
+    o.plan = "play"
+    M.stats.refusals = M.stats.refusals + 1
+    OP().session():toast((tostring(o.member.name or "POKeMON")):upper() .. (o.node and " can't work this." or " found nothing to work here."), 3)
+  end
+end
+
+-- harvfollow1: the follower goes itself -> true. A throw target in reach (a camp's cage): to the landing spot first ("go")
+function M.sendFollower(f, mem, tx, ty, tz, why)
+  if not M.USE_FOLLOWER then return false end
+  local o = { member = mem, own = true, phase = "go", t = 0, tx = tx, ty = ty, tz = tz, why = why }
+  local ok, fo = pcall(Fol().lend, f, o)
+  if not (ok and fo) then return false end
+  o.fo = fo
+  M.out = o
+  M.stats.sent = (M.stats.sent or 0) + 1
+  M.stats[why] = (M.stats[why] or 0) + 1
+  if not M.targetsCan(f) then decide(f, o, false); o.phase = o.plan end
+  sound(f, 0x44)
+  return true
+end
+-- harvfollow1: is this party member out by a BALL now? (Follow hides its own body of it meanwhile; dt: a throw nobody ticks any more does not count)
+function M.hasOut(member, dt)
+  local o = M.out
+  if not (M.USE_FOLLOWER and o and not o.own and Fol().same(o.member, member)) then return false end
+  o.idle = (o.idle or 0) + (dt or 0)
+  return o.idle < 1
 end
 
 local function ensureBody(f, o)
@@ -139,6 +190,12 @@ function M.tick(f, dt)
   local F = require("src.colosseum.follow.Follow")
   local p = f.player
   o.t = o.t + dt
+  o.idle = 0 -- harvfollow1
+  if o.own and not F.holds(f, o) then M.out = nil; return end -- harvfollow1: back in its ball / a new room / a new lead: Follow has it again
+  if M.USE_FOLLOWER and o.plan == "target" and not o.own then -- harvfollow1: the cage's break scene shows this POKeMON itself
+    local okW, whyH = pcall(F.hiddenWhy, f)
+    if okW and (whyH == "scene" or whyH == "scene camera") then M.out = nil; return end
+  end
   if o.phase == "wind" then
     if sk then sk.outpost2 = { act = "throw", t = min(1, o.t / 0.7), name = body.m and body.m.rec and body.m.rec.name } end
     if o.t >= 0.38 then o.phase, o.t = "fly", 0; sound(f, 0x44) end
@@ -154,47 +211,43 @@ function M.tick(f, dt)
       sound(f, 0x3CA)
       OP().burst(o.tx, o.ty + 6, o.tz, { 1, 1, 1 }, 14, 40, true)
       o.fo = { trail = {}, visible = true, appear = 0, x = o.tx, y = o.ty, z = o.tz, facing = p.facing or 0 }
-      for _, fn in ipairs(M.TARGETS) do local okT, took = pcall(fn, f, o, "land", o.tx, o.tz); if okT and took then o.plan = "target"; M.stats.targets = (M.stats.targets or 0) + 1; break end end -- build3: a throw target (CAMP: a cage)
-      o.node = o.plan ~= "target" and nodeNear(o.tx, o.tz, M.NEAR) or nil
-      if o.plan == "target" then
-        -- (the target runs its own scene)
-      elseif o.node and M.works(f, o.member, o.node.kind) then
-        o.plan = "work"
-        M.stats.works = M.stats.works + 1
-        OP().float(o.tx, o.ty + 24, o.tz, (tostring(o.member.name or "POKeMON")):upper() .. " GETS TO WORK!", { 0.6, 1, 0.6 })
-      else
-        o.plan = "play"
-        M.stats.refusals = M.stats.refusals + 1
-        OP().session():toast((tostring(o.member.name or "POKeMON")):upper() .. (o.node and " can't work this." or " found nothing to work here."), 3)
-      end
+      decide(f, o, true) -- harvfollow1: (the same lines, shared)
     end
   else
     ensureBody(f, o)
     local fo = o.fo
     local moved = 0
+    local function face(want) -- harvfollow1: the follower turns, it does not snap round
+      if not o.own then fo.facing = want; return end
+      local df = (want - (fo.facing or 0) + 180) % 360 - 180
+      fo.facing = (fo.facing or 0) + max(-540 * dt, min(540 * dt, df))
+    end
     local function walkTo(x, z, stop)
       local dx, dz = x - fo.x, z - fo.z
       local d = sqrt(dx * dx + dz * dz)
-      if d <= stop then return true end
+      if d <= stop + 0.05 then return true end -- harvfollow1: + 0.05 (rounding at road coordinates left it standing by the node for good)
       local step = min(d - stop, M.SPEED * dt)
       fo.x, fo.z = fo.x + dx / d * step, fo.z + dz / d * step
-      fo.facing = deg(atan2(dx, dz))
+      face(deg(atan2(dx, dz)))
       moved = step
       return false
     end
-    if o.phase == "burst" then
+    if o.phase == "go" then -- harvfollow1: to the throw target, then the landing's own test
+      if walkTo(o.tx, o.tz, 14) or o.t > 4 then decide(f, o, true); o.phase, o.t = o.plan, 0 end
+    elseif o.phase == "burst" then
       fo.appear = min(1, o.t / 0.4)
       if o.t >= 0.45 then o.phase, o.t = o.plan, 0 end
     elseif o.phase == "work" then
       local n = o.node
-      if not n or n.spent then o.phase, o.t = "return", 0
+      if not n or n.spent or (o.own and not M.live(n)) then o.phase, o.t = "return", 0
       elseif walkTo(n.x, n.z, (D.NODES[n.kind].r or 10) + 8) then
-        fo.facing = deg(atan2(n.x - fo.x, n.z - fo.z))
+        face(deg(atan2(n.x - fo.x, n.z - fo.z)))
         o.workT = (o.workT or 0) + dt
         if o.workT >= D.THROWN_RATE then
           o.workT = 0
           fo.hop = 0.45
-          if fo.body and fo.body.actor then pcall(function() fo.body.actor:setRole("attack") end) end
+          if o.own then F.attackPose(fo) -- harvfollow1: (its resting clip comes back)
+          elseif fo.body and fo.body.actor then pcall(function() fo.body.actor:setRole("attack") end) end
           local gopts = { thrown = { name = o.member.name } }
           OP().pendingOpts = gopts
           OP().gather(f, n, gopts)
@@ -206,6 +259,9 @@ function M.tick(f, dt)
     elseif o.phase == "play" or o.phase == "target" then -- build3: a throw target's POKeMON stands and hops too
       if o.t > (o.phase == "target" and (o.targetSecs or 2.5) or 2.5) then o.phase, o.t = "return", 0 end
       if floor(o.t * 2) ~= floor((o.t - dt) * 2) then fo.hop = 0.45 end
+    elseif o.phase == "return" and o.own then -- harvfollow1: back to its place behind Wes; Follow walks it from there
+      F.restPose(fo)
+      if walkTo(p.x, p.z, F.gapFor(fo.body, f.partner ~= nil)) or o.t > 8 then F.giveBack(F.state); M.out = nil; return end
     elseif o.phase == "return" then
       if walkTo(p.x, p.z, 16) or o.t > 6 then
         OP().burst(fo.x, fo.y + 6, fo.z, { 1, 0.5, 0.5 }, 10, 30, true)
@@ -214,7 +270,8 @@ function M.tick(f, dt)
         return
       end
     end
-    fo.y = (f.coll and f.coll.sample and f.coll:sample(fo.x, fo.z)) or fo.y
+    if o.own then fo.y = F.floorFor(f, fo.x, fo.z, fo.y) -- harvfollow1: the follower's own floor
+    else fo.y = (f.coll and f.coll.sample and f.coll:sample(fo.x, fo.z)) or fo.y end
     fo.speedS = moved / max(1e-3, dt)
     if fo.body then pcall(F.animate, fo, dt, moved) end
     if o.phase ~= "return" and sqrt((p.x - fo.x) ^ 2 + (p.z - fo.z) ^ 2) > M.FAR then o.phase, o.t = "return", 0 end
@@ -223,7 +280,7 @@ end
 
 function M.draw3d(f, vp, view, opts)
   local o = M.out
-  if not o then return end
+  if not o or o.own then return end -- harvfollow1: Follow draws its own
   local F = require("src.colosseum.follow.Follow")
   if o.phase == "fly" and o.bx then
     -- the ball: red over white (original billboards), its landing ring

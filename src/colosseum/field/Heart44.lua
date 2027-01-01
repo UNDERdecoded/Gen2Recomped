@@ -87,6 +87,7 @@ end
 
 -- one step for the party (0x801ED3B8); flags: the story flags (the Shadow row's +0x14 freeze flag)
 function M.step(f, members)
+  if not require("src.colosseum.field.OnFoot").is(f) then M.stats.rode = (M.stats.rode or 0) + 1; return end -- onfoot1: riding is not walking
   local d = require("src.colosseum.battle.Battle20").data(f)
   M.stats.steps = M.stats.steps + 1
   local flags = f and (f.flags or (f.scripts and f.scripts.flags))

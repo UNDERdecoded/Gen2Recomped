@@ -55,7 +55,7 @@ function M.encode(room, base, stateOf)
       if dx >= 0 and dx <= 96 and dz >= 0 and dz <= 96 then
         local s, sp = "1", nil
         if stateOf then s, sp = stateOf(p) end
-        local t = b36(bd.ix, 2) .. b36(dx, 2) .. b36(dz, 2) .. tostring((p.r or 0) % 4) .. (s or "1")
+        local t = b36((D.BUILD[bd.old] or bd).ix, 2) .. b36(dx, 2) .. b36(dz, 2) .. tostring((p.r or 0) % 4) .. (s or "1")
         if s == "2" and sp then t = t .. "~" .. b36(sp, 3) end
         parts[#parts + 1] = t
       end
@@ -109,6 +109,7 @@ function M.encode2(room, base)
       q.mat, q.col, q.mx = p.mat, p.col, p.mx and true or nil
       if D.BUILD[p.b].statue and tonumber(p.sp) then q.sp, q.sh = floor(tonumber(p.sp)), p.sh and true or nil end -- cpstat2: a statue's species index + purified flag (nothing personal)
       bp.pieces[#bp.pieces + 1] = q
+      do local old = D.BUILD[p.b].old; if old then q.b = old; bp.more = bp.more or {}; bp.more[#bp.pieces] = p.b end end -- outunlock1: an older client gets a stand-in, the real id rides beside it (OutpostBlueprint.MORE_GROUP)
       if M.SEAT3 and p.seatY and not p.dy then bp.seats = bp.seats or {}; bp.seats[#bp.pieces] = p.seatY end -- obuild3: a snapped kit piece's level (OutpostBlueprint.SEAT_GROUP; an older client skips it)
     end
   end
@@ -135,6 +136,7 @@ function M.decode2(s)
   for i, q in ipairs(bp.pieces) do
     local p = { n = i, b = q.b, x = cx + q.x, z = cz + q.z, dy = q.dy, y = q.y, rx = q.rx, rz = q.rz, sx = q.sx, sy = q.sy, sz = q.sz, mat = q.mat, col = q.col, mx = q.mx }
     p.sp, p.sh = q.sp, q.sh -- cpstat2
+    do local m = bp.more and bp.more[i]; if m and D.BUILD[m] then p.b = m end end -- outunlock1: (a piece newer than this client keeps its stand-in)
     if not p.dy and bp.seats then p.seatY = bp.seats[i] end -- obuild3
     local ry = (q.ry or 0) % 360
     if ry % 90 == 0 then p.r = floor(ry / 90) % 4 else p.ry = ry end

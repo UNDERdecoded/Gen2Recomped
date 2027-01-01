@@ -11,8 +11,8 @@
 -- Outpost.claimOk hands the test here (its "-- build8" line). The rule, in road units (OutpostData8.CLAIM):
 --   * any land road (OutpostData8.ROADS); on a road with levelled LOTS a lot still takes a claim at once (it was made for
 --     one) but the open land beside the road does too;
---   * the plot's near edge keeps a short gap from the ribbon's walk band; its centre stays within maxOff of the road and
---     its far edge inside the terrain's chunks; its centre `gate` u from either end (the gates and town vistas);
+--   * the plot's near edge keeps a short gap from the ribbon's walk band; it may stand as far out as the land goes (farclaim1) and
+--     its far edge stays inside the terrain's chunks; its centre `gate` u from either end (the gates and town vistas);
 --   * the plot keeps clear of every STOP (settlements, hideouts, outposts, caves, camps, oases - their own circle + a gap),
 --     the ENEMY CAMPS (enemycamp/CampData), the JUMP sites (jump/JumpSites), other players' bases shown on the road
 --     (OutpostVisit.ghosts), the road's keep circles (doors, people, finds, buildings, triggers: Outpost.landFree) and the
@@ -79,9 +79,9 @@ function M.rule(env, lx, lz, P)
   local off = abs(lx - rx)
   if not env.lot then
     if off < R.minOff + P * 0.5 then return why("road") end -- (round 1's gap: the plot's centre half a plot beyond the walk band)
-    if off > C.maxOff then return why("far") end
+    if C.maxOff and off > C.maxOff then return why("far") end -- farclaim1: no limit any more
   end
-  if env.chunksX and (lx - P < env.chunksX[1] + 500 or lx + P > env.chunksX[2] - 500) then return why("edge") end
+  if env.chunksX and (lx - P < env.chunksX[1] + C.edge or lx + P > env.chunksX[2] - C.edge) then return why("edge") end
   if env.length and (lz < C.gate or lz > env.length - C.gate) then return why("gate") end
   local reach = P * 1.42 -- the plot's corner
   for _, s in ipairs(env.stops or {}) do

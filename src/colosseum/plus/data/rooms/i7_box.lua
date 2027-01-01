@@ -11,6 +11,8 @@
 --   * the signalwoman TESS (Shadow SABLEYE) at her desk; SQ39's second manifest page in the desk's tray.
 local FLOOR = { room = "M2_out", mat = 7, px = { 2, 436, 124, 124 }, tile = 40 }        -- Pyrite's worn concrete (the box floor)
 local WALL = { room = "D1_labo_B1", mat = 17, px = { 0, 0, 128, 256 }, tile = 34 }
+local PATCH = { room = "M2_out", mat = 7, px = { 912, 562, 110, 76 }, tile = 30 } -- im1: the outside's own plates
+local BEAM = { room = "M2_out", mat = 7, px = { 498, 626, 244, 60 }, tile = 40 }
 local BAND = { room = "D1_labo_B1", mat = 17, px = { 768, 640, 256, 64 }, tile = 60 }
 local IRON = { room = "M2_out", mat = 7, px = { 912, 562, 110, 80 }, tile = 24 }
 local TRIAL = "i7_levers"
@@ -24,10 +26,11 @@ return {
     seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "hall", x0 = -130, z0 = -130, x1 = 130, z1 = 130,
     camCut = { h = 12, cope = "capb", capTex = WALL, capTint = { 92, 96, 104 } }, -- polishB r2: the cut walls' tops in the room's own wall picture shaded dark, as the disc's cut walls read (they were white band slabs: tables in the field camera) --
-    wallH = 70,
+    openWalls = true, -- im1 (user 2026-12-31: "make sure indoors of the buildings match the outdoor shapes and styles"): im1.sigbox_hall is the four walls: the outside's patched plates, beams and shuttered windows
+    wallH = 92,
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },
     exitMark = true,
-    dress = { floor = FLOOR, wall = WALL, band = { room = "D1_labo_B1", mat = 17, px = { 768, 640, 256, 64 }, tile = 60, h = 6 }, trim = BAND, plate = IRON },
+    dress = { floor = FLOOR, wall = PATCH, band = { room = "M2_out", mat = 7, px = { 498, 626, 244, 60 }, tile = 40, h = 4 }, trim = BEAM, plate = IRON },
     walls = {
       -- the LEVER GALLERY (north): its rail either side of the gate
       { -130, -82, -26, -76, 14 }, { 26, -82, 130, -76, 14 },
@@ -38,17 +41,13 @@ return {
     polish = {
       faces = false,
       hall = {
-        pilasters = { every = 52, w = 10, d = 4, s = "trim", base = { h = 8, d = 2, s = "trim" }, cap = { h = 5, d = 3, s = "band" } },
-        ledges = { { y = 40, h = 4, d = 3, s = "band" } },
-        cornice = { h = 6, d = 5, s = "trim" },
-        skirting = { h = 6, d = 1.5, s = "trim" },
         floor = { ao = { w = 16, a = 0.5 } },
-        rim = { w = 100, s = "trim", face = "wall", tint = { 150, 140, 130 } },
         apron = { depth = 140, s = "floor", tint = { 120, 100, 86 } },
       },
     },
   },
   look = {
+    cam = { dist = 215, pitch = 0.70 }, -- im1: the walls are in the picture
     decals = { -- l11gen: ground wear (legends/LegendLife)
       { -58, -15, 14, 8, 179, kind = "oil", c = { 24, 22, 22 }, a = 0.28 },
       { 97, -96, 7, 5, 136, kind = "oil", c = { 24, 22, 22 }, a = 0.29 },
@@ -104,6 +103,7 @@ return {
     { id = "sq39_p2", x = 104, y = 0, z = 70, w = 18, d = 12, script = "sq39.p2", when = { flag = "i7.asked" } },
   },
   props = {
+    { id = "im1_walls", piece = "im1.sigbox_hall", x = 0, y = 0, z = 0, f = 0, scale = 1, solid = false },
     { id = "l11_1", piece = "interiors.crate_stack_small", x = -95, y = 0, z = -32, f = 130, scale = 0.86 }, -- l11gen
     { id = "l11_2", piece = "cipher_lab.steel_cylinder", x = -85, y = 0, z = -35, f = 348, scale = 0.80, solid = false }, -- l11gen
     { id = "l11_3", piece = "cipher_lab.floor_clamp", x = -1, y = 0, z = -20, f = 135, scale = 0.68, solid = false }, -- l11gen

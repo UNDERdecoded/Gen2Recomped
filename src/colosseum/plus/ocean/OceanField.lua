@@ -278,7 +278,7 @@ function M.tick(session, f, dt)
   if M.OFF or not (session and f and f.player) then return end
   M.session = session
   local oc = M.def(f)
-  if not oc then M.state = nil; return end
+  if not oc then if M.state then local WL = package.loaded["src.colosseum.plus.ocean.WhirlLook1"]; if WL then WL.hush() end end; M.state = nil; return end -- ocean1: the roar stops with the room
   local s = M.state
   local coll = collOf(f)
   if not s or s.f ~= f or s.def ~= oc or s.coll ~= coll then s = M.enter(session, f, oc); s.coll = coll end
@@ -350,6 +350,7 @@ function M.tick(session, f, dt)
   s.wasCarried = s.carrying ~= nil
   -- kyogre9: whirlpools (ocean/OceanWhirl: drawn in, spun, thrown out at the core)
   if oc.whirls then pcall(require("src.colosseum.plus.ocean.OceanWhirl").tick, session, f, s, oc, dt, isBusy, say, sound, M.place) end
+  if oc.whirls then pcall(require("src.colosseum.plus.ocean.WhirlLook1").sound, f, oc, s.t) end -- ocean1: the roar
   -- BLACKWATER: only a WATER type or a LIGHT POKeMON in the lead holds it back
   local okP = Rules.pressureOk(ld.tier, ld.water)
   s.pressureOk = okP

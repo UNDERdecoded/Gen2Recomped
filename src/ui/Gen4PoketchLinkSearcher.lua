@@ -33,9 +33,9 @@ local T = { TITLE = 0, SEARCHING = 1, ERROR = 2, UNUSABLE = 3, DONT_MOVE = 4,
   STATUS = 5, UNION = 6, UNDERGROUND = 7, COLOSSEUM = 8, OTHER = 9, TOUCH = 10 }
 local FALLBACK = {
   [0] = "LINK SEARCHER",
-  "Searching for wireless\ncommunications activity\nPlease wait.",
+  require("src.core.Strings").source("Searching for wireless\ncommunications activity\nPlease wait."),
   "Error!", "Search is unusable here.",
-  "Please don't move\nwhile searching.",
+  require("src.core.Strings").source("Please don't move\nwhile searching."),
   "LINK STATUS", "Union Room", "Underground", "Colosseum", "Other Links",
   "Touch to begin communication!",
 }
@@ -51,7 +51,7 @@ local function lines(s)
 end
 
 function M.text(watch, id)
-  return watch:textBank(BANK, id, FALLBACK[id])
+  return watch:textBank(BANK, id, FALLBACK[id] and require("src.core.Strings")(FALLBACK[id]))
 end
 
 -- MapHeader_IsPokemonCenter2: the map header's type is POKECENTER.

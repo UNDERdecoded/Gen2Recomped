@@ -34,7 +34,7 @@ M.ASPECT = { stick = 1, dpad = 1, a = 1, b = 1, x = 0.62, y = 1.45, z = 2.2, sta
 
 M.SCALE_MIN, M.SCALE_MAX, M.SCALE_STEP = 0.5, 2.0, 0.1
 M.ALPHA_MIN, M.ALPHA_MAX, M.ALPHA_STEP = 0.15, 1.0, 0.05
-M.ALPHA_DEFAULT = 0.75
+M.ALPHA_DEFAULT = 0.70 -- (user 2026-12-31: 70 %, as core/TouchControls; was 0.75)
 -- the smallest a control may draw, in LÖVE units (a fingertip; Apple / Android guidance ~44-48)
 M.MIN_PX = 40
 

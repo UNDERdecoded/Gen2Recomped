@@ -99,6 +99,12 @@ return {
       { species = 58, min = 28, max = 31, weight = 3 },   -- Growlithe
       { species = 28, min = 28, max = 31, weight = 2 },   -- Sandslash
     } },
+    { id = "r8_water", stage = "M1_out_bf", mons = { -- road8b: the oasis, the Long Tank, the farm pond
+      { species = 183, min = 28, max = 31, weight = 3 },  -- Marill
+      { species = 118, min = 28, max = 31, weight = 3 },  -- Goldeen
+      { species = 194, min = 28, max = 30, weight = 2 },  -- Wooper
+      { species = 55, min = 30, max = 32, weight = 1 },   -- Golduck
+    } },
     { id = "r8_rocks", stage = "M1_out_bf", mons = {
       { species = 75, min = 28, max = 31, weight = 3 },   -- Graveler
       { species = 207, min = 28, max = 31, weight = 2 },  -- Gligar

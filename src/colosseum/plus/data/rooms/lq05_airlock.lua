@@ -43,7 +43,7 @@ return {
         { -84, -150, -44, -110, 12, 0, axis = "z" },   -- the west stair up into the hall
         { 44, -150, 84, -110, 12, 0, axis = "z" },     -- the east stair
       },
-      face = { h = 110, noLip = true, over = 14, open = false, back = 26, amp = 5, scale = 30, low = 24, lowCrown = 60, tile = 34, tex = PANEL, crownTex = LPLATE,
+      face = { h = 72, --[[ smallbugs: 110 -> 72 (the pump core's roof hid the arms from the camera) ]] noLip = true, over = 14, open = false, back = 26, amp = 5, scale = 30, low = 24, lowCrown = 60, tile = 34, tex = PANEL, crownTex = LPLATE,
         tint = { 196, 204, 210 }, topDark = 0.5, seed = 41 },
       ledge = { amp = 1.5, tex = LPLATE, tint = { 200, 206, 212 } },
     },

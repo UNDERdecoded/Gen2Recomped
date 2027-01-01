@@ -192,7 +192,7 @@ check(quitHook:find('package.loaded["src.update.Check"].shutdown', 1, true) ~= n
 -- so the quit event exits the process outright.  It has to sit after the
 -- love.quit() veto test, or the editor's abort-quit path would die on a quit
 -- it refused.
-local quitBranch = mainSrc:match('if name == "quit" then(.-)\n%s*end\n')
+local quitBranch = mainSrc:match('if name == "quit" then\n(.-)\n        end\n') -- love.run's branch, not the error screen's one-liner
 check(quitBranch ~= nil, "love.run still handles the quit event")
 quitBranch = quitBranch or ""
 local vetoAt = quitBranch:find("not love%.quit()")

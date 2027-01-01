@@ -6,10 +6,10 @@
 return {
   kind = "models",
   list = {
-    { id = "lib_reeds", file = "models/lib_reeds.glb", title = "LIB: oasis reeds" },
+    { id = "lib_reeds", file = "models/lib_reeds_oc1.glb", title = "LIB: oasis reeds" }, -- ocean1
     { id = "lib_desert_shrub", file = "models/lib_desert_shrub.glb", title = "LIB: desert shrub" },
-    { id = "lib_seaweed", file = "models/lib_seaweed_cpm4.glb", title = "LIB: seaweed fronds" }, -- cpmodel4
-    { id = "lib_coral_rock", file = "models/lib_coral_rock_cpm1.glb", title = "LIB: coral-like rock" }, -- cpmodel1: re-made (make_library_models_cpmodel1.py)
+    { id = "lib_seaweed", file = "models/lib_seaweed_uw1.glb" --[[ under1 ]], title = "LIB: seaweed fronds" }, -- cpmodel4
+    { id = "lib_coral_rock", file = "models/lib_coral_rock_uw1.glb" --[[ under1 ]], title = "LIB: coral-like rock" }, -- cpmodel1: re-made (make_library_models_cpmodel1.py)
     { id = "lib_climb_face", file = "models/lib_climb_face.glb", title = "LIB: stepped climb face" },
     { id = "lib_cracked_rock", file = "models/lib_cracked_rock.glb", title = "LIB: cracked rock (ROCK SMASH)" },
     { id = "lib_boulder", file = "models/lib_boulder.glb", title = "LIB: boulder (STRENGTH)" },
@@ -17,10 +17,10 @@ return {
     { id = "lib_gym_sign", file = "models/lib_gym_sign_cpm1.glb", title = "LIB: gym sign" }, -- cpmodel1
     { id = "lib_badge_plinth", file = "models/lib_badge_plinth_cpm1.glb", title = "LIB: badge plinth" }, -- cpmodel1
     { id = "lib_road_gate_post", file = "models/lib_road_gate_post_cpm3.glb", title = "LIB: road gate post" }, -- cpmodel3: re-made (make_library_models_cpmodel3.py)
-    { id = "lib_road_barrier", file = "models/lib_road_barrier.glb", title = "LIB: road barrier" },
+    { id = "lib_road_barrier", file = "models/lib_road_barrier_ms3.glb", title = "LIB: road barrier" },
     { id = "lib_camp_tent", file = "models/lib_camp_tent_cpm2.glb", title = "LIB: camp tent" }, -- cpmodel2: re-made (make_library_models_cpmodel2.py)
     { id = "lib_campfire", file = "models/lib_campfire_cpm1.glb", title = "LIB: campfire" }, -- cpmodel1
-    { id = "lib_lily_pads", file = "models/lib_lily_pads.glb", title = "LIB: lily pads" },
+    { id = "lib_lily_pads", file = "models/lib_lily_pads_ms9.glb", title = "LIB: lily pads" },
     { id = "lib_palm_short", file = "models/lib_palm_short_mp3.glb", title = "LIB: short palm" }, -- modelsplus3: the rebuilt palm (library_mp3.lua)
   },
 }

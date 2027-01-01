@@ -60,7 +60,7 @@ local props = {
   { id = "rs_flood", piece = "crowns.floodrig", x = 64, y = Y, z = -204, f = 300 },
   { id = "rs_gen", piece = "crowns.generator", x = 52, y = Y, z = -296, f = 300 },
   { id = "rs_crate1", piece = "crowns.crate", x = 90, y = Y, z = -290, f = 40 },
-  { id = "rs_crate2", piece = "crowns.crate", x = -96, y = Y, z = -214, f = 70 },
+  { id = "rs_crate2", piece = "crowns.field_case", x = -96, y = Y, z = -214, f = 70 },
 }
 -- the broadleaves: the montage's lone tree west of the plain, more along the edges (the intro's wind-bent trees)
 for _, t in ipairs({ { "rs_tr1", "oak_a", -120, -24, 60 }, { "rs_tr2", "oak_b", 238, -206, 200 }, { "rs_tr3", "oak_a", -252, -232, 300 },

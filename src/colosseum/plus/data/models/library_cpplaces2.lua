@@ -22,8 +22,8 @@ add("lib_rl_bush_cpp2", "lib_bush_cpw2", 0.9, "bush (x0.9, ~13 u)")
 -- THE ASHEN STEPPE: the charred trees, the ruined wall line
 add("lib_rl_dead_a_cpp2", "lib_tree_dead_a_cpw2", 0.7, "charred tree A (x0.7, ~45 u)")
 add("lib_rl_dead_b_cpp2", "lib_tree_dead_b_cpw2", 0.7, "charred tree B (x0.7, ~46 u)")
-add("lib_rl_ruinwall_a_cpp2", "lib_ruinwall_a_cpw3", 1.4, "ruined wall, low (x1.4, ~22 u long)")
-add("lib_rl_ruinwall_b_cpp2", "lib_ruinwall_b_cpw3", 1.4, "ruined wall, arched window (x1.4, ~34 u tall)")
+add("lib_rl_ruinwall_a_cpp2", "lib_ruinwall_a_mb1", 1.4, "ruined wall, low (x1.4, ~22 u long)")
+add("lib_rl_ruinwall_b_cpp2", "lib_ruinwall_b_mb1", 1.4, "ruined wall, arched window (x1.4, ~34 u tall)")
 -- THE MIRRORLAKE: the far shore's pines, ferns, the stone in the spring
 add("lib_rl_pine_a_cpp2", "lib_tree_pine_a_cpw2", 0.55, "conifer A (x0.55, ~57 u)")
 add("lib_rl_pine_b_cpp2", "lib_tree_pine_b_cpw2", 0.55, "conifer B (x0.55, ~57 u)")

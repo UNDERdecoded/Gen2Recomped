@@ -80,8 +80,12 @@ local HUD_DEFAULTS = {
 -- on the record it was built from, so a reload rebuilds it and HudTiles.
 -- invalidate (already registered with Assets) clears it outright.
 local geoCache, geoFrom
+-- (the font record of the game whose HUD is being drawn: BATTLE UI sets it to
+-- the donor's while its battle screen is drawn -- see captureState below)
+local fontFrom
+local function fontRecord() return fontFrom or require("src.core.Data").font end
 local function hudGeometry()
-  local font = require("src.core.Data").font
+  local font = fontRecord()
   local hud = type(font) == "table" and font.hud or nil
   if type(hud) ~= "table" then return HUD_DEFAULTS end
   if geoCache and geoFrom == hud then return geoCache end
@@ -132,7 +136,7 @@ end
 
 local function build(pages, fixedBase)
   local out = {}
-  local registered = require("src.core.Data").font
+  local registered = fontRecord()
   registered = registered and registered.pages or nil
   local all = { statsPage() }        -- nil on a cartridge without one
   for _, page in ipairs(pages) do all[#all + 1] = page end
@@ -241,6 +245,21 @@ function HudTiles.invalidate()
 end
 
 Assets.register(HudTiles.invalidate)
+
+-- THE SHEETS IN FORCE, as one value, so another game's HUD can be drawn for a
+-- while and this one put back (BattleStyle.scope, as Font.captureState). The
+-- tables above are built once from whatever the search path answers THEN: with
+-- one set for both games, a HUD first drawn from the host's sheets -- which
+-- DRAMATIC_SHAPE does, for its floating panels -- left Crystal's battle screen
+-- in Adventure Red without HP bars and with letters for an EXP bar.  -- battleui1
+function HudTiles.captureState()
+  return { tiles = tiles, status = statusTiles, repainted = repainted,
+           geo = geoCache, geoFrom = geoFrom, font = fontFrom }
+end
+function HudTiles.restoreState(s)
+  tiles, statusTiles, repainted = s.tiles, s.status, s.repainted or {}
+  geoCache, geoFrom, fontFrom = s.geo, s.geoFrom, s.font
+end
 
 -- The bar's right-end tile follows wHPBarType (DrawHPBar's "Right"
 -- branch): only type 1 -- the player's in-battle bar and the status

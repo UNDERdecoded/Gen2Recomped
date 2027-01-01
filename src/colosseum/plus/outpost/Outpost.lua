@@ -192,7 +192,7 @@ local function content() local s = M.session(); return s and s.watcher and s.wat
 M.KIND_OF_TEX = { { "metal", "metal" }, { "wood", "wood" }, { "stone", "stone" }, { "glass", "glass" } }
 -- (the import names a texture by its bytes' hash; the painted maps are the same bytes in every model, so their hashes are
 -- read once from a few of the library's own files: hash -> the image's name in the .glb)
-M.KIND_SOURCES = { "lib_workbench_ob1.glb", "lib_furnace_ob1.glb", "lib_roof_tin_ob1.glb", "lib_wall_adobe_ob1.glb", "lib_kiln_ob1.glb", "lib_crusher_ob1.glb", "lib_wall_frame_ob3.glb", "lib_roof_panel_ob3.glb" } -- build3: + the plaster / shingle maps
+M.KIND_SOURCES = { "lib_workbench_ob1_op1.glb", "lib_furnace_ob1_op1.glb", "lib_roof_tin_ob1_op1.glb", "lib_wall_adobe_ob1_op1.glb", "lib_kiln_ob1_op1.glb", "lib_crusher_ob1_op1.glb", "lib_wall_frame_ob3_op1.glb", "lib_roof_panel_ob3_op1.glb", "lib_cot_ob1_op1.glb" } -- build3: + the plaster / shingle maps
 function M.hashNames()
   if M._hashNames then return M._hashNames end
   local out = {}
@@ -637,6 +637,7 @@ function M.act(f, rec)
     s.store.dirty = true
   elseif bd.act == "sign" then s:toast("OUTPOST - " .. tostring(M.st.segDef.title or M.roomName(M.st)):upper(), 3)
   elseif bd.act == "statue" then return require("src.colosseum.plus.statue.StatueDecor").act(f, rec) -- cpstat2: the pedestal's plaque + the POKeMON choice
+  elseif bd.act == "gear" then return require("src.colosseum.plus.outpost.OutpostGear1").act(f, rec) -- outunlock1
   elseif bd.act == "door" then return false end
   return true
 end
@@ -646,6 +647,7 @@ function M.stepMachines(dtHint)
   local o = M.state()
   if not o then return end
   local nowR = os.time()
+  do local Ge = require("src.colosseum.plus.outpost.OutpostGear1"); S.regrowK = Ge.regrowK(Ge.here(o)) end -- outunlock1: this road's gathering spots
   for room, base in pairs(o.bases) do
     for n, m in pairs(base.machines or {}) do
       local p = S.pieceAt(base, n)
@@ -657,7 +659,10 @@ function M.stepMachines(dtHint)
         m.real = nowR
         local hand = m.hand and M.st and M.roomName(M.st) == room and M.pieces[n] and M.nearPiece(M.pieces[n], 40)
         if dt > 0 then
+          local tireless
+          m.boost, tireless = require("src.colosseum.plus.outpost.OutpostGear1").boost(base, bd.machine) -- outunlock1
           local made = W.step(o, bd.machine, m, dt, hand)
+          if tireless and m.worker then m.worker.shift = 0 end
           if made > 0 then
             local rec = M.pieces[n]
             if rec then M.float(rec.x, rec.y + bd.h + 8, rec.z, ("%s ready!"):format(bd.name), { 0.6, 1, 0.9 }) end

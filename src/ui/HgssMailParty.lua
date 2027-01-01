@@ -95,7 +95,7 @@ function M.handOver(game, mon, id, onChanged)
   local holdsMail = Mail.isMailItem(mon.item)
   if not giving and not holdsMail then return false end
   if holdsMail then
-    show(game, partyText(game, 78, "Must remove Mail before the\nPokémon is allowed to hold an item."))
+    show(game, partyText(game, 78, require("src.core.Strings")("Must remove Mail before the\nPokémon is allowed to hold an item.")))
     return true
   end
   local name, mn = itemName(game, id), monName(game, mon)
@@ -111,14 +111,14 @@ function M.handOver(game, mon, id, onChanged)
     mon.item, mon.mail = id, mail
     if onChanged then onChanged() end
     if old then
-      show(game, partyText(game, 85, ("The %s was taken and\nreplaced with the %s."):format(itemName(game, old), name),
+      show(game, partyText(game, 85, require("src.core.Strings")("The %s was taken and\nreplaced with the %s.", itemName(game, old), name),
         mn, itemName(game, old), name))
     else
-      show(game, partyText(game, 107, ("%s was given the\n%s to hold."):format(mn, name), mn, name))
+      show(game, partyText(game, 107, require("src.core.Strings")("%s was given the\n%s to hold.", mn, name), mn, name))
     end
   end
   if mon.item then
-    ask(game, partyText(game, 79, ("%s is already holding\n%s.\nWould you like to switch the\ntwo items?"):format(mn, itemName(game, mon.item)),
+    ask(game, partyText(game, 79, require("src.core.Strings")("%s is already holding\n%s.\nWould you like to switch the\ntwo items?", mn, itemName(game, mon.item)),
       mn, itemName(game, mon.item)), function() M.write(game, mon, id, attach) end)
   else
     M.write(game, mon, id, attach)
@@ -139,7 +139,7 @@ end
 -- the party menu's MAIL > TAKE
 function M.take(game, mon, onChanged)
   local Bag = require("src.inventory.Bag")
-  ask(game, partyText(game, 44, "Send the removed Mail to\nyour PC?"), function()
+  ask(game, partyText(game, 44, require("src.core.Strings")("Send the removed Mail to\nyour PC?")), function()
     if Mail.moveFromMon(game, mon) then
       if onChanged then onChanged() end
       show(game, partyText(game, 47, "The Mail was sent to your PC."))
@@ -147,11 +147,11 @@ function M.take(game, mon, onChanged)
       show(game, partyText(game, 51, "Your PC's Mailbox is full."))
     end
   end, function()
-    ask(game, partyText(game, 48, "If the Mail is removed, its written\nmessage will be lost. Is that OK?"), function()
+    ask(game, partyText(game, 48, require("src.core.Strings")("If the Mail is removed, its written\nmessage will be lost. Is that OK?")), function()
       if Bag.add(game.save, mon.item, 1, game.data) then
         mon.item, mon.mail, mon.kenyaMail = nil, nil, nil
         if onChanged then onChanged() end
-        show(game, partyText(game, 52, "Mail was taken from the\nPokémon."))
+        show(game, partyText(game, 52, require("src.core.Strings")("Mail was taken from the\nPokémon.")))
       else
         show(game, partyText(game, 84, "The Bag is full."))
       end

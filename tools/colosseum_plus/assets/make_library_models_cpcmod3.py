@@ -271,19 +271,20 @@ def seacan3(P, open_):
         if 6.6 < y < 9 and abs(x) < 10: c = cm(G3, 0.8 if k % 2 else 1.15)   # the line's painted band
         s = 0.6 * nz(x * 0.55 + sd, 3.1, 0) + 0.35 * (1 - y / 11) + 0.3 * nz(x * 0.3, y * 0.4, sd)   # rust runs down from the roof rail and up from the foot
         return cmix(c, RUST1 if k % 2 == 0 else RUST2, 0.95 * smooth01(0.16, 0.42, s))
-    n = 5 if low else 11; yl = (1.0, 10.1) if low else (1.0, 6.0, 10.1)
+    n = 5 if low else 11; yl = (0.7, 10.3) if low else (0.7, 6.0, 10.3)
     for sd in (-1, 1):
         prev = None
         for k in range(n * 2 + 1):
-            x = -11.4 + 22.8 * k / (n * 2); cur = []
+            q4, inn = (0.0, 0.40, 0.55, 0.88)[k % 4], k % 4 > 1; x = -11.4 + 22.8 * min(n * 2, (k // 4 + q4) * 4) / (n * 2) if not low else -11.4 + 22.8 * k / (n * 2); cur = []   # (mo1: pressed ribs - flat, slope, flat - on the same vertices)
+            if low: inn = k % 2 == 1
             for y in yl:
-                d = 4.7 if k % 2 else 5.4
+                d = 4.75 if inn else 5.4
                 for dx, dy, dr, ds in dents:
                     q = math.hypot(x - dx, y - dy) / dr
                     if ds == sd and q < 1.3 and not low: d -= 0.9 * (1 - q / 1.3)
-                v = B.bm.verts.new(M(x, y, sd * d)); vc[v] = paint(x, y, sd * 4, k); cur.append(v)
+                v = B.bm.verts.new(M(x, y, sd * d)); vc[v] = paint(x, y, sd * 4, 1 if inn else 0); cur.append(v)
             if prev:
-                for j in range(len(yl) - 1): f = B.bm.faces.new((prev[j], prev[j + 1], cur[j + 1], cur[j])); B.tag([f], G1, 0); f.smooth = False
+                for j in range(len(yl) - 1): f = B.bm.faces.new((prev[j], prev[j + 1], cur[j + 1], cur[j])); B.tag([f], G1, 0); f.smooth = False; outward(B, f, (0, 0, sd))   # (mo1: one wall looked inwards)
             prev = cur
     m = 6 if low else 14; pr = None   # the roof: cross ribs, a sag, rust pools
     for k in range(m + 1):
@@ -292,7 +293,7 @@ def seacan3(P, open_):
             v = B.bm.verts.new(M(x, 10.5 + (0.3 if k % 2 else -0.05) - (0.5 * math.exp(-(x - 3) ** 2 / 14) if z == 0 else 0), z)); r_ = nz(x * 0.22 + 7, z * 0.25, 1)
             vc[v] = cmix(cm(G1, 1.1 if k % 2 else 0.72), RUST1, 0.9 * smooth01(0.0, 0.32, r_)); cur.append(v)
         if pr:
-            for j in range(len(cur) - 1): f = B.bm.faces.new((pr[j], pr[j + 1], cur[j + 1], cur[j])); B.tag([f], G1, 0); f.smooth = False
+            for j in range(len(cur) - 1): f = B.bm.faces.new((pr[j], pr[j + 1], cur[j + 1], cur[j])); B.tag([f], G1, 0); f.smooth = False; outward(B, f, (0, 1, 0))
         pr = cur
     for x in (-12.0, 12.0):   # posts with their castings
         for z in (-5.0, 5.0):
@@ -315,7 +316,7 @@ def seacan3(P, open_):
         t = Vector(t); nn = Vector((t.z, 0, -t.x))
         def q(a, y, d): return tuple(Vector(o) + t * a + nn * d + Vector((0, y, 0)))
         def bx(a0, a1, y0, y1, d0, d1, c): hexa(B, [q(a0, y0, d0), q(a1, y0, d0), q(a1, y0, d1), q(a0, y0, d1), q(a0, y1, d0), q(a1, y1, d0), q(a1, y1, d1), q(a0, y1, d1)], c, 0)
-        bx(0, 4.5, 1.0, 10.0, 0, 0.35, G1)
+        bx(0, 4.5, 0.8, 10.4, 0, 0.35, G1)
         if low: return
         for y0, y1 in ((1.8, 4.6), (6.4, 9.2)): bx(0.35, 4.1, y0, y1, 0.35, 0.5, cm(RUST1, 1.1) if y0 < 3 else G3)
         for a in (1.2, 3.3): bx(a - 0.13, a + 0.13, 1.1, 9.9, 0.5, 0.78, DK); bx(a - 0.1, a + 1.0, 4.9, 5.25, 0.78, 1.0, G3)

@@ -77,6 +77,7 @@ return {
         { "original3.bones", 2150, 10150, 270, 2.2 }, { "original3.bones", 2230, 10230, 60, 1.6 },
         { "original3.signpost_old", 1900, 9650, 270, 1.3 },
       },
+      avoid = { { 2560, 8560, 300 }, { 2340, 8560, 160 }, { 3060, 11560, 290 }, { 2820, 11560, 150 }, { 2640, 11560, 120 }, { 2372, 9330, 110 }, { 2890, 8090, 130 } }, -- da1: THE LANTERN REST, THE HOWLING TEMPLE, TARN, the palm hollow (quests/da1.lua)
       scatter = { n = 70, pieces = { "desert.boulder_a", "desert.boulder_d", "desert.rock_cluster", "desert.rock_pair_low", "desert.stone_a",
         "desert.stone_b", "original3.dry_grass", "original3.bones", "desert.hoodoo_a", "desert.rock_shards", "original3.cactus_barrel", "desert.boulder_g" },
         scale = { 0.9, 1.9 }, keep = 90 },
@@ -116,6 +117,7 @@ return {
         { "original3.bones", -2500, 9300, 90, 2.0 }, { "original3.bones", -2560, 9360, 200, 1.4 },
         { "desert.rock_flat_c", -3300, 9200, 0, 1.6, solid = false }, { "desert.rock_flat_a", -3380, 9260, 70, 1.4, solid = false },
       },
+      avoid = { { -3160, 10640, 280 }, { -2980, 10640, 140 }, { -2760, 8720, 320 }, { -2540, 8720, 170 }, { -2620, 10420, 130 }, { -2880, 11180, 130 }, { -2710, 11620, 150 } }, -- da1: THE SALT NAVE, THE LONG MERCY (quests/da2.lua, da3.lua)
       scatter = { n = 60, pieces = { "desert.boulder_b", "desert.boulder_e", "desert.rock_cluster", "desert.stone_c", "desert.rock_shards",
         "original3.bones", "desert.hoodoo_a", "original3.dry_grass", "desert.boulder_h" }, scale = { 0.9, 1.8 }, keep = 90 },
       finds = {

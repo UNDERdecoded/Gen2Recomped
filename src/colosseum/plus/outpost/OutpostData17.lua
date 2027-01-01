@@ -49,7 +49,11 @@ M.RARE = { boulder_big = "emerald", ore_rich = "diamond", coal_seam = "diamond",
 -- ---- THE RESOURCE FIELD -----------------------------------------------------------------------------------------------------------
 -- the roads that grow it: every land road + the ice road (the sea legs have no land)
 M.ROOMS = { "plus:road_r1", "plus:road_r2", "plus:road_r3", "plus:road_r4", "plus:road_r5", "plus:road_r6", "plus:road_r7",
-  "plus:road_r8", "plus:road_r9", "plus:road_r10", "plus:road_r11", "plus:road_r12", "plus:road_r13", "plus:road_r14", "plus:ice_road" }
+  "plus:road_r8", "plus:road_r9", "plus:road_r10", "plus:road_r11", "plus:road_r12", "plus:road_r13", "plus:road_r14", "plus:road_r15", "plus:road_r16", "plus:ice_road" }
+-- widefield1 (user 2026-12-31: "resources for the outposts throughout the full road maps not just along the roads themselves but over any
+-- hills etc"): one spot in every cell of the whole land that has none near; no walk-in test, so hills, mesas and far corners grow too (some
+-- are for the jump or the glider). High (rise u over the road beside it) or far land grows the third band: the rich kinds.
+M.WIDE = { cell = 620, gap = 430, ends = 900, tries = 6, high = 70, far = 1900 }
 M.GATHER_ONLY = { ["plus:ice_road"] = true }
 
 -- rows along the road (u), the ends kept clear (the gates / town vistas), the bands { off0, off1, keep chance }

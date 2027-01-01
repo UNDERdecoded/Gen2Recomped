@@ -85,11 +85,21 @@ function M.step(o, kind, m, dt, hand)
   if not mc then return 0, "kind" end
   m.out = m.out or {}
   local rate = M.rate(kind, m.worker, hand)
+  local boost = m.boost or 1 -- outunlock1: the outpost's gear (set by Outpost.stepMachines, never saved)
   if mc.grows then
     -- a berry plot: grows berries while tended (a Grass worker, or slowly by itself at the hand rate)
-    rate = rate > 0 and rate or D.WORK.hand
+    rate = (rate > 0 and rate or D.WORK.hand) * boost
     m.prog = (m.prog or 0) + dt * rate
     local made = 0
+    if mc.perDay then -- outunlock1: an automatic collector's daily limit (counted for the whole save)
+      local left = require("src.colosseum.plus.outpost.OutpostGear1").dayLeft(o, kind, mc.perDay)
+      local room = min(floor((30 - (m.out[mc.grows] or 0)) / 2), floor(left / 2))
+      local k = min(floor(m.prog / mc.growSecs), max(0, room))
+      if k > 0 then m.out[mc.grows] = (m.out[mc.grows] or 0) + 2 * k; require("src.colosseum.plus.outpost.OutpostGear1").dayUse(o, kind, 2 * k) end
+      m.prog = min(m.prog - k * mc.growSecs, mc.growSecs) -- (full or spent for today: it waits)
+      if m.worker then m.worker.shift = (m.worker.shift or 0) + dt end
+      return k, "work"
+    end
     while m.prog >= mc.growSecs do m.prog = m.prog - mc.growSecs; m.out[mc.grows] = min(30, (m.out[mc.grows] or 0) + 2); made = made + 1 end
     if m.worker then m.worker.shift = (m.worker.shift or 0) + dt end
     return made, "work"
@@ -100,7 +110,7 @@ function M.step(o, kind, m, dt, hand)
     m.status = "work"
     return 0, "work"
   end
-  local made, left, status = 0, dt * rate, "work"
+  local made, left, status = 0, dt * rate * boost, "work"
   local guard = 0
   while left > 0 and guard < 500 do
     guard = guard + 1
@@ -161,6 +171,7 @@ function M.power(base)
   local out = { supply = 0, demand = 0, used = 0, on = {}, gens = {}, fed = {} }
   if not base then return out end
   local gens = {}
+  local reach = P.RANGE -- outunlock1: a POWER PYLON
   for _, p in ipairs(base.pieces or {}) do
     local bd = D.BUILD[p.b]
     if bd and bd.machine == "dynamo" then
@@ -169,14 +180,17 @@ function M.power(base)
       local s = floor(P.SUPPLY_BASE * r + 0.5)
       out.gens[p.n] = s
       if s > 0 then gens[#gens + 1] = p; out.supply = out.supply + s end
-    end
+    elseif bd and bd.gear and bd.gear.power then -- outunlock1: a source with no worker
+      out.gens[p.n] = bd.gear.power
+      gens[#gens + 1] = p; out.supply = out.supply + bd.gear.power
+    elseif bd and bd.gear and bd.gear.range then reach = P.RANGE * bd.gear.range end
   end
   local want = {}
   for _, p in ipairs(base.pieces or {}) do
     local use = P.use[p.b]
     if use then
       out.demand = out.demand + use
-      for _, g in ipairs(gens) do if (p.x - g.x) ^ 2 + (p.z - g.z) ^ 2 <= P.RANGE * P.RANGE then out.fed[p.n] = true end end
+      for _, g in ipairs(gens) do if (p.x - g.x) ^ 2 + (p.z - g.z) ^ 2 <= reach * reach then out.fed[p.n] = true end end
       if out.fed[p.n] then want[#want + 1] = { p = p, use = use, pr = P.priority[p.b] or 9 } end
     end
   end

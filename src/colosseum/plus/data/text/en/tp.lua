@@ -30,6 +30,11 @@ return {
     brazier_hint = "A {type}-type POKeMON could light it.",
     brazier_solved = "{mon} lit the brazier! Its flames leap up.",
     brazier_done = "The brazier burns brightly.",
+    -- deep1: an underwater whirlpool
+    whirl_look = "A whirlpool turns here from the floor to the roof.",
+    whirl_hint = "A {type}-type POKeMON, or one that knows WHIRLPOOL, could swim against it until it stops.",
+    whirl_solved = "{mon} swam against the current! The whirlpool slowed down, and stopped for good.",
+    whirl_done = "A ring of smooth sand. The water is calm here now.",
     fire_wall_look = "Flames roar up from an iron grate, blocking the way.",
     fire_wall_hint = "A {type}-type POKeMON could douse them.",
     fire_wall_solved = "{mon} drenched the grate! The flames hissed out.",

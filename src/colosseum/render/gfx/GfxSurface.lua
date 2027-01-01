@@ -641,7 +641,9 @@ function Surf.bind(sh, img)
         local H = mod("src.colosseum.render.gfx.GfxHeight") -- ngdefault2: mod (was require)
         -- round 7: battle stage floors get the STAGE map (wider, softer grooves; more fine detail)
         local hk = charDraw and "detail" or ((st.look and st.look.stage and st.kind == "battle") and "stage" or "groove")
-        local rec, never7 = H.get(img, origW, hk, st.owner) -- droid607: never7
+        local rec, never7
+        if part and part.rec1 ~= nil then rec = part.rec1 or nil; never7 = not rec -- roadspeed1: a road place's shared page brings its own (plus/road/PlaceAtlas1)
+        else rec, never7 = H.get(img, origW, hk, st.owner) end -- droid607: never7
         if not rec and not never7 then rec7 = "wait" end -- droid607: its map is on its way
         if rec then
           map, enc, mw, mh = rec.map, 1, rec.w, rec.h

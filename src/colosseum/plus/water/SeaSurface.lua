@@ -34,6 +34,7 @@
 -- One draw call. Without the cache (tests) the ripple is skipped and the body still draws; without love.graphics
 -- (pure tests) only the pure helpers work.
 
+local SG = require("src.colosseum.plus.water.SeaGlsl1") -- ocean1
 local M = {}
 M.stats = { builds = 0, draws = 0, depthMs = 0, depthSamples = 0, failed = 0, rippleLive = false }
 M.OFF = false
@@ -261,8 +262,91 @@ vec4 effect(vec4 color, Image tex, vec2 uv0, vec2 sc)
 #endif
 ]]
 
+-- ocean1: the sea remade - the same depth map, waterline, ripple and fog; the water itself by water/SeaGlsl1 (shared with OceanLook's lake)
+M.SHADER2 = [[
+varying LOVE_HIGHP_OR_MEDIUMP vec3 vWorld;
+#ifdef VERTEX
+uniform mat4 viewProj;
+uniform float flipY;
+vec4 position(mat4 transform_projection, vec4 vertex_position)
+{
+    vWorld = vertex_position.xyz;
+    vec4 p = viewProj * vec4(vertex_position.xyz, 1.0);
+    p.y *= flipY;
+    return p;
+}
+#endif
+#ifdef PIXEL
+]] .. SG.PRECISION .. SG.GLSL .. [[
+uniform vec3 eye;
+uniform vec3 fogCol;
+uniform vec2 fogRange;
+uniform float shore;
+uniform Image depthTex;
+uniform vec4 aff1;
+uniform vec4 aff2;
+uniform vec4 depthRect;
+uniform float bedDepth;
+uniform Image ripTex;
+uniform vec4 ripMat0;
+uniform vec4 ripMat1;
+uniform float ripTile;
+uniform float ripOn;
+uniform float ripFar;
+uniform float ripGain;
+
+vec4 effect(vec4 color, Image tex, vec2 uv0, vec2 sc)
+{
+    vec2 p = vWorld.xz;
+    vec3 toEye = eye - vWorld;
+    float dist = length(toEye / 1024.0) * 1024.0;
+    vec3 V = toEye / max(dist, 0.001);
+    vec2 loc = vec2(dot(aff1.xy, p) + aff1.z, dot(aff2.xy, p) + aff2.z);
+    vec2 duv = (loc - depthRect.xy) * depthRect.zw;
+    float depth = bedDepth;
+    float edge = 1.0;
+    float fg = clamp((dist - fogRange.x) / max(1.0, fogRange.y - fogRange.x), 0.0, 1.0);
+    if (duv.x > 0.0 && duv.y > 0.0 && duv.x < 1.0 && duv.y < 1.0) {
+        vec4 dm = Texel(depthTex, duv);
+        depth = dm.r * 64.0;
+        if (shore > 0.0) {
+            // the wash creeps up and back, not everywhere at once
+            float wash = 0.5 * sin(t * 0.9 + p.x * 0.021 + p.y * 0.017) + 0.45 * sin(p.x * 0.083 - p.y * 0.061 + t * 0.35) + 0.3 * sin(p.x * 0.19 + p.y * 0.23);
+            depth = max(0.0, depth - dm.g * 64.0);
+            edge = smoothstep(0.0, shore, depth + (wash - 0.7) * step(0.01, depth));
+        }
+    }
+    if (fg >= 1.0) return vec4(mix(fogCol, horizon, 0.7), edge * color.a); // waterspeed: the fog hides it: no waves worked out
+    vec4 c = seaLook(p, V, dist, depth, depth * 2.7, 1.0);
+#ifndef SEA_LOW // water2: (LOW: two more reads a pixel for a glimmer)
+    if (ripOn > 0.5 && dist < ripFar) {
+        // the disc's ripple (Phenac's two layers multiplied), near the eye only
+        float nearK = 1.0 - dist / ripFar;
+        vec2 q = p / ripTile;
+        float rip = Texel(ripTex, q * ripMat0.xy + ripMat0.zw).r * Texel(ripTex, q * ripMat1.xy + ripMat1.zw).r;
+        c.rgb += vec3(rip) * ripGain * nearK * nearK * (amb * 0.6 + 0.3);
+    }
+#endif
+    c.rgb = mix(c.rgb, mix(fogCol, horizon, 0.7), fg);
+    float al = mix(c.a, 1.0, fg);
+    return vec4(c.rgb, al * edge * color.a);
+}
+#endif
+]]
+
 -- ---- build / draw / release ---------------------------------------------------------------------------------------
 local shader
+local sh2 = {} -- ocean1: [low] = shader | false
+local function getShader2(low) -- ocean1 (nil = the old shader draws)
+  if SG.OFF then return nil end
+  local k = low and 1 or 2
+  if sh2[k] == nil then
+    local ok, sh = pcall(love.graphics.newShader, (low and "#define SEA_LOW 1\n" or "") .. M.SHADER2)
+    sh2[k] = ok and sh or false
+    if not ok then M.lastShaderError = "sea2: " .. tostring(sh) end
+  end
+  return sh2[k] or nil
+end
 local function getShader()
   if shader == nil then
     local ok, sh = pcall(love.graphics.newShader, M.SHADER)
@@ -272,13 +356,16 @@ local function getShader()
   return shader or nil
 end
 
+M.CLIFF = 14 -- ocean1: ground this far over the water right beside it is a cliff, not a beach: no thinning out there (between two 32 u samples of a steep wall the thin water ended up to 16 u before the rock: a dry strip at the foot of the crater ring and the stacks)
 local function depthImage(grid)
   local d = love.image.newImageData(grid.w, grid.h)
   local data = grid.data
   for j = 0, grid.h - 1 do
     for i = 0, grid.w - 1 do
       local v = min(1, (data[j * grid.w + i + 1] or grid.bed) / 64)
-      d:setPixel(i, j, v, grid.land and min(1, (grid.land[j * grid.w + i + 1] or 0) / 64) or v, v, 1) -- cpfloor2: g = the land over the water
+      local over = grid.land and (grid.land[j * grid.w + i + 1] or 0) or 0 -- ocean1
+      if over > M.CLIFF and not SG.OFF then over = 0 end -- ocean1
+      d:setPixel(i, j, v, grid.land and min(1, over / 64) or v, v, 1) -- cpfloor2: g = the land over the water
     end
   end
   local img = love.graphics.newImage(d)
@@ -365,6 +452,7 @@ local function sendVP(sh, vp)
 end
 
 local function eyeOf(f)
+  if not SG.OFF then local x, y, z = SG.eyeOf(f); if x then return x, y, z end end -- ocean1: the eye that really looks (a scene's / the editor's / the glider's camera: fog and sky were worked out for the orbit's)
   local c = f.camTarget or { 0, 0, 0 }
   local cp = math.cos(f.camPitch or 0.3)
   local dist = f.camDistEff or f.camDist or 95
@@ -374,7 +462,7 @@ end
 -- draw (CmdlMesh:draw's shape: (self, vp, opts) -> draw calls); light = road/RoadPatch's light set
 function M.draw(obj, vp, opts)
   if M.OFF or not obj or not obj.mesh then return 0 end
-  local sh = getShader()
+  local sh = getShader2(obj.low) or getShader() -- ocean1
   if not sh then return 0 end
   local RP = package.loaded["src.colosseum.plus.road.RoadPatch"]
   local st = RP and RP.state
@@ -408,10 +496,11 @@ function M._drawBody(obj, vp, sh, light, ex, ey, ez) -- road8: M.draw's body, be
   send(sh, "t", obj.t)
   send(sh, "skyTop", light.sky)
   send(sh, "skyLow", light.low)
+  if not SG.OFF then SG.sendLight(sh, light, obj.oc, obj.t, M.HORIZON_LOW) end -- ocean1
   local Ls = light.lights
   local sun = Ls.inf[1]
   send(sh, "amb", { min(1, Ls.amb[1] + 0.15), min(1, Ls.amb[2] + 0.15), min(1, Ls.amb[3] + 0.15) })
-  send(sh, "sunDir", { sun[1], sun[2], sun[3] })
+  if SG.OFF then send(sh, "sunDir", { sun[1], sun[2], sun[3] }) end -- ocean1: (sent by SG with length 1)
   send(sh, "sunCol", { sun[4], sun[5], sun[6] })
   local fog = light.fog or { 2600, 7400, light.low[1], light.low[2], light.low[3] }
   send(sh, "fogCol", { fog[3], fog[4], fog[5] })
@@ -440,8 +529,8 @@ function M._drawBody(obj, vp, sh, light, ex, ey, ez) -- road8: M.draw's body, be
     send(sh, "ripTex", obj.depth)
     send(sh, "ripOn", 0)
   end
-  send(sh, "ripFar", obj.low and 420 or M.RIP_FAR)
-  send(sh, "ripGain", M.RIP_GAIN)
+  send(sh, "ripFar", SG.OFF and (obj.low and 420 or M.RIP_FAR) or (obj.low and 240 or 420)) -- ocean1
+  send(sh, "ripGain", SG.OFF and M.RIP_GAIN or 0.12) -- ocean1
   -- the sky gradient (road/RoadPatch.draw3d) is the top colour down to 55 % of the view, then the low colour: just over
   -- the horizon it is mostly the top colour - the far sea meets that, not the desert haze
   local hk = M.HORIZON_LOW

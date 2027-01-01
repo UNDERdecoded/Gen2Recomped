@@ -87,13 +87,13 @@ function B:act(kind, entry)
     local Screen = require("src.ui.HgssMailScreen")
     game.stack:push(Screen.new(game, { mode = "read", mail = entry.mail }))
   elseif kind == "erase" then
-    self:ask(txt(game, 10, "The message will be lost.\nIs that OK?"), function()
+    self:ask(txt(game, 10, require("src.core.Strings")("The message will be lost.\nIs that OK?")), function()
       local Bag = require("src.inventory.Bag")
       local ok = Bag.add(game.save, Mail.typeToItem(game.data, entry.mail.type), 1, game.data)
       Mail.erase(game, entry.slot)
       self:refresh()
-      self:say(ok and txt(game, 13, "The Mail's message was erased,\nand it was put in the Bag.")
-                   or txt(game, 14, "Your Bag is full...\nThe Mail was discarded."))
+      self:say(ok and txt(game, 13, require("src.core.Strings")("The Mail's message was erased,\nand it was put in the Bag."))
+                   or txt(game, 14, require("src.core.Strings")("Your Bag is full...\nThe Mail was discarded.")))
     end)
   elseif kind == "give" then
     local Party = require("src.ui.HgssMailParty")
@@ -103,10 +103,10 @@ function B:act(kind, entry)
         if not mon then return end
         local msg
         if mon.item then
-          msg = Party.partyText(game, 117, "This Pokémon is holding an item.\nIt cannot hold Mail.")
+          msg = Party.partyText(game, 117, require("src.core.Strings")("This Pokémon is holding an item.\nIt cannot hold Mail."))
         else
           Mail.moveToMon(game, entry.slot, mon)
-          msg = Party.partyText(game, 116, "Mail was transferred from\nthe Mailbox.")
+          msg = Party.partyText(game, 116, require("src.core.Strings")("Mail was transferred from\nthe Mailbox."))
         end
         self:refresh()
         game.stack:push(require("src.render.TextBox").new(game, msg))
@@ -194,7 +194,7 @@ function B:drawBottom()
   self:drawList()
   if self.actions then
     local a = self.actions
-    S.message(txt(self.game, 9, "What would you like to do with\n{author}'s Mail?", tostring(a.entry.mail.author or "")))
+    S.message(txt(self.game, 9, require("src.core.Strings")("What would you like to do with\n{author}'s Mail?"), tostring(a.entry.mail.author or "")))
     S.box(184, 40, 64, #a.rows * 22 + 8, { 248, 248, 248 }, { 88, 104, 136 })
     for i, row in ipairs(a.rows) do
       local y = 44 + (i - 1) * 22

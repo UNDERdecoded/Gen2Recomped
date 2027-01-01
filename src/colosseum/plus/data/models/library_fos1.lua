@@ -1,0 +1,31 @@
+-- COLOSSEUM+ asset library (FOS1, 2026-12-30): ORIGINAL models made headless in Blender by
+-- tools/colosseum_plus/assets/make_library_models_fos1.py (seeded; no disc data, no game art).
+return {
+  kind = "models",
+  list = {
+    { id = "lib_sand_tower_fos1", file = "models/lib_sand_tower_fos1.glb", title = "LIB-FOS1: The sandstone fossil tower (seven tiers, ~470 u)" },
+    { id = "lib_stone_stair_fos1", file = "models/lib_stone_stair_fos1.glb", title = "LIB-FOS1: Winding sandstone stair" },
+    { id = "lib_stone_well_fos1", file = "models/lib_stone_well_fos1.glb", title = "LIB-FOS1: Stone stair well (the way down)" },
+    { id = "lib_sand_ruin_fos1", file = "models/lib_sand_ruin_fos1.glb", title = "LIB-FOS1: The fossil tower fallen: a broken ring of wall, blocks and sand" },
+    { id = "lib_fossil_shell_fos1", file = "models/lib_fossil_shell_fos1.glb", title = "LIB-FOS1: Split boulder with a coiled shell" },
+    { id = "lib_fossil_helix_fos1", file = "models/lib_fossil_helix_fos1.glb", title = "LIB-FOS1: HELIX fossil in split rock" },
+    { id = "lib_fossil_dome_fos1", file = "models/lib_fossil_dome_fos1.glb", title = "LIB-FOS1: DOME fossil in split rock" },
+    { id = "lib_fossil_amber_fos1", file = "models/lib_fossil_amber_fos1.glb", title = "LIB-FOS1: OLD AMBER fossil in split rock" },
+    { id = "lib_fossil_root_fos1", file = "models/lib_fossil_root_fos1.glb", title = "LIB-FOS1: ROOT fossil in split rock" },
+    { id = "lib_fossil_claw_fos1", file = "models/lib_fossil_claw_fos1.glb", title = "LIB-FOS1: CLAW fossil in split rock" },
+    { id = "lib_fossil_horn_fos1", file = "models/lib_fossil_horn_fos1.glb", title = "LIB-FOS1: HORN fossil in split rock" },
+    { id = "lib_fossil_shell2_fos1", file = "models/lib_fossil_shell2_fos1.glb", title = "LIB-FOS1: LARGE SHELL fossil in split rock" },
+    { id = "lib_fossil_ribs_fos1", file = "models/lib_fossil_ribs_fos1.glb", title = "LIB-FOS1: Slab with a backbone and ribs" },
+    { id = "lib_lab_hall_fos1", file = "models/lib_lab_hall_fos1.glb", title = "LIB-FOS1: The laboratory inside: round hall, portholes, dais" },
+    { id = "lib_sand_hall_fos1", file = "models/lib_sand_hall_fos1.glb", title = "LIB-FOS1: Fossil tower inside: a round floor" },
+    { id = "lib_sand_hall_door_fos1", file = "models/lib_sand_hall_door_fos1.glb", title = "LIB-FOS1: Fossil tower inside: the entrance floor" },
+    { id = "lib_sand_crown_fos1", file = "models/lib_sand_crown_fos1.glb", title = "LIB-FOS1: Fossil tower: the open crown" },
+    { id = "lib_sand_pen_e_fos1", file = "models/lib_sand_pen_e_fos1.glb", title = "LIB-FOS1: Low stone walls round the east stair" },
+    { id = "lib_sand_pen_w_fos1", file = "models/lib_sand_pen_w_fos1.glb", title = "LIB-FOS1: Low stone walls round the west stair" },
+    { id = "lib_sand_split_fos1", file = "models/lib_sand_split_fos1.glb", title = "LIB-FOS1: A low stone wall" },
+    { id = "lib_radio_hall_fos1", file = "models/lib_radio_hall_fos1.glb", title = "LIB-FOS1: Orre Radio inside: a round floor" },
+    { id = "lib_radio_hall_door_fos1", file = "models/lib_radio_hall_door_fos1.glb", title = "LIB-FOS1: Orre Radio inside: the lobby" },
+    { id = "lib_reviver_fos1", file = "models/lib_reviver_fos1.glb", title = "LIB-FOS1: Fossil reviver (glass tank, coils, console)" },
+    { id = "lib_fossil_lab_fos1", file = "models/lib_fossil_lab_fos1.glb", title = "LIB-FOS1: The fossil laboratory (glass dome)" },
+  },
+}

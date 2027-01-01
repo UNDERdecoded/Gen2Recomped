@@ -130,6 +130,27 @@ function M.track(scripts)
     if flagged and SG.SAVE_AFTER and scripts.shop and scripts.shop.save and not M.autosaveOff() then s.pending = true; SG.stats.saves = SG.stats.saves + 1 end
   end
   s.ref = copy(vm.globals)
+  M.settled(scripts, s, vm)
+end
+
+-- midsave1: STORY FLAGS THE ROOM'S OWN SCRIPT SET (its main loop, no talk / plane thread: nothing above sees a sequence)
+-- asked for no save: a quit in the same room lost them. Once the flags have been still for SETTLE s with the room at rest,
+-- one automatic save is asked for - never while the room's globals differ from the room's entry in a way ScratchGlobals1
+-- doesn't clear (Realgam dome 11: a save there + CONTINUE = a soft lock), and at most one per EVERY s.
+M.MIDSAVE = os.getenv("MIDSAVE1") ~= "0"
+M.SETTLE, M.EVERY = 1.0, 10.0
+M.clock = function() return love and love.timer and love.timer.getTime() or os.clock() end
+function M.settled(scripts, s, vm)
+  local SG = M.SG()
+  if not (M.MIDSAVE and SG) then return end
+  local now, n = M.clock(), SG.flagCount(scripts.flags)
+  if s.midVm ~= vm then s.midVm, s.mid0, s.midN, s.midSaved, s.midT = vm, copy(vm.globals), n, n, now; return end
+  if n ~= s.midN then s.midN, s.midT = n, now; return end
+  if s.midN == s.midSaved or now - s.midT < M.SETTLE or (s.midLast and now - s.midLast < M.EVERY) then return end
+  if s.pending or not (scripts.shop and scripts.shop.save) or M.autosaveOff() or M.reason(scripts) then return end
+  if M.differs(s.mid0, vm.globals) and not SG.accept(vm, s.mid0, vm.globals) then s.midT = now; return end -- asked again
+  s.midSaved, s.midLast, s.pending = n, now, true
+  M.stats.midsaves = (M.stats.midsaves or 0) + 1
 end
 
 -- s1res1: the scratch-global judge (nil when off)

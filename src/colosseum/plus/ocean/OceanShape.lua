@@ -290,7 +290,89 @@ function M.simplify(pts, tol)
   if #out < 4 then return pts end
   return out
 end
-function M.smoothLoop(lp, sh)
+-- grasslip1 (user: "one of the stairs at the grass island now don't meet up to the top of the hill"): the smoothing cut the raster's
+-- corners at a stair's head, by up to 15 u on one side. `pins` = corner points that stay where they are ("x,z" -> true): the outline
+-- runs straight from pin to pin along the stair's head and is smoothed only between them
+function M.pinsOf(ramps, h)
+  local pins, heads = {}, {}
+  local function pin(x, z) pins[("%.2f,%.2f"):format(x, z)] = true end
+  for _, r in ipairs(ramps or {}) do
+    local x0, z0, x1, z1 = min(r[1], r[3]), min(r[2], r[4]), max(r[1], r[3]), max(r[2], r[4])
+    for e = 0, 1 do -- (e = 0: the low x / z end)
+      local y = e == 0 and r[5] or r[6]
+      if y and abs(y - h) < 1 then
+        local A = r.axis == "x" and { e == 0 and x0 or x1, z0, 0, 1 } or { x0, e == 0 and z0 or z1, 1, 0 }
+        local w = r.axis == "x" and z1 - z0 or x1 - x0
+        for _, d in ipairs({ 0, w }) do pin(A[1] + A[3] * d, A[2] + A[4] * d) end
+        if y >= max(r[5], r[6]) then heads[#heads + 1] = { A[1], A[2], A[1] + A[3] * w, A[2] + A[4] * w } end
+      end
+    end
+  end
+  return pins, heads
+end
+-- where a round hill does not reach the whole width of its stair, the DRAWN top is filled out to the stair's head (the cells between
+-- the head and the hill, and one more on either side; the walk's own cells stay as they are): -> { [i * 100000 + j] = true }
+function M.landing(grid, ramps, h)
+  local out, H, R, c = {}, grid.H, grid.R, grid.c
+  for _, r in ipairs(ramps or {}) do
+    local hi = max(r[5] or 0, r[6] or 0)
+    if abs(hi - h) < 1 and (r[5] or 0) ~= (r[6] or 0) then
+      local low = (r[5] or 0) >= (r[6] or 0) -- (the head lies at the low x / z end)
+      local i0, j0 = floor((min(r[1], r[3]) - grid.x0) / c + 0.5) + 1, floor((min(r[2], r[4]) - grid.z0) / c + 0.5) + 1
+      local i1, j1 = floor((max(r[1], r[3]) - grid.x0) / c + 0.5), floor((max(r[2], r[4]) - grid.z0) / c + 0.5)
+      local ax = r.axis == "x"
+      for k = (ax and j0 or i0) - 1, (ax and j1 or i1) + 1 do
+        local cells = {}
+        for d = 1, 4 do
+          local i, j = k, low and j0 - d or j1 + d
+          if ax then i, j = low and i0 - d or i1 + d, k end
+          local v = H[i] and H[i][j]
+          if v == nil or R[i][j] then break end
+          if v >= h then for _, q in ipairs(cells) do out[q] = true end; break end
+          cells[#cells + 1] = i * 100000 + j
+        end
+      end
+    end
+  end
+  return out
+end
+function M.smoothPinned(lp, sh, at)
+  local out, n = {}, #lp - 1
+  for k = 1, #at do
+    local i0, i1 = at[k], at[k % #at + 1]
+    local S = {}
+    local i = i0
+    repeat S[#S + 1] = lp[i]; i = i % n + 1 until i == i1
+    S[#S + 1] = lp[i1]
+    local keep, p = { [1] = true, [#S] = true }, {}
+    if #S > 2 then -- (one section may be the whole loop: split at its farthest point)
+      local far, fi = -1, 2
+      for q = 2, #S - 1 do local d = (S[q][1] - S[1][1]) ^ 2 + (S[q][2] - S[1][2]) ^ 2; if d > far then far, fi = d, q end end
+      if #at == 1 then keep[fi] = true; dp(S, 1, fi, sh.simplify or 0.01, keep); dp(S, fi, #S, sh.simplify or 0.01, keep) else dp(S, 1, #S, sh.simplify or 0.01, keep) end
+    end
+    for q = 1, #S do if keep[q] then p[#p + 1] = { S[q][1], S[q][2] } end end
+    for _ = 1, sh.smooth or 3 do
+      if #p < 3 then break end
+      local q = { p[1] }
+      for m = 1, #p - 1 do
+        local a, b = p[m], p[m + 1]
+        if m > 1 then q[#q + 1] = { a[1] * 0.75 + b[1] * 0.25, a[2] * 0.75 + b[2] * 0.25 } end
+        if m < #p - 1 then q[#q + 1] = { a[1] * 0.25 + b[1] * 0.75, a[2] * 0.25 + b[2] * 0.75 } end
+      end
+      q[#q + 1] = p[#p]
+      p = q
+    end
+    for q = 1, #p - 1 do out[#out + 1] = p[q] end
+  end
+  out[#out + 1] = { out[1][1], out[1][2] }
+  return out
+end
+function M.smoothLoop(lp, sh, pins)
+  if pins and next(pins) then
+    local at = {}
+    for i = 1, #lp - 1 do if pins[("%.2f,%.2f"):format(lp[i][1], lp[i][2])] then at[#at + 1] = i end end
+    if #at > 0 then return M.smoothPinned(lp, sh, at) end
+  end
   if sh.simplify and sh.simplify > 0 then lp = M.simplify(lp, sh.simplify) end
   return M.smooth(lp, sh.smooth or 3)
 end
@@ -467,10 +549,13 @@ function M.build(room)
   -- the ledges: for each tier, the boundary of "this tier or higher" against lower WALK cells (ramps excluded both
   -- sides); a face rises from the lower floor to the tier
   for ti, h in ipairs(tierList) do
-    local up = function(i, j) local v = H[i] and H[i][j]; return v ~= nil and v >= h and not R[i][j] end
+    local land
+    local up = function(i, j) local v = H[i] and H[i][j]; return v ~= nil and (v >= h or land[i * 100000 + j] == true) and not R[i][j] end
     local below = tierList[ti - 1] or 0
+    local pins = sh.smoothTops and M.pinsOf(ramps, h) or nil -- grasslip1
+    land = sh.smoothTops and M.landing(grid, ramps, h) or {}
     for _, lp in ipairs(M.loops(grid, up)) do
-      local sm = M.smoothLoop(lp, sh)
+      local sm = M.smoothLoop(lp, sh, pins)
       -- keep only the stretches whose outside is a lower walk cell (not rock, not a ramp)
       local run, out = nil, {}
       local base
@@ -491,7 +576,7 @@ function M.build(room)
           if R[qi] and R[qi][qj] then ok = false end
           -- only this tier's own edge (a higher tier inside belongs to its own loop), from the actual floor below
           local hin = H[qi] and H[qi][qj]
-          if hin ~= nil and hin ~= h then ok = false end
+          if hin ~= nil and hin ~= h and not land[qi * 100000 + qj] then ok = false end
           if ok and run and run.base ~= hv then run = nil end
           base = hv
         end
@@ -534,16 +619,19 @@ function M.build(room)
       return m < h
     end
     for _, h in ipairs(tierList) do
+      local land = M.landing(grid, ramps, h) -- grasslip1
       local up = function(i, j)
         local v = H[i] and H[i][j]
+        if v ~= nil and land[i * 100000 + j] and not R[i][j] then return true end -- grasslip1
         if v == nil or v < h or R[i][j] then return false end
         -- (only under a CLIFF tier - 20 u or more, `topsTrimMin`: the low steps' tops keep nesting as before, else their
         --  near-equal heights met coplanar - the zfight guard)
         return v == h or sh.topsUnder == true or v < (sh.topsTrimMin or 20) or not nearLow(i, j, h)
       end
+      local pins, heads = M.pinsOf(ramps, h) -- grasslip1
       for _, lp in ipairs(M.loops(grid, up)) do
-        local sm = M.smoothLoop(lp, sh)
-        if M.loopArea(sm) > 0 then tops[#tops + 1] = { h = h, pts = sm } end
+        local sm = M.smoothLoop(lp, sh, pins)
+        if M.loopArea(sm) > 0 then tops[#tops + 1] = { h = h, pts = sm, heads = heads } end
       end
     end
     oc._tops = tops

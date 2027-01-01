@@ -170,7 +170,7 @@ function M.build(f, def, room)
   if #v == 0 then return nil, "no water cells" end
   local okM, mesh = pcall(love.graphics.newMesh, { { "VertexPosition", "float", 3 } }, v, "triangles", "static")
   if not okM then M.stats.failed = M.stats.failed + 1; M.stats.why = tostring(mesh); return nil, M.stats.why end
-  local obj = { mesh = mesh, grid = grid, f = f, t = 0, aff = { 1, 0, 0, 0, 1, 0 }, low = false, roomDef = def }
+  local obj = { mesh = mesh, grid = grid, f = f, t = 0, aff = { 1, 0, 0, 0, 1, 0 }, low = require("src.colosseum.plus.road.RoadVista").low(), --[[ ocean1: was false on phones too ]] roomDef = def }
   local okD, img = pcall(SS.depthImage, grid)
   if not okD then pcall(mesh.release, mesh); M.stats.failed = M.stats.failed + 1; M.stats.why = tostring(img); return nil, M.stats.why end
   obj.depth = img

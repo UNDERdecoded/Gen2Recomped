@@ -953,6 +953,18 @@ def lint_dir(repo, mod_dir, manifest):
             continue
         if ext in (".lua", ".json") and rel != transforms_rel:
             body = open(path, encoding="utf-8", errors="replace").read()
+            # Only shipped code counts: a comment names a path without reading
+            # it, and a mod's own tests/ and tools/ run on a developer's
+            # checkout, never in the game.  A line that reads the player's own
+            # imported cache at run time (and ships nothing from it) says so
+            # with a trailing `-- lint: player cache: <reason>`.
+            if ext == ".lua":
+                if rel.startswith(("tests/", "tools/")):
+                    body = ""
+                body = "\n".join(
+                    line for line in body.split("\n")
+                    if not line.lstrip().startswith("--")
+                    and not re.search(r"-- lint: player cache: \S", line))
             if "assets/generated/" in body or "data/generated/" in body:
                 findings.append(Finding(
                     "MK301", "error",

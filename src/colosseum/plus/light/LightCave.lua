@@ -110,6 +110,7 @@ function M.profile(sh, t, nz, k)
   d = d + amp * 0.35 * sin(t * pi) * k                                    -- a gentle belly
   if sh.open then d = d + (sh.back or 26) * smooth((t - 0.62) / 0.38) ^ 1.4 -- an open hollow: the top rolls back
   else d = d - (sh.over or 0) * smooth((t - 0.55) / 0.45) ^ 1.6 end       -- a cave: the ROOF leans in over the room
+  if sh.flush then d = min(0.3, d) * (1 - smooth((t - 0.5) / 0.4)) end    -- grasslip1: a low step under a smooth top: its upper edge on the top's own line, no bulge in under it
   return d
 end
 

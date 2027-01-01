@@ -169,7 +169,9 @@ local function angDiff(a, b) local d = (b - a) % 360; if d > 180 then d = d - 36
 local function turnTo(cur, want, maxStep) local d = angDiff(cur or 0, want); if abs(d) <= maxStep then return want end; return (cur or 0) + (d > 0 and maxStep or -maxStep) end
 
 -- people as cylinders for the planner ({ x, z, r, y, h })
-local function cylinders(f)
+local cylinders
+function M.cylinders(f) return cylinders(f) end -- glide1
+function cylinders(f)
   local out = {}
   for _, n in ipairs(f.npcs or {}) do
     if (n.radius or 0) > 0 and not n.hidden and n.x then -- (a person stops the body at any height; obuild3: unless the feet clear his head - `top`, JumpPhys.OVER3)
@@ -191,6 +193,7 @@ end
 
 -- ---- start a jump ------------------------------------------------------------------------------------------------------
 function M.request(session, how)
+  do local okG, took = pcall(function() return require("src.colosseum.plus.glide.Glide1").press(session, how) end); if okG and took then return true end end -- glide1: the button again in the air = the glider
   M.stats.requests = M.stats.requests + 1
   local f = session and session.field and session.field:field()
   local ok, why = M.canJump(session, f)
@@ -485,9 +488,11 @@ function M.tick(session, f, dt)
     st = nil
   end
   M.tailStep(f, dt) -- ride2
+  do local okG, eG = pcall(function() require("src.colosseum.plus.glide.Glide1").tick(session, f, dt) end); if not okG then M.glideError = tostring(eG) end; st = M.st end -- glide1: stamina, what is left after a room change
   if st then
     M.step(st, dt)
     M.preview = nil
+    local gl = st.glide; if gl and gl.floor and M.st == st then M.preview = { x = p.x, y = gl.floor, z = p.z, level = false } end -- glide1: the ground under him
     local fl = M.AIR_STEER and st.phase == "air" and st.area and st.fly -- jump2: the ring follows the steered landing
     if fl and fl.land then M.preview = { x = fl.land[1], y = fl.land[2], z = fl.land[3], level = abs(fl.land[2] - st.y0) > Phys.STEP } end
   else
@@ -552,6 +557,7 @@ function M.steer(st, f, dt, x, y, z, vx, vz, vy)
 end
 
 function M.step(st, dt)
+  if st.glide then return require("src.colosseum.plus.glide.Glide1").step(M, st, dt) end -- glide1: under the glider (plus/glide)
   local f, p, plan = st.f, st.f.player, st.plan
   st.t = st.t + dt
   if f.autoMove ~= st.auto then f.autoMove = st.auto end
@@ -737,6 +743,7 @@ end
 
 -- ---- input (PlusBoot's "-- jump1" lines) -----------------------------------------------------------------------------
 function M.keypressed(session, key)
+  do local okG, took = pcall(function() return require("src.colosseum.plus.glide.Glide1").key(session, key) end); if okG and took then return true end end -- glide1
   if not M.KEYS[key] then return false end
   if love and love.keyboard and love.keyboard.isDown("lctrl", "rctrl", "lalt", "ralt") then return false end
   return M.request(session, "key") and true or false
@@ -814,6 +821,7 @@ end
 
 -- jump2: no pad BUTTON jumps (LB is BUILD's THROW, RB its swing, X its menu, Y FLY, L3 / R3 its cycles): kept for the hook
 function M.gamepadpressed(session, b)
+  do local okG, took = pcall(function() return require("src.colosseum.plus.glide.Glide1").pad(session, b) end); if okG and took then return true end end -- glide1
   if not M.PAD[b] then return false end
   return M.request(session, "pad") and true or false
 end
@@ -887,6 +895,7 @@ function M.useful(session, f)
 end
 
 function M.touchpressed(session, id, x, y)
+  do local okG, took = pcall(function() return require("src.colosseum.plus.glide.Glide1").touch1(session, x, y) end); if okG and took then return true end end -- glide1
   local f = session and session.field and session.field:field()
   local b = M.button(session, f)
   if not b then return false end
@@ -913,6 +922,7 @@ M.project = project
 function M.draw(session)
   local f = session and session.field and session.field:field()
   if not (f and f.layout) then return end
+  do local okG, eG = pcall(function() require("src.colosseum.plus.glide.GlideLook1").draw(session) end); if not okG then M.glideDrawError = tostring(eG) end end -- glide1: the stamina ring, the GLIDE button
   local g = love.graphics
   local L = f:layout()
   local FX9 = package.loaded["src.colosseum.plus.fx.FieldFx"] -- cpfxp1: the dust was painted in the 3D pass (behind walls and people too)

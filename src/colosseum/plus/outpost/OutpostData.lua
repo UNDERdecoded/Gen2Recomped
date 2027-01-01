@@ -311,5 +311,6 @@ pcall(function() require("src.colosseum.plus.statue.StatueDecor").extend(M) end)
 pcall(function() require("src.colosseum.plus.bag.BagUpgrade").registerOutpost(M) end) -- cpbag1: the BAG UPGRADE I-V recipes (WORKBENCH; out "u:bag1".."u:bag5", plus/bag/BagUpgrade)
 pcall(function() require("src.colosseum.plus.outpost.OutpostGoods1").registerOutpost(M) end) -- ocraft1: SUPPLIES - POKe BALLS, medicine, field / battle items, the BLANK DISC, our KEY ITEMS (out "i:<item>" / "k:<key>"; outpost/OutpostGoods1)
 require("src.colosseum.plus.outpost.OutpostXp1").extend(M) -- obxp1: LAST - the slower BUILDER LEVEL (pay, curve, unlock spread, save conversion; outpost/OutpostXp1)
+require("src.colosseum.plus.outpost.OutpostMore1").extend(M) -- outunlock1: base gear and more kits for the thin levels; stays AFTER everything that adds a build (the short base string carries indexes; outpost/OutpostMore1)
 
 return M

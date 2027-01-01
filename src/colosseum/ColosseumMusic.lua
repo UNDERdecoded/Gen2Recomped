@@ -116,6 +116,7 @@ end
 local function ensureSource()
   if source or not (love and love.audio and love.audio.newQueueableSource) then return source end
   local ok, s = pcall(love.audio.newQueueableSource, 32000, 16, 2, M.BUFFERS)
+  if ok and s and M.muffled then pcall(s.setFilter, s, { type = "lowpass", volume = 0.85, highgain = 0.10 }) end -- under1
   if ok then source = s end
   return source
 end
@@ -195,6 +196,13 @@ function M.volume(v, ms)
   if volMs == 0 then vol = volTo end
 end
 
+-- under1: the world below the water: the music as it sounds through it (OpenAL EFX; without it nothing changes)
+function M.muffle(on)
+  M.muffled = on and true or false
+  if source and source.setFilter then
+    if M.muffled then pcall(source.setFilter, source, { type = "lowpass", volume = 0.85, highgain = 0.10 }) else pcall(source.setFilter, source) end
+  end
+end
 function M.stop()
   if cur then say(("stop %s"):format(tostring(cur.file))) end
   cur = nil

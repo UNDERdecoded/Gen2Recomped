@@ -17,7 +17,8 @@
 --            render targets); it is put back before anything else draws or asks for the shader
 --   POST     with no sharpening left to do, the last full-screen pass writes the scene canvas itself (was: + a copy pass)
 --   CLEARS   the normal / material-AO / motion targets are cleared together (one render pass on a tile GPU, not 2 - 3)
---   DISCARD  phones: a full-screen pass tells the driver the target's old content is not needed (no tile reload)
+--   DISCARD  phones: a full-screen pass clears its target first, so the old content need not be loaded (no tile reload)
+--            (tilegarbage1: a clear, never love's discard: that showed leftover memory on a user's phone)
 
 --   ACTORS   (field) people and POKeMON standing far outside the picture are not posed and not drawn (D.actorOut)
 

@@ -14,15 +14,17 @@
 local M = {}
 M.ON = os.getenv("CPMODEL2LOD") ~= "0"
 M.NEAR, M.PER_RADIUS, M.HYST = 260, 2.0, 24 -- far = NEAR + PER_RADIUS x the piece's half diagonal; HYST = no flicker at the line
+M.NEAR_LOW, M.PER_RADIUS_LOW = 130, 1.0   -- ms3: the LOW preset (phones) changes over nearer; the other presets are as before
 M.EVERY = 6                                -- frames between two looks at the distances
 M.stats = { attached = 0, swaps = 0, far = 0 }
 
 -- the distance at which a piece changes over
-function M.distance(info, scale)
+function M.distance(info, scale, low)
   local a, b = info and info.bmin, info and info.bmax
-  if not (a and b) then return M.NEAR end
+  local near, per = low and M.NEAR_LOW or M.NEAR, low and M.PER_RADIUS_LOW or M.PER_RADIUS
+  if not (a and b) then return near end
   local w, h, d = b[1] - a[1], b[2] - a[2], b[3] - a[3]
-  return M.NEAR + M.PER_RADIUS * 0.5 * math.sqrt(w * w + h * h + d * d) * (scale or 1)
+  return near + per * 0.5 * math.sqrt(w * w + h * h + d * d) * (scale or 1)
 end
 
 -- after the actor `a` was made for the prop `e` (PiecesField.place); content = the PlusContent result its model came from
@@ -47,7 +49,8 @@ function M.attach(f, a, e, content)
     far.piece, far.tc = m.piece, m.tc                -- PiecesField.light / .tick treat both alike
   end
   local d = M.distance(m.piece.info, tonumber(e and e.scale) or 1)
-  a.pieceLod = { near = m, far = far, on = d * d, off = (d - M.HYST) ^ 2 }
+  local l = M.distance(m.piece.info, tonumber(e and e.scale) or 1, true) -- ms3
+  a.pieceLod = { near = m, far = far, on = d * d, off = (d - M.HYST) ^ 2, onLow = l * l, offLow = (l - M.HYST) ^ 2 }
   M.stats.attached = M.stats.attached + 1
   M.list = nil
   return true
@@ -67,14 +70,19 @@ function M.frame(f)
   local cx, cz = c and c[1] or p and p.x, c and c[3] or p and p.z
   if not cx then return end
   local far = 0
+  local G = package.loaded["src.colosseum.render.gfx.Gfx"] -- ms3: asked with the distances, not every frame
+  local okE, eff = pcall(G and G.eff or type, 0)
+  local low = okE and type(eff) == "table" and eff.preset == "low" or false
+  M.low = low
   for i = 1, #M.list do
     local a = M.list[i]
     local L = a.pieceLod
     local dx, dz = (a.x or 0) - cx, (a.z or 0) - cz
     local d2 = dx * dx + dz * dz
+    local on, off = low and L.onLow or L.on, low and L.offLow or L.off
     local isFar = a.m == L.far
-    if isFar and (d2 < L.off or not M.ON) then a.m = L.near; isFar = false; M.stats.swaps = M.stats.swaps + 1
-    elseif not isFar and a.m == L.near and d2 > L.on and M.ON then a.m = L.far; isFar = true; M.stats.swaps = M.stats.swaps + 1 end
+    if isFar and (d2 < off or not M.ON) then a.m = L.near; isFar = false; M.stats.swaps = M.stats.swaps + 1
+    elseif not isFar and a.m == L.near and d2 > on and M.ON then a.m = L.far; isFar = true; M.stats.swaps = M.stats.swaps + 1 end
     if isFar then far = far + 1 end
   end
   M.stats.far = far

@@ -74,8 +74,8 @@ M.PROPS = {
   { id = "p2_drums_r", piece = "outskirt.drums_green_trio", x = 486, y = RELAY_Y, z = 9046, f = 270, scale = 0.9 },
   { id = "p2_fence_r1", piece = "outskirt.fence_run_b", x = 550, y = RELAY_Y, z = 8990, f = 0, scale = 0.7 },
   { id = "p2_fence_r2", piece = "outskirt.fence_run_b", x = 520, y = RELAY_Y, z = 8900, f = 90, scale = 0.7 },
-  { id = "p2_cart_corra", piece = "outskirt.crate_wheel", x = 440, y = RELAY_Y, z = 8934, f = 0, scale = 1.0 },
-  { id = "p2_parcels", piece = "outskirt.crate_weathered_b", x = 426, y = RELAY_Y, z = 8920, f = 20, scale = 0.6 },
+  { id = "p2_cart_corra", piece = "outskirt.crate_wheel", x = 470, y = RELAY_Y, z = 9088, f = 0, scale = 1.0 }, -- smallbugs: (was 440, 8934: right in front of the camera by CORRA)
+  { id = "p2_parcels", piece = "outskirt.crate_weathered_b", x = 450, y = RELAY_Y, z = 9080, f = 20, scale = 0.6 },
   -- fix-plus 1 (the prologue audit, ground probe on R1): the cactus off the relay flat stood 20 u in the air (y -6 = its ground);
   -- the two cairns sat 3-4 u in the ground (y = the ground there)
   { id = "p2_cactus_r", piece = "original3.cactus_saguaro", x = 572, y = -6, z = 8890, f = 0, scale = 0.9 },

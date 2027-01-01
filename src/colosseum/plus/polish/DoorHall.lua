@@ -112,7 +112,7 @@ M.LEAF = {
   steel = { model = "plus:lib_leaf_steel_cpd1", w = 7, h = 21 },
   bronze = { model = "plus:lib_leaf_bronze_cpd1", w = 14, h = 36 },
   plank = { model = "plus:lib_door_leaf_ob4", w = 11, h = 19.8, hinge = true },
-  roller = { model = "plus:lib_leaf_steel_cpd1", w = 7, h = 21, up = true },   -- (goes up into the wall over the opening)
+  roller = { model = "plus:lib_leaf_roller", w = 10.5, h = 14, up = true },   -- (goes up into the wall over the opening) op2: a slatted curtain of its own, not the steel sliding door
 }
 -- pure: the leaf kind of a door def in a room (nil = the disc panel itself)
 function M.leafKind(d, room)

@@ -21,6 +21,7 @@ M.VERSION = 1
 
 local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 
+local Gear1 = require("src.colosseum.plus.outpost.OutpostGear1") -- outunlock1
 local Xp1 = require("src.colosseum.plus.outpost.OutpostXp1") -- obxp1
 function M.fresh() return { v = M.VERSION, bag = {}, tools = {}, kits = {}, nodes = {}, bases = {}, stats = { gathered = 0, crafted = 0, placed = 0, xpv = Xp1.ON and Xp1.V or nil } } end -- obxp1: xpv = the XP curve this record counts on
 
@@ -49,7 +50,7 @@ function M.add(o, id, n)
   if id:sub(1, 2) == "t:" then local k = M.toolId(id:sub(3)); if n > 0 then o.tools[k] = (D.TOOL and D.TOOL[k] and D.TOOL[k].dur) or true else o.tools[k] = nil end; return n end
   if id:sub(1, 2) == "b:" then local k = id:sub(3); o.kits[k] = max(0, (o.kits[k] or 0) + n); if o.kits[k] == 0 then o.kits[k] = nil end; return n end
   local had = o.bag[id] or 0
-  local now = max(0, min(D.BAG_MAX, had + n))
+  local now = max(0, n > 0 and max(had, min(Gear1.cap(o), had + n)) or had + n) -- outunlock1: storage gear raises the limit (taken down again: what is there stays)
   o.bag[id] = now > 0 and now or nil
   return now - had
 end
@@ -77,6 +78,7 @@ function M.catchXp(n) local X = D.XP; return floor(X.CATCH_BASE * (1 + X.CATCH_S
 function M.addXp(o, amount, why)
   amount = floor(amount or 0)
   if amount <= 0 then return 0 end
+  amount = Gear1.xp(o, amount) -- outunlock1: this road's BUILDER XP gear
   local before = M.levelOf(o.xp or 0)
   o.xp = (o.xp or 0) + amount
   local after = M.levelOf(o.xp)
@@ -140,7 +142,7 @@ function M.nodeState(o, id, kind, now)
   local def = D.NODES[kind]
   local r = o.nodes[id]
   if not r then return def.hits, false end
-  if r.at and now - r.at >= def.regrow then o.nodes[id] = nil; return def.hits, false end
+  if r.at and now - r.at >= def.regrow * (M.regrowK or 1) then o.nodes[id] = nil; return def.hits, false end
   if r.at then return 0, true end
   return def.hits - (r.hits or 0), false
 end
@@ -202,7 +204,7 @@ function M.wear(o, toolId)
   local v = o.tools[toolId]
   if v == true then v = (D.TOOL[toolId] and D.TOOL[toolId].dur) or 60 end
   if type(v) ~= "number" then return nil end
-  v = math.max(0, v - 1)
+  if Gear1.wears(o) then v = math.max(0, v - 1) end -- outunlock1: tool racks
   o.tools[toolId] = v
   return v
 end
@@ -399,7 +401,7 @@ function M.clean(d)
   local o = M.fresh()
   if type(d) ~= "table" then return o end
   o.stats.xpv = nil -- obxp1: only the save itself says which curve its XP is on (its stats, below)
-  for k, v in pairs(type(d.bag) == "table" and d.bag or {}) do if D.MAT[k] then o.bag[k] = floor(num(v, 0, D.BAG_MAX) or 0); if o.bag[k] == 0 then o.bag[k] = nil end end end
+  for k, v in pairs(type(d.bag) == "table" and d.bag or {}) do if D.MAT[k] then o.bag[k] = floor(num(v, 0, D.BAG_MAX + Gear1.CAP.store) or 0); if o.bag[k] == 0 then o.bag[k] = nil end end end
   for k, v in pairs(type(d.tools) == "table" and d.tools or {}) do
     local id = M.toolId(k)
     if D.TOOL[id] and v then o.tools[id] = (v == true) and D.TOOL[id].dur or floor(num(v, 0, D.TOOL[id].dur) or 0) end
@@ -419,6 +421,7 @@ function M.clean(d)
     o.ui = { fav = keys(d.ui.fav, 8), rec = keys(d.ui.rec, 10) }
     if d.ui.hints == false then o.ui.hints = false end
   end
+  if d.digs then o.digs = require("src.colosseum.plus.outpost.OutpostDig1").clean(d.digs) end -- outunlock1: the ground already searched, by road (outlives the claim)
   local nb = 0
   for room, b in pairs(type(d.bases) == "table" and d.bases or {}) do
     if str(room, 64) and type(b) == "table" and num(b.x) and num(b.z) and nb < D.RULES.maxBases then
@@ -433,6 +436,7 @@ function M.clean(d)
             mat = (p.mat and D.MATERIAL[p.mat]) and p.mat or nil, col = D.rgb(p.col) and p.col or nil, g = num(p.g),
             dy = num(p.dy, -200, 400), -- build3: the editor's datum height
             seatY = (not p.dy) and num(p.seatY, -200, 400) or nil, -- obuild3: a snapped kit piece's level (OutpostPlace.SNAP2) survives a load (it was dropped here: the row stood on the bumpy land again)
+            off = (p.off == true and D.BUILD[p.b].gear and D.BUILD[p.b].gear.switch) or nil, -- outunlock1: a ward / lure switched off
             mx = (p.mx == true or p.mx == 1) or nil } -- build4: a mirrored piece
           if D.BUILD[p.b].statue then local sp = num(p.sp, 1, 999); q.sp = sp and floor(sp) or nil; q.sh = (q.sp and (p.sh == true or p.sh == 1)) or nil end -- cpstat2: a statue pedestal's POKeMON (disc species index) + purified flag
           base.pieces[#base.pieces + 1] = q
@@ -456,7 +460,7 @@ function M.clean(d)
       end
       -- build3: the editor's LEVELS (ceiling h / floor t per level) and the DUG cells ("i:j" = basement level)
       if type(b.lv) == "table" then base.lv = {}; for _, e in ipairs(b.lv) do if type(e) == "table" and num(e.L, -4, 8) and #base.lv < 16 then base.lv[#base.lv + 1] = { L = floor(num(e.L, -4, 8)), h = num(e.h, 8, 80), t = num(e.t, 1, 12) } end end end
-      if type(b.dig) == "table" then base.dig = {}; for k, v in pairs(b.dig) do if type(k) == "string" and k:match("^%d+:%d+$") and num(v, -4, -1) then base.dig[k] = floor(num(v, -4, -1)) end end; if not next(base.dig) then base.dig = nil end end
+      if type(b.dig) == "table" then base.dig = {}; for k, v in pairs(b.dig) do if type(k) == "string" and k:match("^%-?%d+:%-?%d+$") and num(v, -4, -1) then base.dig[k] = floor(num(v, -4, -1)) end end; if not next(base.dig) then base.dig = nil end end
       for g, gr in pairs(type(b.groups) == "table" and b.groups or {}) do if num(g) and type(gr) == "table" then base.groups[floor(num(g))] = { name = str(gr.name, 32) } end end
       o.bases[room] = base
     end

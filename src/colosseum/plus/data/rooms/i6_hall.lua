@@ -23,6 +23,7 @@ return {
     seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "hall", x0 = -150, z0 = -150, x1 = 150, z1 = 150,
     camCut = { h = 12, cope = "capb", capTex = WALL, capTint = { 92, 96, 104 } }, -- polishB r2: the cut walls' tops in the room's own wall picture shaded dark, as the disc's cut walls read (they were white band slabs: tables in the field camera) --
+    openWalls = true, -- im1 (user 2026-12-31: "make sure indoors of the buildings match the outdoor shapes and styles"): im1.signals_hall is the four walls: the outside's patched plates, beams and shuttered windows
     wallH = 90,
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },
     exitMark = true,
@@ -40,21 +41,17 @@ return {
       doorways = { { x = 110, z = -150, f = 0, kind = "door", w = 21, h = 25, depth = 3, s = "trim", s2 = "plate" } }, -- polishB: framed doorways on the walls (polish/DoorwayB)
       faces = false,
       hall = {
-        pilasters = { every = 60, w = 10, d = 5, s = "band", base = { h = 6, d = 2, s = "plate" }, cap = { h = 5, d = 3, s = "band" } },
-        ledges = { { y = 52, h = 4, d = 4, s = "band" } },
-        cornice = { h = 8, d = 5, s = "band" },
-        skirting = { h = 6, d = 1.5, s = "plate" },
         floor = {
           grates = { { -100, 100, -60, 112, s = "band", tint = { 160, 170, 180 } }, { 60, 100, 100, 112, s = "band", tint = { 160, 170, 180 } } },
           inlays = { { -30, -146, 30, -106, s = "plate", tint = { 190, 196, 206 }, frame = { w = 2.5, h = 0.8, s = "band" } } },
           ao = { w = 16, a = 0.5 },
         },
-        rim = { w = 110, s = "band", face = "wall", tint = { 170, 176, 186 } },
         apron = { depth = 140, s = "floor", tint = { 150, 156, 166 } },
       },
     },
   },
   look = {
+    cam = { dist = 215, pitch = 0.70 }, -- im1: the walls are in the picture
     decals = { -- l11gen: ground wear (legends/LegendLife)
       { -77, 32, 8, 6, 332, kind = "pebbles", c = { 36, 38, 44 }, a = 0.32 },
       { -5, 95, 17, 15, 226, kind = "blot", c = { 36, 38, 44 }, a = 0.34 },
@@ -105,6 +102,7 @@ return {
     { id = "sq34_rack1", x = -100, y = 0, z = 76, w = 20, d = 12, script = "sq34.c1", when = { flag = "i6.asked" } },
   },
   props = {
+    { id = "im1_walls", piece = "im1.signals_hall", x = 0, y = 0, z = 0, f = 0, scale = 1, solid = false },
     { id = "l11_1", piece = "under.barrel", x = -60, y = 0, z = -94, f = 115, scale = 0.74, solid = false }, -- l11gen
     { id = "l11_2", piece = "cipher_lab.floor_clamp", x = -52, y = 0, z = -89, f = 207, scale = 0.80, solid = false }, -- l11gen
     { id = "l11_3", piece = "cipher_lab.steel_cylinder", x = -92, y = 0, z = -48, f = 28, scale = 0.82, solid = false }, -- l11gen

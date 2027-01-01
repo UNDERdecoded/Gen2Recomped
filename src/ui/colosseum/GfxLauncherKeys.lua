@@ -106,7 +106,6 @@ local function wrapUpdate(ri)
   local o = ri.update
   ri.update = function(self, dt, ...)
     local r = o(self, dt, ...)
-    pcall(K.padScroll, self, dt)
     if K.focus then
       if K.focus == "pending" then
         local list = K.rows(self)
@@ -128,17 +127,6 @@ local function wrapUpdate(ri)
       return ok(self, key, ...)
     end
   end
-end
-
--- a pad's right stick scrolls the settings list (the drawer, or the sidebar's Settings page, which
--- scroll by settingsScroll; the launcher's own right-stick code moves only the page scroll), with the
--- launcher's sign and speed (RomImporter:_updatePadCursor: step = -righty * 480 * dt)
-K.PAD_DEAD = 0.25
-function K.padScroll(ri, dt)
-  local ry = ri._padAxis and ri._padAxis.righty or 0
-  if math.abs(ry) <= K.PAD_DEAD then return end
-  if not (ri.settingsOpen or (ri.sidebarMode and ri.section == "settings")) then return end
-  ri.settingsScroll = math.max(0, math.min(ri._settingsMax or 0, (ri.settingsScroll or 0) - ry * 480 * (dt or 0)))
 end
 
 -- installed from GfxOptions.launcherRows (the rows are built when the settings show): pads get the

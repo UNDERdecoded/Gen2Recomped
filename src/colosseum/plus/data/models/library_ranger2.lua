@@ -4,7 +4,7 @@
 return {
   kind = "models",
   list = {
-    { id = "lib_flare_case_rg2", file = "models/lib_flare_case_rg2_cpm6.glb", --[[ cpmodel6 ]] title = "LIB-RANGER2: Signal flare case (sprung open in the sand)" },
-    { id = "lib_bramble_rg4", file = "models/lib_bramble_rg4.glb", title = "LIB-RANGER4: Dry thorn thicket (the `bramble` ranger obstacle; BURN clears it)" }, -- ranger4
+    { id = "lib_flare_case_rg2", file = "models/lib_flare_case_ms6.glb", --[[ cpmodel6 ]] title = "LIB-RANGER2: Signal flare case (sprung open in the sand)" },
+    { id = "lib_bramble_rg4", file = "models/lib_bramble_ms6.glb", title = "LIB-RANGER4: Dry thorn thicket (the `bramble` ranger obstacle; BURN clears it)" }, -- ranger4
   },
 }

@@ -127,7 +127,7 @@ return {
   { "No effect!", {  }, { [""] = 607 }, {  } },
   { "Do it! %s!", { "1.0" }, { ["a"] = 981 }, {  } },
   { "Get'm! %s!", { "1.0" }, { ["a"] = 979 }, {  } },
-  { "%s used\n%s!", { "3.0", "8.1" }, { [""] = 857 }, { raw = true } },
+  { "%s used\n%s!", { "3.0", "8.1" }, { [""] = 857 }, { raw = true } }, -- strings: the key of a battle line, matched and never drawn
   { "%s switched all changes to its Defense and Sp. Def with the target!", { "1.0" }, { ["a"] = 1018, ["f"] = 1020, ["w"] = 1019 } },
   { "%s switched all changes to its Attack and Sp. Atk with the target!", { "1.0" }, { ["a"] = 1015, ["f"] = 1017, ["w"] = 1016 } },
   { "Announcer: You're out of Safari Balls! Game over!", {  }, { [""] = 847 } },

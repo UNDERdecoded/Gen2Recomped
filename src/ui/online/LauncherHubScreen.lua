@@ -292,6 +292,7 @@ function S:draw(x, y, w, h, opts)
   elseif self.page == "host" then used = self:drawHost(x, y, w, h)
   elseif self.page == "join" then used = self:drawJoin(x, y, w, h)
   elseif self.page == "config" then used = self:drawConfig(x, y, w, h)
+  elseif self.page == "help" then used = self:drawHelp(x, y, w, h) -- onlhelp1
   elseif self.page == "account" then used = self:drawAccount(x, y, w, h) -- acct2
   else used = self:drawHome(x, y, w, h) end
   if self.toast and self.t < self.toast.till then
@@ -363,12 +364,39 @@ function S:drawHome(x, y, w, h)
     self:button(x + bw + 14 * s, y, bw, bh, "JOIN FRIEND", function() self:go("join") end, "good", self.f.head)
     y = y + bh + 14 * s
   end
+  self:button(x, y, w, 52 * s, "HOW TO PLAY ONLINE", function() self:go("help") end, "gold", self.f.head) -- onlhelp1
+  y = y + 52 * s + 14 * s
   local note = self:platformNote()
   if note then y = y + self:text(note, x, y, w, self.f.small, P.gold) + 12 * s end
   y = y + self:drawHubCard(x, y, w) + 14 * s
   local cfg = LH.config()
   if cfg.friend then y = y + self:drawFriendCard(x, y, w) + 14 * s end
   y = y + self:drawAccountRow(x, y, w) + 14 * s -- acct2: LINK HUB NAME / FRIENDS (no Discord needed)
+  return y - top
+end
+
+-- onlhelp1: HOW TO PLAY ONLINE (src/online/OnlineHelp.lua): questions that open and close, the first one open
+function S:drawHelp(x, y, w)
+  local s, P = self.s, self:pal()
+  local Help = require("src.online.OnlineHelp")
+  local top, pad = y, 16 * s
+  if self.helpOpen == nil then self.helpOpen = Help.TOPICS[1].id end
+  y = y + self:pageHeader(x, y, w, Help.TITLE)
+  y = y + self:text(Help.INTRO, x, y, w, self.f.body, P.warning) + 12 * s
+  for _, t in ipairs(Help.TOPICS) do
+    local open = self.helpOpen == t.id
+    local bh = math.max(50 * s, self:textHeight(t.q, w - 12 * s, self.f.body) + 20 * s)
+    self:button(x, y, w, bh, t.q, function() self.helpOpen = (not open) and t.id or false end, open and "accent" or nil)
+    y = y + bh + 8 * s
+    if open then
+      local lines, hh = Help.lines(t), 2 * pad - 8 * s
+      for _, l in ipairs(lines) do hh = hh + self:textHeight(l, w - 2 * pad, self.f.body) + 8 * s end
+      self:card(x, y, w, hh, P.link)
+      local cy = y + pad
+      for _, l in ipairs(lines) do cy = cy + self:text(l, x + pad, cy, w - 2 * pad, self.f.body, P.ink) + 8 * s end
+      y = y + hh + 12 * s
+    end
+  end
   return y - top
 end
 

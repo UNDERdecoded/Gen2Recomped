@@ -11,6 +11,7 @@ return {
   base = "M1_houseA_1F",
   title = "OASIS SPRING (UNDERWATER)",
   underwater = true,
+  underLook = "spring", -- under1: the look below the water (plus/under/UnderLook1)
   entries = { { -30, 0, 0, 180 }, { 50, 0, 60, 180 } }, -- under the two DIVE spots
   ground = {
     camCut = { h = 12 }, -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
@@ -53,6 +54,23 @@ return {
   -- assets1: DRESSED from the asset library: original seaweed and coral-like rocks (the disc has no
   -- underwater plants), Snagem's desert boulders and Phenac's sandstone pieces as sunken ruins (by reference)
   props = {
+    -- under1: dressed along the walls, off every way, item and wheel (nothing here blocks)
+    { id = "un_1", piece = "reef1.orre_guardian", x = 106, y = 0, z = -184, f = 0, scale = 0.80, solid = false }, { id = "un_2", piece = "original3.barnacle_rock", x = -64, y = 0, z = -34, f = 197, scale = 1.50, solid = false },
+    { id = "un_3", piece = "original3.barnacle_rock", x = -134, y = 0, z = -134, f = 247, scale = 1.49, solid = false }, { id = "un_4", piece = "original3.barnacle_rock", x = 96, y = 0, z = 86, f = 228, scale = 1.33, solid = false },
+    { id = "un_5", piece = "original3.ruin_column", x = 146, y = 0, z = 176, f = 357, scale = 1.49, solid = false }, { id = "un_6", piece = "original3.ruin_column", x = -114, y = 0, z = -14, f = 327, scale = 1.16, solid = false },
+    { id = "un_7", piece = "original3.ruin_column", x = 76, y = 0, z = -144, f = 15, scale = 1.12, solid = false }, { id = "un_8", piece = "original3.ruin_column", x = -54, y = 0, z = -134, f = 349, scale = 1.09, solid = false },
+    { id = "un_9", piece = "original.seaweed", x = 16, y = 0, z = 206, f = 191, scale = 1.21, solid = false }, { id = "un_10", piece = "original.seaweed", x = 206, y = 0, z = -74, f = 276, scale = 1.34, solid = false },
+    { id = "un_11", piece = "original.seaweed", x = 166, y = 0, z = 86, f = 35, scale = 1.30, solid = false }, { id = "un_12", piece = "original.seaweed", x = -144, y = 0, z = -204, f = 173, scale = 1.20, solid = false },
+    { id = "un_13", piece = "original.seaweed", x = -184, y = 0, z = -44, f = 50, scale = 1.15, solid = false }, { id = "un_14", piece = "original.seaweed", x = -124, y = 0, z = 146, f = 179, scale = 1.00, solid = false },
+    { id = "un_15", piece = "original.seaweed", x = 146, y = 0, z = -14, f = 167, scale = 1.40, solid = false }, { id = "un_16", piece = "reef1.kelp_short", x = -74, y = 0, z = 146, f = 305, scale = 0.85, solid = false },
+    { id = "un_17", piece = "reef1.kelp_short", x = -4, y = 0, z = 146, f = 15, scale = 0.97, solid = false }, { id = "un_18", piece = "reef1.kelp_short", x = 176, y = 0, z = -194, f = 270, scale = 1.03, solid = false },
+    { id = "un_19", piece = "reef1.kelp_short", x = -204, y = 0, z = 176, f = 134, scale = 1.10, solid = false }, { id = "un_20", piece = "reef1.kelp_short", x = -104, y = 0, z = -64, f = 73, scale = 0.98, solid = false },
+    { id = "un_21", piece = "reef1.kelp_short", x = 86, y = 0, z = 206, f = 195, scale = 1.07, solid = false }, { id = "un_22", piece = "reef1.kelp_short", x = 206, y = 0, z = 136, f = 106, scale = 1.20, solid = false },
+    { id = "un_23", piece = "reef1.shell_bed", x = 6, y = 0, z = 86, f = 315, scale = 0.83, solid = false }, { id = "un_24", piece = "reef1.shell_bed", x = -54, y = 0, z = 96, f = 99, scale = 1.04, solid = false },
+    { id = "un_25", piece = "reef1.shell_bed", x = 46, y = 0, z = -54, f = 313, scale = 0.98, solid = false }, { id = "un_26", piece = "reef1.shell_bed", x = 116, y = 0, z = 26, f = 113, scale = 1.02, solid = false },
+    { id = "un_27", piece = "reef1.amphorae", x = 166, y = 0, z = -134, f = 181, scale = 0.76, solid = false }, { id = "un_28", piece = "reef1.amphorae", x = -204, y = 0, z = -184, f = 232, scale = 0.74, solid = false },
+    { id = "un_29", piece = "reef1.amphorae", x = -84, y = 0, z = -184, f = 211, scale = 0.76, solid = false },
+    -- /under1
     { id = "weed_a", piece = "original.seaweed", x = -84, y = 0, z = 40, f = 0 },
     { id = "weed_b", piece = "original.seaweed", x = -96, y = 0, z = 64, f = 120, scale = 1.25 },
     { id = "weed_c", piece = "original.seaweed", x = 100, y = 0, z = -40, f = 60 },
@@ -70,7 +88,7 @@ return {
     { id = "ruin_block", piece = "phenac.wall_block", x = -40, y = 0, z = -128, f = 30 },
     { id = "ruin_stairs", piece = "phenac.stairs", x = 150, y = 0, z = 150, f = 90, scale = 0.7 },
     { id = "ruin_planter", piece = "phenac.planter_round", x = -104, y = 0, z = -40, f = 0 },
-    { id = "sunk_plank", piece = "relic_forest.plank_mossy", x = 8, y = 0, z = -60, f = 25, scale = 2 },
+    { id = "sunk_plank", piece = "reef1.planks_sunk", x = 8, y = 0, z = -60, f = 25, scale = 1 },
   },
   obstacles = {
     { id = "shaft_west", kind = "shaft", x = -30, y = 0, z = 0, r = 16, to = { room = "plus:oasis_r2", entry = 2 } },

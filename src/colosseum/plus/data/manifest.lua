@@ -143,6 +143,13 @@ return {
     "models/library_mp2.lua", -- modelsplus2: the rebuilt signpost / cinder vent / basalt columns (make_library_models_mp2.py; library3 points at them)
     "models/library_mp3.lua", -- modelsplus3: the rebuilt lamp post / conifer / palms / scrap heap (make_library_models_mp3.py; library / library2 / library3 point at them)
     "models/library_mp4.lua", -- modelsplus4: more of the white-town kit for Hollowmere (stairs, railing, awning, stall, planters, lamps; make_library_models_mp4.py)
+    -- rt1: ORRE RADIO on R8 (four floors), the desert hauler, the carved cave mouths
+    "models/library_gl1.lua", -- glide1: the four gliders (plus/glide)
+    "models/library_eg1.lua", -- eg1: the egg and its shell pieces (plus/egg)
+    "models/library_im1.lua", -- im1: insides that match their buildings
+    "models/library_uw1.lua", "models/library_oc1.lua", --[[ ocean1 ]] "models/library_fos1.lua", "text/en/fos1.lua", "quests/fos1.lua", "trainers/fos1.lua", "encounters/fos1.lua", "rooms/st_f1.lua", "rooms/st_f2.lua", "rooms/st_f3.lua", "rooms/st_f4.lua", "rooms/st_f5.lua", "rooms/st_f6.lua", "rooms/st_f7.lua", "rooms/fossil_lab.lua", -- fos1: the sandstone fossil tower + the laboratory on R1
+    "models/library_da1.lua", "text/en/da1.lua", "quests/da1.lua", "trainers/da1.lua", "encounters/da1.lua", "text/en/da2.lua", "quests/da2.lua", "trainers/da2.lua", "encounters/da2.lua", "text/en/da3.lua", "quests/da3.lua", "trainers/da3.lua", "encounters/da3.lua", "rooms/da_inn1.lua", "rooms/da_inn2.lua", "rooms/da_wind1.lua", "rooms/da_wind2.lua", "rooms/da_salt1.lua", "rooms/da_salt2.lua", "rooms/da_ship1.lua", "rooms/da_ship2.lua", -- da1: the deep desert's hidden places (THE LANTERN REST, THE HOWLING TEMPLE, THE SALT NAVE, THE LONG MERCY)
+    "models/library_rt1.lua", "text/en/rt1.lua", "quests/rt1.lua", "trainers/rt1.lua", "rooms/rt_f1.lua", "rooms/rt_f2.lua", "rooms/rt_f3.lua", "rooms/rt_f4.lua",
     "models/library_pola.lua", -- polishA: the road cave mouths (make_library_models_pola.py)
     "models/library_rh2.lua", -- roadhm2: the per-biome hidden cave mouths - snow / moss / salt (make_library_models_rh2.py)
     "models/library_polB.lua", -- polishB: the rail handcar (make_library_models_polB.py)
@@ -296,6 +303,14 @@ return {
     "text/en/sq71.lua", "text/en/sq72.lua", "text/en/sq73.lua", "text/en/i9_items.lua", "quests/sq71.lua", "quests/sq72.lua", "quests/sq73.lua", "quests/i9k.lua", -- cpmine4: the mine's side quests (given by the freed miners OLIN / TOMAS / BETTE when talked to) + the LUMEN HEART key
     "models/library_salv.lua", "text/en/salv.lua", "quests/salv.lua", "trainers/salv.lua", "encounters/salv.lua", "rooms/salv_camp.lua", "rooms/salv_trench.lua", "rooms/salv_narrows.lua", "rooms/salv_roost.lua", "rooms/salv_climb.lua", --[[ cpsalv3c: + THE SKYFALL CLIMB (R15's mouth -> the camp) ]]
      "rooms/salv_hollow.lua", "quests/salvk.lua", "text/en/salv_items.lua", --[[ cpsalv7: THE HUMMING HOLLOW (the POWER CELLS) + the AERIE PASS key ]] -- cpsalv2: chapter SV SKYFALL (rebuilding the AERIE; DR. ISCA's call = a P*DA mail, quests/salv.lua `mails`) - SKYFALL CAMP + the DRY DOCK (assets/catalog/salvage.lua), THE LONG FURROW (trench, narrows, roost)
+    "models/library_ms3.lua", -- ms3: far versions of the third set of re-made pieces (assets/PieceLod)
+    "models/library_ms4.lua", -- ms4: far versions of the fourth set
+    "models/library_ms5.lua", -- ms5: far versions of the fifth set
+    "models/library_ms6.lua", -- ms6: far versions of the sixth set
+    "models/library_ms9.lua", -- ms9: far versions of the ninth set
+    "models/library_ms7.lua", -- ms7: far versions of the seventh set
+    "models/library_ms8.lua", -- ms8: far versions of the salvage dock
+    "models/library_dp1.lua", "text/en/dp1.lua", "quests/dp1.lua", "trainers/dp1.lua", "encounters/dp1.lua", "rooms/dp_rav1.lua", "rooms/dp_rav2.lua", "rooms/dp_coral.lua", "rooms/dp_air.lua", "rooms/dp_glow.lua", "rooms/dp_vill.lua", "rooms/dp_hall.lua", "rooms/dp_cargo.lua", "rooms/dp_spring.lua", -- deep1: the ravine, the caves, the drowned village, the spilled cargo under the SALTWIND SEA
     "models/library_cpmodel7.lua", -- cpmodel7: far versions of the seventh batch's pieces (assets/PieceLod)
     "models/library_cpmodel6.lua", -- cpmodel6: far versions of the sixth batch's pieces (assets/PieceLod)
     "models/library_cpmodel5.lua", -- cpmodel5: far versions of the fifth batch's pieces (assets/PieceLod)
@@ -310,6 +325,7 @@ return {
     "text/en/bagup.lua", "quests/bagup.lua", -- cpbag1: RONA's mail about the BAG UPGRADES (mail only; plus/bag/BagUpgrade)
     "text/en/gcut.lua", "text/en/gshrine.lua", "text/en/gems1_items.lua", "quests/gcut.lua", "quests/gshrine.lua", "rooms/gem_altar.lua", "overlays/M2_out_gcut.lua", -- cpgems1: HOSK THE GEM CUTTER (Pyrite; a sliver only, the gem is kept) + THE RESONANCE ALTAR off the RELIC CIRCLE + the signature CHARMS / HEART CREST (plus/legends/GemCrafts)
     "text/en/gcrest.lua", "text/en/gsets.lua", "text/en/gspirit.lua", "text/en/gradar.lua", "text/en/gtutor.lua", "quests/gcrest.lua", "quests/gsets.lua", "quests/gspirit.lua", "quests/gradar.lua", "quests/gtutor.lua", "encounters/gems2.lua", "overlays/D2_out_gcrest.lua", -- cpgems2: the CREST's true ending on MT. BATTLE + MEWTWO / MEW's last challenge, the families' gifts, spirit rematches, the GEM RADAR, the old moves (plus/legends/GemCrafts2)
+    "models/library_rk1.lua", "models/library_rd1.lua", "text/en/roadmore.lua", "roadmore/ramps.lua", "text/en/roadkit.lua", "text/en/rk1.lua", "trainers/roadkit.lua", "encounters/roadkit.lua", "quests/rk1.lua", "roadmore/road_r1.lua", "text/en/rk2.lua", "text/en/rk3.lua", "quests/rk2.lua", "quests/rk3.lua", "roadmore/road_r5.lua", -- roadkit1: THE ROADS FILLED (road/RoadMore1): the kit's lines, the ramps
     "text/en/gstone.lua", "quests/gstone.lua", -- cpgems3: THE WEATHER STONES (seven road-stop stones; a gem's light sets that road's weather / hour + opens a hidden spot; the gem is kept) (plus/legends/GemCrafts3)
   },
 }

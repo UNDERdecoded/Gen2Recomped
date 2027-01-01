@@ -100,8 +100,11 @@ local function pass(target, sh, src, sends)
   local g = love.graphics
   g.setCanvas(target)
   if D60.DISCARD and not keepOld then -- droid60: every pixel is written below: a tile GPU need not load the old ones
-    if tileGpu == nil then tileGpu = require("src.colosseum.render.gfx.Gfx").caps().phone == true and type(g.discard) == "function" end
-    if tileGpu then g.discard(true, false) end
+    if tileGpu == nil then tileGpu = require("src.colosseum.render.gfx.Gfx").caps().phone == true end
+    -- tilegarbage1 (user's screenshot, Android, Adventure Red with Colosseum's battle UI: blocks of black / green noise in
+    -- the 3D picture): this was g.discard, which leaves the target UNDEFINED; some phone drivers then show leftover tile
+    -- memory although every pixel is drawn. A clear spares the tile reload just the same and leaves nothing undefined.
+    if tileGpu then g.clear(0, 0, 0, 1, false, false) end
   end
   g.setShader(sh)
   if sends then for k, v in pairs(sends) do if not sh:hasUniform(k) then -- optimised out: skip

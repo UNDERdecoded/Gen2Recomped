@@ -394,6 +394,23 @@ function M.groundAt(def, x, z)
   return h
 end
 
+-- grasslip1 (pure): a raised patch without `fit` ran out past its terrace as a flat sheet over the drop: -> the rectangle of the
+-- one level that carries it, a hand inside its edge (nil: on the floor, or no such level; second value true: a terrace made of
+-- several levels, so the patch keeps to their sum cell by cell)
+function M.tierRect(def, p)
+  local y = p.y or 0
+  if y <= 3 then return nil end
+  for _, l in ipairs(def.levels or {}) do
+    local x0, z0, x1, z1 = min(l[1], l[3]), min(l[2], l[4]), max(l[1], l[3]), max(l[2], l[4])
+    if abs((l[5] or 0) - y) <= 0.6 and p.x > x0 + 1 and p.x < x1 - 1 and p.z > z0 + 1 and p.z < z1 - 1 then 
+      for _, m in ipairs(def.levels) do
+        if m ~= l and abs((m[5] or 0) - y) <= 0.6 and min(m[1], m[3]) <= x1 + 1 and max(m[1], m[3]) >= x0 - 1 and min(m[2], m[4]) <= z1 + 1 and max(m[2], m[4]) >= z0 - 1 then return nil, true end
+      end
+      return { x0 + 0.5, z0 + 0.5, x1 - 0.5, z1 - 0.5 }
+    end
+  end
+end
+
 local function softPatch(B, S, p, seed)
   local r = p.r
   local tu = S.tile
@@ -407,7 +424,9 @@ local function softPatch(B, S, p, seed)
     local dx, dz = x - p.x, z - p.z
     return sqrt(dx * dx + dz * dz) <= M.outline(p, seed, math.atan2(dz, dx))
   end
+  local tr = p.rect
   local function pull(x, z)
+    if tr then x, z = max(tr[1], min(tr[3], x)), max(tr[2], min(tr[4], z)) end -- grasslip1
     local dx, dz = x - p.x, z - p.z
     local a = math.atan2(dz, dx)
     local R = M.outline(p, seed, a)
@@ -499,6 +518,10 @@ function M.extend(f, def, parts)
           if okF and room and room.fx and TF.overLava(room.fx, x, z, 3) then return false end
           return true
         end
+      else
+        local tr, many = M.tierRect(def, pa) -- grasslip1
+        if tr then p2 = setmetatable({ rect = tr }, { __index = pa })
+        elseif many then p2 = setmetatable({ keep = function(x, z) local h = M.groundAt(def, x, z); return h == nil or h >= (pa.y or 0) - 0.6 end }, { __index = pa }) end
       end
       softPatch(TB[pa.s or "grass"], s, p2, pa.seed or i * 7); M.stats.patches = (M.stats.patches or 0) + 1
     end

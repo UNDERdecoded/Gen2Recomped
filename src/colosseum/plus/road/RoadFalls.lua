@@ -36,6 +36,7 @@ local sqrt, sin, cos, floor, min, max, abs = math.sqrt, math.sin, math.cos, math
 
 M.FACE = 24            -- u from the lip to the foot of the face (sheer)
 M.SIDE_K = 0.55        -- the horseshoe: the face comes forward b^2 / cw * SIDE_K at the sides
+M.PLANK = 7.6           -- roadkit1: the log bridge's walking surface over its foot (u at scale 1)
 M.OUT_K = 2.0          -- the sheet's outward throw: a = 6 + OUT_K * sqrt(drop)
 M.ROAD_KEEP = 520      -- no escarpment closer than this to the road centre (eased from ROAD_KEEP - 360)
 M.SOUND_ID = 0x2C      -- the disc's fountain ambient loop (Phenac, native 105: FieldSound15 / PROGRESS round 15)
@@ -76,9 +77,13 @@ function M.prep(d)
   local F = { def = d, id = d.id or "fall", x = tonumber(d.x) or 0, z = tonumber(d.z) or 0, fx = fx, fz = fz, rx = fz, rz = -fx,
     w = w, h = h, pr = pr, cw = cw, back = (s3 and tonumber(cl.src3)) or tonumber(cl.back) or 380, top = tonumber(d.top) or 240, trickle = d.trickle and true or false } -- falls3: cliff.src3
   -- the pool's centre along `out`: the sheet's foot inside it, its near edge at the lip at the earliest
-  F.face = F.trickle and 12 or M.FACE
-  local footA = 6 + M.OUT_K * sqrt(h) * (F.trickle and 0.55 or 1)
+  F.face = d.ledge and 6 or F.trickle and 12 or M.FACE
+  F.outK = M.OUT_K
+  local ledge = tonumber(d.ledge) -- roadkit1: u of dry ground BEHIND the sheet (a way in: road/RoadMore1 mouths `fall = <id>`): the water leaps out over it, the pool begins past it
+  if ledge then F.ledge = ledge; F.outK = max(F.outK, (F.face + ledge + 4) / sqrt(h) / (F.trickle and 0.55 or 1)) end
+  local footA = 6 + F.outK * sqrt(h) * (F.trickle and 0.55 or 1)
   local c = max(footA + pr * 0.3, pr + F.face * 0.5)
+  if ledge then c = max(c, pr + F.face + ledge) end -- roadkit1
   F.pc = { F.x + fx * c, F.z + fz * c }
   F.level = tonumber(d.level) or s3 -- falls3
   if M.SRC and F.level then F.src = M.srcPool(F); F.top = M.SRC_GAP + 24 end -- falls1: the source pool; the notch now runs from it to the lip
@@ -272,7 +277,7 @@ function M.sheetProfile(F)
     local t = i / M.SHEET_ROWS
     local tt = t * t * 0.35 + t * 0.65 -- slower at the lip, faster below
     local y = F.topY - 2.5 - drop * tt
-    local a = 6 + M.OUT_K * sqrt(max(0, tt * drop)) * (F.trickle and 0.55 or 1)
+    local a = 6 + (F.outK or M.OUT_K) * sqrt(max(0, tt * drop)) * (F.trickle and 0.55 or 1)
     -- never into the face: where the rock stands at this height (the escarpment's smoothstep, inverted) + a margin
     local q = (y - F.level) / max(1, F.topY - F.level)
     if q > 0 and q < 1 then
@@ -525,7 +530,7 @@ function M.build(st, f, session)
         if fb.fall == F.id and not fb.placed then
           fb.placed = true
           local a = Decor.place(st, f, content, "agate.bridge_rail", fb.x, fb.z, fb.yawDeg, fb.scale, false)
-          if a then a.y = fb.y - 3.2; M.stats.bridges = M.stats.bridges + 1 end
+          if a then a.y = fb.y - M.PLANK * fb.scale; --[[ roadkit1: the log bridge's planks lie 7.6 u over its foot at scale 1: it hung 8 u over the bank and he walked waist deep in it ]] M.stats.bridges = M.stats.bridges + 1 end
         end
       end
     end

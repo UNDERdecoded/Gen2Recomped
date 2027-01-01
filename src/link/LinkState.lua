@@ -579,6 +579,17 @@ function LinkState:update(dt)
       self:exitWith(nil)
     elseif input:wasPressed("a") then
       self:chooseMenu(items[self.index].id)
+    elseif input:wasPressed("start") then -- onlhelp1: how to play online
+      self.stage, self.helpPage = "help", 1
+    end
+
+  elseif self.stage == "help" then -- onlhelp1
+    if input:wasPressed("b") then self.stage = "menu"
+    elseif input:wasPressed("a") or input:wasPressed("right") or input:wasPressed("down") then
+      self.helpPage = (self.helpPage or 1) + 1
+      if self.helpPage > #require("src.online.OnlineHelp").SHORT then self.stage = "menu" end
+    elseif input:wasPressed("left") or input:wasPressed("up") then
+      self.helpPage = math.max(1, (self.helpPage or 1) - 1)
     end
 
   elseif self.stage == "hostPrep" then -- the socket and the router mapping
@@ -1910,6 +1921,10 @@ function LinkState:drawPage(page)
   st:clear(M.W, M.H)
   st:box(0, 0, M.W, M.titleH)
   st:text(page.title or "", M.left, math.floor((M.titleH - M.lh) / 2))
+  if page.right then -- onlhelp1
+    local rx = M.W - M.left - st:width(page.right)
+    if rx > M.left + st:width(page.title or "") + 8 then st:text(page.right, rx, math.floor((M.titleH - M.lh) / 2), C.dim) end
+  end
   st:box(0, M.titleH, M.W, M.H - M.titleH)
   local y = M.top
   for i, label in ipairs(page.items or {}) do
@@ -1942,8 +1957,14 @@ function LinkState:draw()
     local items, labels = self:menuItems(), {}
     for i, item in ipairs(items) do labels[i] = item.label end
     local cur = items[self.index] or items[1]
-    self:drawPage({ title = Strings("LINK"), items = labels, index = self.index,
+    self:drawPage({ title = Strings("LINK"), right = Strings("START: HELP"), items = labels, index = self.index, -- onlhelp1: right
                     lines = { { Strings(LinkState.MENU_HELP[cur.id] or ""), C.dim } } })
+
+  elseif stage == "help" then -- onlhelp1
+    local pages = require("src.online.OnlineHelp").SHORT
+    local i = math.min(self.helpPage or 1, #pages)
+    self:drawPage({ title = Strings(pages[i][1]), lines = { Strings(pages[i][2]) },
+                    footer = (i < #pages and Strings("A: next") or Strings("A: back")) .. ("  %d/%d"):format(i, #pages) })
 
   elseif stage == "hostPrep" then
     local h = self.hostJob

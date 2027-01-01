@@ -97,7 +97,7 @@ end
 
 -- THE WELCOME NOTE: once in a save's life, after the first second in which nothing else goes on, where the Journal is.  A save made
 -- before there was a note, or brought in from an emulator, hears it too.
-M.WELCOME = "Welcome to Adventure Red!\fPress Start and open the Journal\nto see what to do next.\fPress Left there for tips about\nfinding Pokémon, saves and more."
+M.WELCOME = require("src.core.Strings").source("Welcome to Adventure Red!\fPress Start and open the Journal\nto see what to do next.\fPress Left there for tips about\nfinding Pokémon, saves and more.")
 M.WELCOME_WAIT = 60
 
 function M.welcome(game, ow)
@@ -110,7 +110,7 @@ function M.welcome(game, ow)
   M.still = (quiet or walking) and (M.still or 0) + 1 or 0
   if not quiet or M.still < M.WELCOME_WAIT then return end
   save.arWelcomed, M.still = true, 0
-  game.stack:push(require("src.render.TextBox").new(game, M.WELCOME))
+  game.stack:push(require("src.render.TextBox").new(game, require("src.core.Strings")(M.WELCOME)))
 end
 
 --- Once a frame in the field.
@@ -136,7 +136,7 @@ function M.repelWoreOff(game)
   if not id then return false end
   local def = game.data.items[id]
   local TextBox = require("src.render.TextBox")
-  game.stack:push(TextBox.new(game, ("The Repel's effect wore off.\nUse another %s?"):format(def and def.name or id), nil, {
+  game.stack:push(TextBox.new(game, require("src.core.Strings")("The Repel's effect wore off.\nUse another %s?", def and def.name or id), nil, {
     choice = function(yes)
       if yes then require("src.ui.BagMenu").useItem(game, nil, id, { close = function() end }) end
     end }))

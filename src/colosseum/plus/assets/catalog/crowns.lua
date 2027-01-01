@@ -36,6 +36,7 @@ return {
     { id = "dometent", model = "plus:lib_cr_dometent_cpp1", title = "Hunters' dome tent (~35 u across at 14)", tags = { "crowns", "camp", "cloth" }, coll = { "cyl", r = 15 } },
     { id = "sled", model = "plus:lib_sled_cpw3", title = "Cargo sled with the capture pod's empty cradle (~18 x 6 u)", tags = { "crowns", "camp", "snow" }, coll = { "box", w = 8.5, d = 2.8 } },
     { id = "crate", model = "plus:lib_cr_crate_cpp1", title = "Hunters' supply crate (~10 u)", tags = { "crowns", "camp", "cargo" }, coll = { "box", w = 5, d = 5 } },
+    { id = "field_case", model = "plus:lib_cr_fieldcase_cpp1", title = "Hunters' ribbed field case (~11 u)", tags = { "crowns", "camp", "cargo" }, coll = { "box", w = 5.5, d = 5 } }, -- mv1
     { id = "floodrig", model = "plus:lib_cr_floodrig_cpp1", title = "Floodlight rig (~31 u tall at 0.8)", tags = { "crowns", "camp", "light", "metal" }, coll = { "cyl", r = 4 } },
     { id = "generator", model = "plus:lib_cr_generator_cpp1", title = "Field generator (~16 x 10 u at 0.8)", tags = { "crowns", "camp", "machine" }, coll = { "box", w = 7.6, d = 4.6 } },
     -- the AERIE II's drop skiff = the intro's hunter gunship (data/models/library_cpintro12.lua, six parts at ONE origin, the

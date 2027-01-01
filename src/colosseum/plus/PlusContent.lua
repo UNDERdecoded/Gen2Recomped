@@ -61,7 +61,7 @@ local M = {}
 
 M.FORMAT = 1
 M.BASE = "src/colosseum/plus/data/"
-M.KINDS = { chapter = true, quest = true, text = true, overlay = true, room = true, trainers = true, encounters = true, models = true,
+M.KINDS = { roadmore = true, chapter = true, quest = true, text = true, overlay = true, room = true, trainers = true, encounters = true, models = true,
   hms = true, gym = true, moves = true } -- round 7; round 9: moves (COLOSSEUM+ moves, 16.6)
 M.MODEL_FILE = "^models/[%w_]+%.glb$" -- round 4
 M.ENTITY_LISTS = { "npcs", "triggers", "doors", "props", "zones", "obstacles" } -- round 7: + field obstacles
@@ -69,6 +69,7 @@ M.OBSTACLE_KINDS = { crack = true, boulder = true, switch = true, gate = true, c
 do local okP, P14 = pcall(require, "src.colosseum.plus.puzzle.Puzzle14"); if okP then for k in pairs(P14.KINDS) do M.OBSTACLE_KINDS[k] = true end end end -- plus14: type puzzles + gym mechanics (puzzle/Puzzle14)
 M.OBSTACLE_KINDS.crevice, M.OBSTACLE_KINDS.stepslot = true, true -- strength34: STRENGTH crevices / broken-stair slots (hm/Strength34)
 M.OBSTACLE_KINDS.relay, M.OBSTACLE_KINDS.jet = true, true -- ranger3: the ranger obstacles (a dead machine SPARK powers, a burst pipe FREEZE plugs; plus/ranger/RangerObstacles)
+M.OBSTACLE_KINDS.woodbar = true -- roadkit1: trees across a way a POKeMON chops down (road/RoadMore1)
 M.OBSTACLE_KINDS.bramble = true -- ranger4: a dry thorn thicket BURN clears (plus/ranger/RangerObstacles)
 M.GROUND_KINDS = { hall = true, canyon = true, cave = true }
 M.ID_PATTERN = "^[%a_][%w_]*$"
@@ -281,6 +282,7 @@ function M.validate(rec, file)
   if type(rec) ~= "table" then v:err("file", "returns no table"); return v end
   if not M.KINDS[rec.kind] then v:err("kind", "unknown kind " .. tostring(rec.kind)); return v end
   local k = rec.kind
+  if k == "roadmore" then require("src.colosseum.plus.road.RoadMore1").validate(rec, v); return v end -- roadkit1: data/roadmore/<road>.lua
   if k == "chapter" then
     v:str(rec, "id", "chapter", false, M.ID_PATTERN); v:str(rec, "title", "chapter")
     if rec.gate ~= nil then v:cond(rec.gate, "chapter.gate") end
@@ -479,6 +481,7 @@ function M.load(opts)
     if k == "quest" then
       if c.quests[rec.id] then addErr(file .. ": quest " .. rec.id .. " defined twice") else c.quests[rec.id] = rec end
     elseif k == "chapter" then c.chapters[#c.chapters + 1] = rec
+    elseif k == "roadmore" then c.roadmore = c.roadmore or {}; if rec.all then for rd, q in pairs(rec.all) do q.road, q._file = rd, file; c.roadmore[#c.roadmore + 1] = q end else c.roadmore[#c.roadmore + 1] = rec end -- roadkit1
     elseif k == "text" then
       local l = c.text[rec.lang] or {}; c.text[rec.lang] = l
       local ns = l[rec.ns] or {}; l[rec.ns] = ns
@@ -569,6 +572,7 @@ function M.load(opts)
     end
   end
   do local okD, Dr = pcall(require, "src.colosseum.plus.assets.Dress"); if okD then local okA, eA = pcall(Dr.apply, c, fs, base, M); if not okA then c.errors[#c.errors + 1] = "dress: " .. tostring(eA) end end end -- interiors1: DRESS files (data/dress) over + rooms
+  pcall(function() require("src.colosseum.plus.assets.MatchIn1").apply(c) end) -- matchin1: a building's inside wears its outside's wall, trim and floor
   do local okI, IS = pcall(require, "src.colosseum.plus.polish.InteriorShapeA"); if okI then for _, r in pairs(c.rooms) do if r._generated and type(r.ground) == "table" and r.ground.x0 then pcall(IS.apply, r, nil, r.ground.x1 - r.ground.x0, r.ground.z1 - r.ground.z0) end end end end -- polishA round 2: the generated interiors get alcoves / a bay / a back room (after their dress: final size and furniture)
   do local okT, T = pcall(require, "src.colosseum.plus.town.TownLink"); if okT then local okA, eA = pcall(T.apply, c); if not okA then c.errors[#c.errors + 1] = "town link: " .. tostring(eA) end end end -- plus12: CINDERSTEP's turn-off on R5 (town/TownLink)
   do local okLv, LvL = pcall(require, "src.colosseum.plus.lava.LavaLink"); if okLv then local okA, eA = pcall(LvL.apply, c); if not okA then c.errors[#c.errors + 1] = "lava link: " .. tostring(eA) end end end -- groudon1: LQ04's way down from the INNER VOLCANO (lava/LavaLink)
@@ -576,6 +580,7 @@ function M.load(opts)
   do local okSl, SlL = pcall(require, "src.colosseum.plus.spire.SpireLink"); if okSl then local okA, eA = pcall(SlL.apply, c); if not okA then c.errors[#c.errors + 1] = "spire link: " .. tostring(eA) end end end -- rayquaza1: LQ09's HIGHMESA SPIRE (spire/SpireLink)
   pcall(function() require("src.colosseum.plus.polish.ShapeLinkD").apply(c) end) -- polishD: the organic shapes of polish D's former box rooms (polish/ShapeLinkD -> lava/LavaShape)
   do local okOc, OcL = pcall(require, "src.colosseum.plus.ocean.OceanLink"); if okOc then local okA, eA = pcall(OcL.apply, c); if not okA then c.errors[#c.errors + 1] = "ocean link: " .. tostring(eA) end end end -- kyogre1: LQ05's DROP-OFF on the seabed, the Blackwater undertows, the organic rooms' shapes + sculpted rock (plus/ocean)
+  do local okDS, DS = pcall(require, "src.colosseum.plus.deepsea.DeepSea"); if okDS then local okA, eA = pcall(DS.apply, c); if not okA then c.errors[#c.errors + 1] = "deep sea: " .. tostring(eA) end end end -- deep1: the deep places' clams, chests, shells, rings (deepsea/DeepSea)
   do local okL, LR = pcall(require, "src.colosseum.plus.legends.LegendRoad"); if okL then local okA, eA = pcall(LR.apply, c); if not okA then c.errors[#c.errors + 1] = "legend road: " .. tostring(eA) end end end -- legends r3: trail markers / chapter gates at the road doors (legends/LegendRoad)
   do local okP2, P2 = pcall(require, "src.colosseum.plus.prologue.P2Road"); if okP2 then local okA, eA = pcall(P2.apply, c); if not okA then c.errors[#c.errors + 1] = "p2 road: " .. tostring(eA) end end end -- plus17: chapter P2 THE LONG ROAD placed on R1 (prologue/P2Road)
   do local okCK, CK = pcall(require, "src.colosseum.plus.postgame.CellKit"); if okCK then local okA, eA = pcall(CK.apply, c); if not okA then c.errors[#c.errors + 1] = "cell kit: " .. tostring(eA) end end end -- postgame1: E2's recovery cells dressed (postgame/CellKit)
@@ -588,8 +593,10 @@ function M.load(opts)
   do local okEC, EC = pcall(require, "src.colosseum.plus.enemycamp.EnemyCamp"); if okEC then local okA, eA = pcall(EC.apply, c); if not okA then c.errors[#c.errors + 1] = "camp1: " .. tostring(eA) end end end -- camp1: the RUSTFANG RING's enemy camps on the roads - stops, flats, people, the cage / ladder triggers (plus/enemycamp)
   do local okST, ST = pcall(require, "src.colosseum.plus.statue.StatueLink"); if okST then local okA, eA = pcall(ST.apply, c); if not okA then c.errors[#c.errors + 1] = "statues: " .. tostring(eA) end end end -- cpstat1: the statue pedestals + their A plaques in the gyms, the league, the enemy labs (plus/statue)
   do local okQG, QG = pcall(require, "src.colosseum.plus.ux.QuestGivers"); if okQG then local okA, eA = pcall(QG.apply, c); if not okA then c.errors[#c.errors + 1] = "quest givers: " .. tostring(eA) end end end -- cpqflow1: the ANNOUNCE MAILS joined to the quests no person hands out (ux/QuestGivers)
+  do local okRM, RM = pcall(require, "src.colosseum.plus.road.RoadMore1"); if okRM then local okA, eA = pcall(RM.apply, c); if not okA then c.errors[#c.errors + 1] = "roadmore: " .. tostring(eA) end end end -- roadkit1: the filled roads (road/RoadMore1, data/roadmore)
   do local okTL, TL = pcall(require, "src.colosseum.plus.polish.TrainerLook1"); if okTL then local okA, eA = pcall(TL.apply, c); if not okA then c.errors[#c.errors + 1] = "trainer look: " .. tostring(eA) end end end -- cptc1: the battle model = the person met in the field (polish/TrainerLook1)
   M.crossCheck(c)
+  pcall(function() require("src.colosseum.plus.polish.VillainLeave1").apply(c) end) -- leave1: a quest's villains are gone once it is done
   return c
 end
 

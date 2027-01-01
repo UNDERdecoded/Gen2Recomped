@@ -142,7 +142,7 @@ function M.install(G3)
       -- only carry trades and battles in this port
       LinkRooms.await(ctx, function(done)
         ctx.game.stack:push(require("src.render.TextBox").new(ctx.game,
-          group == M.LINK_GROUP_MULTI and M.TEXT_TWO_ONLY or M.TEXT_NOT_HERE, function() done() end))
+          require("src.core.Strings")(group == M.LINK_GROUP_MULTI and M.TEXT_TWO_ONLY or M.TEXT_NOT_HERE), function() done() end))
       end)
       setVar(ctx.save, VAR_RESULT, M.LINKUP_FAILED)
       return
@@ -239,7 +239,7 @@ M.LINK_GROUPS = {
   [3] = { room = "trade", service = 3, em = { 25, 25 }, frlg = { 0, 1 }, x = 5, y = 8 },
 }
 M.TEXT_TWO_ONLY = "Only two games can link here."
-M.TEXT_NOT_HERE = "Only trades and battles\ncan link here."
+M.TEXT_NOT_HERE = require("src.core.Strings").source("Only trades and battles\ncan link here.")
 
 function M.isFRLG()
   local okV, GameVersion = pcall(require, "src.core.GameVersion")

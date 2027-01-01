@@ -5,7 +5,7 @@
 return {
   kind = "models",
   list = {
-    { id = "lib_door_frame_ob4", file = "models/lib_door_frame_ob4.glb", title = "LIB-OB4: Plank door frame (jambs, lintel, threshold, hinge pins)" },
-    { id = "lib_door_leaf_ob4", file = "models/lib_door_leaf_ob4.glb", title = "LIB-OB4: Plank door leaf (origin at the hinge; straps, brace, ring pulls)" },
+    { id = "lib_door_frame_ob4", file = "models/lib_door_frame_ob4_op1.glb", title = "LIB-OB4: Plank door frame (jambs, lintel, threshold, hinge pins)" },
+    { id = "lib_door_leaf_ob4", file = "models/lib_door_leaf_ob4_op1.glb", title = "LIB-OB4: Plank door leaf (origin at the hinge; straps, brace, ring pulls)" },
   },
 }

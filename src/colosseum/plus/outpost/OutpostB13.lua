@@ -85,6 +85,8 @@ function M.install(Menu)
   Menu._b13 = true
   local DD = D()
   for _, bd in ipairs(DD.BUILDS) do if bd.b13 and bd.cat then Menu.CAT_OF[bd.id] = bd.cat end end
+  addChip(Menu.CHIPS.CRAFT, "BASE GEAR", "MACHINES")
+  addChip(Menu.CHIPS.BUILD, "BASE GEAR", "MACHINES") -- outunlock1
   addChip(Menu.CHIPS.CRAFT, "HOUSES", "ALL")
   addChip(Menu.CHIPS.BUILD, "HOUSES", "ALL")
   -- every tab's rows without the hidden game props
@@ -106,6 +108,7 @@ function M.install(Menu)
       local bd
       for _, b in ipairs(DD.BUILDS) do if b.b13 and b.name == it.title then bd = b; break end end
       if bd and it.detail then
+        if bd.does then table.insert(it.detail, 1, bd.does) end -- outunlock1: what the gear does
         if bd.game then it.detail[#it.detail + 1] = "A PIECE OF THE GAME'S OWN TOWNS." end
         if bd.house then it.detail[#it.detail + 1] = "HOUSE KIT: placed whole, with a front door." end
       end

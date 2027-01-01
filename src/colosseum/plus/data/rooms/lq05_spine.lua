@@ -16,6 +16,7 @@ return {
   base = "M1_houseA_1F",
   title = "PUMP SPINE",
   underwater = true,
+  underLook = "steel", -- under1: the look below the water (plus/under/UnderLook1)
   -- 1 = in from the ballast hall's deck hatch (south); 2 = back from the cage hall (north)
   entries = { { 0, 0, 250, 180 }, { 0, 0, -240, 0 } },
   ground = {
@@ -76,6 +77,16 @@ return {
     { id = "lq05_lens2", x = -24, y = 0, z = -214, w = 24, d = 14, h = 30, script = "lq05.lens2" },
   },
   props = {
+    -- under1: dressed along the walls, off every way, item and wheel (nothing here blocks)
+    { id = "un_1", piece = "reef1.anemone", x = -94, y = 0, z = -84, f = 122, scale = 0.99, solid = false }, { id = "un_2", piece = "reef1.anemone", x = 96, y = 0, z = 6, f = 149, scale = 0.79, solid = false },
+    { id = "un_3", piece = "reef1.anemone", x = 36, y = 0, z = -24, f = 95, scale = 0.81, solid = false }, { id = "un_4", piece = "reef1.anemone", x = 16, y = 0, z = 156, f = 277, scale = 0.81, solid = false },
+    { id = "un_5", piece = "original.coral_rock", x = 96, y = 0, z = 96, f = 153, scale = 0.90, solid = false }, { id = "un_6", piece = "original.coral_rock", x = 6, y = 0, z = -214, f = 350, scale = 0.99, solid = false },
+    { id = "un_7", piece = "original.coral_rock", x = -74, y = 0, z = -154, f = 339, scale = 0.78, solid = false }, { id = "un_8", piece = "original3.barnacle_rock", x = 76, y = 0, z = 136, f = 276, scale = 0.66, solid = false },
+    { id = "un_9", piece = "original3.barnacle_rock", x = -14, y = 0, z = 186, f = 21, scale = 0.84, solid = false }, { id = "un_10", piece = "original3.barnacle_rock", x = -34, y = 0, z = -24, f = 11, scale = 0.63, solid = false },
+    { id = "un_11", piece = "reef1.tube_sponge", x = -4, y = 0, z = -24, f = 175, scale = 0.78, solid = false }, { id = "un_12", piece = "reef1.tube_sponge", x = 106, y = 0, z = 36, f = 298, scale = 0.86, solid = false },
+    { id = "un_13", piece = "reef1.tube_sponge", x = 66, y = 0, z = -4, f = 188, scale = 0.87, solid = false }, { id = "un_14", piece = "original.seaweed", x = -104, y = 0, z = -114, f = 242, scale = 0.62, solid = false },
+    { id = "un_15", piece = "original.seaweed", x = -54, y = 0, z = -154, f = 149, scale = 0.63, solid = false }, { id = "un_16", piece = "reef1.shell_bed", x = 126, y = 0, z = 36, f = 237, scale = 0.77, solid = false },
+    -- /under1
     { id = "s_pump", piece = "cipher_lab.generator", x = 30, y = 0, z = -248, f = 0, scale = 1.1 },
     { id = "s_fan", piece = "cipher_lab.fan_frame", x = -24, y = 0, z = -240, f = 0, solid = false },
     { id = "s_pipe1", piece = "cipher_lab.pipe_post_a", x = -20, y = 0, z = 120, f = 0 },

@@ -217,6 +217,44 @@ function M.more(OP, st, room, out)
       end
     end
   end
+  -- widefield1: the rest of the land (OutpostData17.WIDE). Ids are the cell's own ("w18_<column>_<row>"): the spots above keep theirs
+  local W = D17.WIDE
+  M.stats.wide, M.stats.high = 0, 0
+  if W and M.WIDE ~= false and seg.lx0 then
+    local function near(x, z) for _, t in ipairs(taken) do if (t[1] - x) ^ 2 + (t[2] - z) ^ 2 < W.gap * W.gap then return true end end return false end
+    local function okW(x, z)
+      if x < seg.lx0 + 260 or x > seg.lx1 - 260 then return false end
+      if abs(x - seg.roadX(z)) < F.bands[1][1] or near(x, z) then return false end
+      if plot and abs(x - plot[1]) < plot[3] and abs(z - plot[2]) < plot[3] then return false end
+      if not boreFree(seg, x, z) or not OP.landFree(st, x, z, 30) then return false end
+      if h and not M.level(h, x, z, F) then return false end
+      return OP.nodeClearAt(st, room, x, z) and true or false
+    end
+    local cols, rows = floor((seg.lx1 - seg.lx0) / W.cell), floor(((seg.length or 0) - 2 * W.ends) / W.cell)
+    for r = 0, rows do for c = 0, cols do
+      local i = r * 64 + c + 1
+      for try = 1, W.tries do
+        local x = seg.lx0 + (c + hash(i * 7 + try * 3, seed + 101)) * W.cell
+        local z = W.ends + (r + hash(i * 11 + try * 5, seed + 103)) * W.cell
+        if okW(x, z) then
+          x, z = floor(x), floor(z)
+          local kit = "desert"
+          if BD and BD.kitAt then
+            local wx, wz = seg.frame:toWorld(x, z)
+            local okK, k = pcall(BD.kitAt, seg, def, x, z, wx, wz)
+            if okK and k then kit = k end
+          end
+          local rise = h and abs((h(x, z) or 0) - (h(seg.roadX(z), z) or 0)) or 0
+          local band = (rise > W.high or abs(x - seg.roadX(z)) > W.far) and 3 or 2
+          if add("w18_" .. c .. "_" .. r, D17.pick(D17.listFor(kit, flavour), band, 1, room, i, seed + 7, nearWater(seg, x, z, F.shoreR)), x, z, floor(hash(i * 13, seed + 107) * 360)) then
+            M.stats.wide = M.stats.wide + 1
+            if rise > W.high then M.stats.high = M.stats.high + 1 end
+            break
+          end
+        end
+      end
+    end end
+  end
   -- scrap round the road's wrecks / scrap landmarks
   for j, w in ipairs(wrecks(st)) do
     for try = 0, 5 do

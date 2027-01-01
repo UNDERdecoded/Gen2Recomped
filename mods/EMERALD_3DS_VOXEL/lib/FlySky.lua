@@ -256,7 +256,7 @@ function FlySky.art()
   for _, version in ipairs(FlySky.VERSIONS) do
     local okP, prefix = pcall(function() return okG and GV.cachePrefix(version) end)
     if not (okP and type(prefix) == "string") then prefix = version .. "/" end
-    local bytes = A._read(prefix, "data/generated/gen4_follow_mon.lua")
+    local bytes = A._read(prefix, "data/generated/gen4_follow_mon.lua") -- lint: player cache: sprites from the player's own import, nothing shipped
     if bytes then
       local chunk = (loadstring or load)(bytes, "=" .. version .. "/gen4_follow_mon")
       local ok, rec = pcall(chunk or error)

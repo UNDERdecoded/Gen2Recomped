@@ -124,6 +124,7 @@ local function obstacleSpent(o)
   if o.kind == "switch" and (o.pressed or o.latched) then return true end
   if o.kind == "type" and o.solved then return true end
   if (o.kind == "receiver" or o.kind == "statue") and o.lit and o.latched then return true end
+  if o.kind == "statue" and o.lit then return true end -- play1: a glowing statue has nothing more to do (it is asked for again when a wrong one darkens it)
   return false
 end
 
@@ -163,6 +164,23 @@ function M.callCan(session, f, hmId, o)
 end
 
 -- every live entry of the room on screen: { src, ref, hint, cell, x, y, z, box, live, locked, far, key }
+-- lakebadge1 (user's R8, 2026-12-30): a lake is many water obstacles (one per piece of shore): its SURF badges stood in a row
+-- of a dozen and more over each other. Only the nearest keeps its badge; another water's shows from WATER_APART u on.
+M.WATER_APART = 900
+function M.oneShoreBadge(list, p)
+  if not p then return 0 end
+  local w = {}
+  for _, e in ipairs(list) do
+    if e.src == "obstacle" and e.ref and e.ref.kind == "water" and not e.noIcon then w[#w + 1] = { e = e, d = (e.x - p.x) ^ 2 + (e.z - p.z) ^ 2 } end
+  end
+  table.sort(w, function(a, b) return a.d < b.d end)
+  local kept, n = {}, 0
+  for _, c in ipairs(w) do
+    for _, k in ipairs(kept) do if (k.x - c.e.x) ^ 2 + (k.z - c.e.z) ^ 2 < M.WATER_APART ^ 2 then c.e.noIcon = true; n = n + 1; break end end
+    if not c.e.noIcon then kept[#kept + 1] = c.e end
+  end
+  return n
+end
 function M.collect(session, f)
   local pf = session.field
   local store = session.store
@@ -262,6 +280,7 @@ function M.collect(session, f)
     end
   end
   do local OPo = package.loaded["src.colosseum.plus.outpost.Outpost"]; local okO, list = pcall(function() return OPo and OPo.interactables(f) or {} end); for _, it in ipairs(okO and list or {}) do local h = OH.override(it.uxHint); if h then h.y = 0; out[#out + 1] = { src = "claimed", ref = it, id = it.id, hint = h, cell = OH.cellOf(h), x = it.x, z = it.z, y = (it.y or 0) + (it.uxHint.y or 18), box = { it.x - 10, it.z - 10, it.x + 10, it.z + 10 }, live = true, canA = it.canA } end end end -- build1: outpost nodes / pieces (plus/outpost; their A test = Outpost.pick)
+  M.oneShoreBadge(out, p)
   return out
 end
 

@@ -15,6 +15,7 @@ return {
   base = "S2_building_1F_2",
   visual = "S2_snatchroom_1",
   discColl = { ceiling = 20, translucentFloors = true }, -- (the roof slab at 26 cut: Wes walks the floor at 0; the grates carry him)
+  dirt = { x0 = -22, z0 = 56, x1 = 12, z1 = 68, u = { 0.82, 1.0 }, v = { 0.53, 0.70 }, mul = { 0.40, 0.42, 0.38 } }, -- smallbugs: the breach's bare plaster (prologue/Prologue.dirt)
   title = "SNAGEM HIDEOUT - THE VAULT",
   music = 0x3FA, musicNight = 0x3D1, -- cpprofix1: (only reached at night: the night shift's song, prologue/Prologue.roomMusic)
   backdrop = { kind = "none", around = "auto" }, -- polish13: the dark ground and ring round the building (audit e VOID; prologue/P1Backdrop `around`)

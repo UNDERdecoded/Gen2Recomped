@@ -193,7 +193,7 @@ function M.prizeLine(battle, prize)
   local ok, text = pcall(T.resolve, game.data, 197, 1275, game)
   game.stringBuffers = saved
   if ok and type(text) == "string" and text ~= "" then return text end
-  return ("%s got %s%d for winning!\nSent some to Mom!"):format(
+  return require("src.core.Strings")("%s got %s%d for winning!\nSent some to Mom!",
     tostring(game.save.player and game.save.player.name or ""),
     require("src.core.GameVersion").moneySign(), prize)
 end

@@ -38,6 +38,12 @@ end
 D.face = face
 
 local function drawFace(f, ui, m, x, y, size, alpha)
+  if m and m.egg then -- eggui1: an egg shows the egg, not who is in it
+    D.eggHold = D.eggHold or {}
+    local okE, drawn = pcall(function() return require("src.colosseum.plus.daycare.DayCarePlus").eggPicture(f, D.eggHold, ui, x, y, size, size, alpha, m) end)
+    if okE and drawn then return end
+    return
+  end
   do local okI, r = pcall(function() return require("src.colosseum.field.Pc2Icons").draw(f, ui, m, x, y, size, alpha) end); if okI and r then D.stats.faces = D.stats.faces + 1; return true end end -- front: the game's PC icons (poke_body) + the Shadow flash (field/Pc2Icons)
   local img = face(f, ui, m)
   if not img then return false end
@@ -123,7 +129,8 @@ function D.draw(shop, L, scr)
   if m and pe then
     local FS = require("src.colosseum.field.FieldSummary17")
     scr.hold = scr.hold or { f = f }
-    local ok, vst = pcall(FS.view, scr.hold, m)
+    local ok, vst = nil, nil
+    if not m.egg then ok, vst = pcall(FS.view, scr.hold, m) end -- eggui1
     if ok and vst and vst.model and vst.cam then
       local okr, cv = pcall(FS.render, vst, pe.w, math.floor(pe.w * FS.RT_H / FS.RT_W))
       if okr and cv then g.setColor(1, 1, 1, 1); g.draw(cv, pe.x, pe.y); D.stats.previews = D.stats.previews + 1 end
@@ -131,7 +138,7 @@ function D.draw(shop, L, scr)
       drawFace(f, ui, m, pe.x + (pe.w - 120) / 2, pe.y + (pe.h - 120) / 2, 120)
     end
     textIn(ui, el(P.EL.NAME), m.name or "?", 1, WHITE, "left", 1)
-    textIn(ui, el(P.EL.LEVEL), scr:line(P.MSG.LV) .. tostring(m.level or "?"), 1, WHITE, "left", 1)
+    if not m.egg then textIn(ui, el(P.EL.LEVEL), scr:line(P.MSG.LV) .. tostring(m.level or "?"), 1, WHITE, "left", 1) end
     if m.shadow then textIn(ui, el(P.EL.SPECIES), "SHADOW", 1, { 0.8, 0.6, 1, 1 }, "left", 1) end
   end
   -- the hand (0xA0's first pose)

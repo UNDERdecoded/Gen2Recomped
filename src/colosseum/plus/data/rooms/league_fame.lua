@@ -27,6 +27,7 @@ return {
   ground = {
     seatProps = true,
     kind = "hall", x0 = -130, z0 = -200, x1 = 130, z1 = 130,
+    openWalls = true, -- im1 (user 2026-12-31: "make sure indoors of the buildings match the outdoor shapes and styles"): im1.league_fame is the outer walls, in the outside's marble, leaded windows and frieze
     wallH = 110, -- (zfight1: at 124 the hall bands' tops met the wall's top - 35 coplanar overlaps; the CHAMPION's 110 is clean)
     south = { h = 9, gaps = { { -16, 16 } }, porch = 20 },
     camCut = { h = 10, cope = "capb", capTex = WALL, capTint = { 170, 176, 180 } },
@@ -43,10 +44,6 @@ return {
       faces = false,
       hall = {
         surfaces = { carpet = CARPET },
-        pilasters = { every = 52, w = 12, d = 6, s = "plate", base = { h = 9, d = 2, s = "band" }, cap = { h = 6, d = 3, s = "band" } },
-        cornice = { h = 10, d = 6, s = "band" },
-        skirting = { h = 7, d = 1.5, s = "band" },
-        ledges = { { y = 72, h = 4, d = 5, s = "band" }, { y = 92, h = 3, d = 3, s = "trim" } },
         floor = { ao = { w = 16, a = 0.45 },
           inlays = {
             { -14, -96, 14, 120, s = "carpet", tint = { 190, 60, 56 } },                                       -- the runner: door -> the machine
@@ -54,12 +51,12 @@ return {
           },
           medallions = { { 0, -120, 34, s = "plate", tint = GOLD, ring = { w = 3, h = 1, s = "band", tint = { 240, 220, 150 } } },   -- the machine's gold ring
             { 0, 20, 26, s = "plate", tint = { 200, 214, 222 }, ring = { w = 2.5, h = 0.8, s = "band", tint = GOLD } } } },
-        rim = { w = 74, s = "wall", face = "wall", tint = { 196, 196, 196 } },
         apron = { depth = 110, s = "floor", tint = { 184, 184, 180 } },
       },
     },
   },
   look = {
+    cam = { dist = 215, pitch = 0.72 }, -- im1: the walls are in the picture
     shafts = { { 0, -120, 26, 160, a = 0.18, c = { 200, 240, 255 } }, { 0, 20, 18, 160, a = 0.08, c = { 255, 240, 200 } } }, -- the light on the machine, the hall's middle
     dust = { rate = 3, x0 = -130, z0 = -200, x1 = 130, z1 = 130, h = 70, c = { 0.8, 0.95, 1.0 }, a = 0.22, wind = 0.4 },
     glows = { { 0, 44, -164, 34, c = { 0.55, 0.95, 1.0 }, a = 0.32, pulse = 2.5 },   -- the great record screen
@@ -79,6 +76,7 @@ return {
     { id = "fm_look", x = 0, y = 0, z = 20, w = 60, d = 60, script = "league.fame_look", uxHint = { icon = "look" } },
   },
   props = {
+    { id = "league_walls", piece = "im1.league_fame", x = 0, y = 0, z = 0, f = 0, scale = 1, solid = false },
     -- THE HALL OF FAME MAINFRAME in the apse (origin at the screen wall's foot; coll = the screen wall + console, the
     -- wings are ground.blocks) and THE HEALING MACHINE on the gold ring before it
     { id = "fm_mainframe", piece = "league6.mainframe", x = 0, y = 0, z = -170, f = 0 },

@@ -41,6 +41,50 @@ local HOLES = { ISLAND, { { -252, -114 }, { -80, -114 }, { -80, -86 }, { -252, -
 local DEEP = { { -66, 262 }, { -44, 246 }, { -18, 252 }, { -2, 236 }, { 22, 230 }, { 44, 242 }, { 50, 262 }, { 64, 276 }, { 54, 294 }, { 30, 296 },
   { 18, 314 }, { -8, 306 }, { -30, 296 }, { -54, 290 }, { -74, 278 } }
 local WATER = { "mere" }
+-- mereground (user 2026-12-31: "Make the ground textures and paths in hollowmere look better please"): the town's ways, painted by
+-- ground/GroundPaint (one picture for the whole ground). The west side's list is laid on the east side too, a little moved
+local PAINT = { seed = 3, shoreH = 2, paths = {}, areas = {}, planks = {
+  { -168, -101, 90, 9.3, 15 }, { 206, -98, 84, 12.4, 13 }, { 262, -30, 12, 9.3, 14 }, { -40, -240, 96, 9.3, 14 }, { 92, -304, 4, 9.3, 13 } } }
+do
+  -- (every way was routed over the room's own collision, houses and pieces included: feet made these, they go round things)
+  PAINT.paths = {
+    -- the west side: the causeway; round the houses, across the fountain's plaza, up to the terrace; to the banks
+    { main = true, w = 19, pts = { { -84, -100 }, { -150, -101 }, { -206, -101 }, { -230, -98 } } },
+    { main = true, w = 16, pts = { { -230, -98 }, { -230, -68 }, { -234, -52 }, { -242, -40 }, { -258, -34 }, { -282, -34 }, { -301, -41 }, { -315, -55 }, { -321, -70 }, { -319, -86 }, { -330, -94 }, { -364, -94 } } },
+    { w = 13, pts = { { -264, -34 }, { -249, -24 }, { -239, -4 }, { -238, 12 }, { -250, 30 } } },
+    { w = 13, pts = { { -318, -86 }, { -304, -108 }, { -288, -136 }, { -284, -166 }, { -266, -188 }, { -232, -208 }, { -206, -232 }, { -148, -240 } } },
+    { w = 14, pts = { { -380, -190 }, { -370, -172 }, { -365, -137 }, { -363, -63 }, { -367, -21 }, { -382, -4 } } },
+    { w = 14, pts = { { -381, -186 }, { -382, -229 }, { -372, -248 }, { -352, -260 }, { -323, -272 }, { -285, -284 }, { -261, -294 }, { -244, -304 }, { -190, -305 }, { -157, -300 }, { -140, -289 }, { -88, -286 }, { -46, -298 }, { 0, -302 } } },
+    { w = 13, pts = { { -278, -288 }, { -275, -320 }, { -285, -340 }, { -286, -370 }, { -280, -390 }, { -280, -426 }, { -293, -439 }, { -326, -442 } } },
+    { w = 11, pts = { { -285, -340 }, { -298, -356 }, { -330, -362 } } },
+    { w = 10, pts = { { -364, -62 }, { -392, -60 } } }, { w = 10, pts = { { -366, -138 }, { -392, -140 } } },
+    { w = 13, pts = { { 0, -390 }, { -50, -394 }, { -94, -396 } } },
+    { kind = "trail", w = 10, pts = { { -250, 28 }, { -259, 87 }, { -262, 157 }, { -259, 207 }, { -249, 242 }, { -234, 264 }, { -210, 292 }, { -183, 315 }, { -151, 330 }, { -90, 340 } } },
+    { kind = "trail", w = 8, pts = { { -262, 130 }, { -247, 130 }, { -234, 138 } } }, { kind = "trail", w = 8, pts = { { -211, 287 }, { -194, 284 } } },
+    -- the east side: the causeway, the plaza, the terrace; the way under the cliff to the north shore; to the banks
+    { main = true, w = 19, pts = { { 84, -100 }, { 150, -99 }, { 206, -101 }, { 246, -99 }, { 290, -96 }, { 334, -95 }, { 364, -94 } } },
+    { main = true, w = 16, pts = { { 284, -100 }, { 272, -136 }, { 262, -168 }, { 250, -192 }, { 226, -216 }, { 204, -234 }, { 120, -239 }, { 0, -238 } } },
+    { w = 14, pts = { { 270, -60 }, { 266, -28 }, { 252, -21 }, { 240, -9 }, { 238, 4 }, { 246, 24 } } },
+    { w = 14, pts = { { 380, -190 }, { 369, -172 }, { 367, -140 }, { 362, -108 }, { 362, -64 }, { 367, -37 }, { 380, -18 }, { 380, -4 } } },
+    { w = 14, pts = { { 379, -186 }, { 378, -229 }, { 370, -248 }, { 350, -258 }, { 316, -262 }, { 276, -264 }, { 250, -272 }, { 242, -290 }, { 230, -304 }, { 190, -305 }, { 161, -286 }, { 140, -279 }, { 100, -279 }, { 60, -285 }, { 30, -301 }, { 0, -302 } } },
+    { w = 13, pts = { { 242, -290 }, { 246, -318 }, { 260, -334 }, { 272, -344 }, { 272, -368 }, { 280, -390 }, { 284, -424 }, { 296, -438 }, { 330, -450 } } },
+    { w = 11, pts = { { 272, -356 }, { 291, -362 }, { 330, -362 } } },
+    { w = 10, pts = { { 362, -62 }, { 392, -59 } } }, { w = 10, pts = { { 367, -138 }, { 392, -140 } } },
+    { w = 13, pts = { { 0, -390 }, { 38, -394 }, { 59, -386 }, { 94, -390 } } },
+    { kind = "trail", w = 10, pts = { { 244, 22 }, { 235, 34 }, { 240, 47 }, { 252, 60 }, { 258, 102 }, { 258, 182 }, { 241, 244 }, { 207, 288 }, { 181, 316 }, { 141, 336 }, { 100, 342 } } },
+    { kind = "trail", w = 8, pts = { { 259, 130 }, { 238, 138 } } }, { kind = "trail", w = 8, pts = { { 220, 272 }, { 190, 278 } } },
+  }
+  local P = PAINT.paths
+  P[#P + 1] = { main = true, w = 34, pts = { { 0, -226 }, { 0, -390 } } }                                                               -- the grand stair, up to the great fall
+  P[#P + 1] = { main = true, w = 18, pts = { { 0, -390 }, { 0, -470 } } }
+  P[#P + 1] = { main = true, w = 20, pts = { { -84, -100 }, { -76, -66 }, { -46, -48 }, { 0, -44 }, { 46, -48 }, { 76, -66 }, { 84, -100 } } }   -- round the shrine's foot
+  P[#P + 1] = { w = 14, pts = { { -84, -100 }, { -76, -140 }, { -48, -172 }, { 0, -182 }, { 48, -172 }, { 76, -140 }, { 84, -100 } } }
+  PAINT.steps = { { { 214, 44 }, { 220, 20 }, { 214, -14 }, { 222, -42 }, { 230, -62 } }, { { 236, 66 }, { 224, 84 }, { 214, 108 } }, { { -60, -212 }, { -96, -206 }, { -140, -196 }, { -176, -186 }, { -200, -168 } },
+    { { 190, -168 }, { 166, -188 }, { 132, -202 }, { 90, -212 } }, { { -224, 40 }, { -216, 66 }, { -222, 100 }, { -210, 132 } }, { { 0, 346 }, { 34, 340 }, { 74, 334 }, { 108, 322 } } }
+  PAINT.areas[1] = { pts = { { 238, -112 }, { 262, -124 }, { 292, -122 }, { 308, -104 }, { 306, -76 }, { 290, -52 }, { 262, -48 }, { 242, -66 } } }      -- the east plaza
+  PAINT.areas[2] = { pts = { { -298, -36 }, { -312, -44 }, { -322, -64 }, { -322, -96 }, { -304, -90 }, { -298, -64 }, { -286, -44 } } }                     -- the fountain's side
+  PAINT.areas[3] = { pts = { { -48, -286 }, { -40, -318 }, { 40, -318 }, { 50, -286 }, { 30, -276 }, { -30, -276 } } }                                 -- before the stores
+end
 return {
   kind = "room",
   id = "plus:hollowmere",
@@ -55,6 +99,7 @@ return {
   ground = {
     kind = "canyon", seatProps = true, --[[ kyogre9: the LEGENDS fix (LegendGround seats floor props on terrain relief; these flat tiers keep explicit y) ]] x0 = -440, z0 = -500, x1 = 440, z1 = 390, -- kyogre3: z0 -460 -> -500 (the slot behind the great fall)
     wallH = -2,
+    paint = PAINT, -- mereground
     dress = { floor = PAVE, wall = PALEROCK, trim = PALEROCK, plate = PAVE }, -- kyogre4: pale
     -- the ground's own pictures (polish/PolishTerrain soft patches, each kept to its tier): GRASSY banks and gardens, the
     -- SAND of the mere's shore, WHITE STONE on the plazas, the island and the terraces' walks
@@ -275,12 +320,6 @@ return {
   doors = { { id = "to_choir", x = 0, y = 56, z = -468, r = 10, to = { room = "plus:choir_cave", entry = 1 } } }, -- kyogre3: behind the great fall
   props = {
     -- kyogre5: MODELS+ r4 stair flights (mp_town2.stairs, no collision) laid over the north-rising ramps - each on its own walkable ramp
-    { id = "k5_st1", piece = "mp_town2.stairs", x = 0, y = 6, z = -240, f = 0, scale = 1.5, solid = false }, -- grand stair
-    { id = "k5_st2", piece = "mp_town2.stairs", x = 0, y = 30, z = -322, f = 0, scale = 1.5, solid = false }, -- archive stair
-    { id = "k5_st3", piece = "mp_town2.stairs", x = -280, y = 48, z = -392, f = 0, scale = 1.5, solid = false }, -- NW high quarter
-    { id = "k5_st4", piece = "mp_town2.stairs", x = 280, y = 48, z = -392, f = 0, scale = 1.5, solid = false }, -- NE high quarter
-    { id = "k5_st5", piece = "mp_town2.stairs", x = -380, y = 24, z = -186, f = 0, scale = 1.5, solid = false }, -- west terrace -> NW
-    { id = "k5_st6", piece = "mp_town2.stairs", x = 380, y = 24, z = -186, f = 0, scale = 1.5, solid = false }, -- east terrace -> NE
     -- kyogre5: MODELS+ r4's white-town kit part 2 (mp_town2): olive urns, planter beds, market stalls, twin lamp posts in the lanes
     { id = "k5_p02", piece = "mp_town2.planter_bed", x = 10, y = 56, z = -380, f = 0, scale = 1.00 },
     { id = "k5_p04", piece = "mp_town2.planter", x = -280, y = 48, z = -350, f = 0, scale = 1.00 },
@@ -489,6 +528,61 @@ return {
     { id = "palm_ns28", piece = "phenac.palm", x = 190, y = 6, z = -252, f = 236, scale = 0.9 },
     { id = "palm_n229", piece = "phenac.palm", x = -126, y = 56, z = -384, f = 283, scale = 0.9 },
     { id = "palm_n230", piece = "phenac.palm", x = 126, y = 56, z = -384, f = 330, scale = 0.9 },
+    -- mereground props: the fishers' corners on the sand, driftwood and reeds, ferns at the rock's foot, the quay's bollards
+    { id = "mg_01", piece = "original2.net_rack", x = 222, y = 2, z = -34, f = 78, scale = 1, solid = false },
+    { id = "mg_02", piece = "original2.rope_coil", x = 229, y = 2, z = -22, f = 0, scale = 0.9, solid = false },
+    { id = "mg_03", piece = "original2.fish_crates", x = 231, y = 2, z = -36, f = 20, scale = 0.8, solid = false },
+    { id = "mg_04", piece = "original2.net_rack", x = -226, y = 2, z = 34, f = 100, scale = 1, solid = false },
+    { id = "mg_05", piece = "original2.rope_coil", x = -226, y = 2, z = 48, f = 0, scale = 0.9, solid = false },
+    { id = "mg_06", piece = "sea_k16.driftwood", x = 208, y = 2, z = -140, f = 30, scale = 0.7, solid = false },
+    { id = "mg_07", piece = "sea_k16.driftwood", x = -206, y = 2, z = -132, f = 200, scale = 0.6, solid = false },
+    { id = "mg_08", piece = "sea_k16.driftwood", x = -120, y = 2, z = -204, f = 160, scale = 0.5, solid = false },
+    { id = "mg_09", piece = "original.reeds", x = -184, y = 2, z = -180, f = 60, scale = 0.8, solid = false },
+    { id = "mg_10", piece = "original.reeds", x = 176, y = 2, z = -186, f = 30, scale = 1, solid = false },
+    { id = "mg_11", piece = "original.reeds", x = -126, y = 2, z = 328, f = 0, scale = 1, solid = false },
+    { id = "mg_12", piece = "original.reeds", x = 206, y = 2, z = 196, f = 0, scale = 0.9, solid = false },
+    { id = "mg_13", piece = "original.reeds", x = -222, y = 2, z = 108, f = 20, scale = 0.9, solid = false },
+    { id = "mg_14", piece = "original.reeds", x = 120, y = 2, z = 318, f = 10, scale = 0.8, solid = false },
+    { id = "mg_15", piece = "mt_battle.fern_cluster_a", x = -420, y = 48, z = -304, f = 67, scale = 1, solid = false },
+    { id = "mg_16", piece = "mt_battle.fern_a", x = -420, y = 24, z = -104, f = 134, scale = 1, solid = false },
+    { id = "mg_17", piece = "original3.dry_grass", x = -412, y = 48, z = -256, f = 201, scale = 0.8, solid = false },
+    { id = "mg_18", piece = "mt_battle.fern_cluster_a", x = -332, y = 24, z = -200, f = 268, scale = 1, solid = false },
+    { id = "mg_19", piece = "mt_battle.fern_a", x = -292, y = 48, z = -224, f = 335, scale = 1, solid = false },
+    { id = "mg_20", piece = "original3.dry_grass", x = -292, y = 6, z = -168, f = 42, scale = 0.8, solid = false },
+    { id = "mg_21", piece = "mt_battle.fern_cluster_a", x = -244, y = 48, z = -256, f = 109, scale = 1, solid = false },
+    { id = "mg_22", piece = "mt_battle.fern_a", x = -244, y = 6, z = -128, f = 176, scale = 1, solid = false },
+    { id = "mg_23", piece = "original3.dry_grass", x = -196, y = 6, z = -224, f = 243, scale = 0.8, solid = false },
+    { id = "mg_24", piece = "mt_battle.fern_cluster_a", x = -164, y = 30, z = -344, f = 310, scale = 1, solid = false },
+    { id = "mg_25", piece = "mt_battle.fern_a", x = -140, y = 56, z = -400, f = 17, scale = 1, solid = false },
+    { id = "mg_26", piece = "original3.dry_grass", x = -68, y = 56, z = -432, f = 84, scale = 0.8, solid = false },
+    { id = "mg_27", piece = "mt_battle.fern_cluster_a", x = 132, y = 56, z = -400, f = 151, scale = 1, solid = false },
+    { id = "mg_28", piece = "mt_battle.fern_a", x = 156, y = 30, z = -344, f = 218, scale = 1, solid = false },
+    { id = "mg_29", piece = "original3.dry_grass", x = 172, y = 6, z = -224, f = 285, scale = 0.8, solid = false },
+    { id = "mg_30", piece = "mt_battle.fern_cluster_a", x = 204, y = 48, z = -336, f = 352, scale = 1, solid = false },
+    { id = "mg_31", piece = "mt_battle.fern_a", x = 228, y = 6, z = -136, f = 59, scale = 1, solid = false },
+    { id = "mg_32", piece = "original3.dry_grass", x = 260, y = 6, z = -200, f = 126, scale = 0.8, solid = false },
+    { id = "mg_33", piece = "mt_battle.fern_cluster_a", x = 292, y = 6, z = -168, f = 193, scale = 1, solid = false },
+    { id = "mg_34", piece = "mt_battle.fern_a", x = 300, y = 48, z = -224, f = 260, scale = 1, solid = false },
+    { id = "mg_35", piece = "original3.dry_grass", x = 332, y = 24, z = -192, f = 327, scale = 0.8, solid = false },
+    { id = "mg_36", piece = "mt_battle.fern_cluster_a", x = 404, y = 48, z = -248, f = 34, scale = 1, solid = false },
+    { id = "mg_37", piece = "mt_battle.fern_a", x = 420, y = 24, z = -104, f = 101, scale = 1, solid = false },
+    { id = "mg_38", piece = "original3.dry_grass", x = 404, y = 48, z = -336, f = 168, scale = 0.8, solid = false },
+    { id = "mg_39", piece = "mt_battle.fern_cluster_b", x = -100, y = 6, z = -254, f = 40, scale = 1, solid = false },
+    { id = "mg_40", piece = "mt_battle.fern_cluster_a", x = -142, y = 6, z = -254, f = 200, scale = 1, solid = false },
+    { id = "mg_41", piece = "mt_battle.fern_a", x = 98, y = 6, z = -254, f = 90, scale = 1, solid = false },
+    { id = "mg_42", piece = "mt_battle.fern_cluster_b", x = 142, y = 6, z = -254, f = 300, scale = 1, solid = false },
+    { id = "mg_43", piece = "mt_battle.fern_a", x = -150, y = 6, z = -250, f = 10, scale = 1, solid = false },
+    { id = "mg_44", piece = "mt_battle.fern_cluster_a", x = 34, y = 56, z = -432, f = 10, scale = 1, solid = false },
+    { id = "mg_45", piece = "mt_battle.fern_a", x = -36, y = 56, z = -436, f = 80, scale = 1, solid = false },
+    { id = "mg_46", piece = "original2.bollard", x = -140, y = 6, z = -91, f = 0, scale = 0.8, solid = false },
+    { id = "mg_47", piece = "original2.bollard", x = -200, y = 6, z = -109, f = 0, scale = 0.8, solid = false },
+    { id = "mg_48", piece = "original2.bollard", x = 140, y = 6, z = -109, f = 0, scale = 0.8, solid = false },
+    { id = "mg_49", piece = "original2.bollard", x = 200, y = 6, z = -91, f = 0, scale = 0.8, solid = false },
+    { id = "mg_50", piece = "original2.bollard", x = -32, y = 6, z = -38, f = 0, scale = 0.8, solid = false },
+    { id = "mg_51", piece = "original2.bollard", x = 32, y = 6, z = -38, f = 0, scale = 0.8, solid = false },
+    { id = "mg_52", piece = "original2.rope_coil", x = 40, y = 6, z = -41, f = 30, scale = 0.8, solid = false },
+    { id = "mg_53", piece = "original2.rope_coil", x = -146, y = 6, z = -108, f = 0, scale = 0.8, solid = false },
+    -- mereground props end
   },
   zones = { { id = "mere_shore", x = -270, y = 3, z = 210, w = 50, d = 80, h = 30, table = "dex_post.isles_land", rate = 0.03 } },
   finds = {

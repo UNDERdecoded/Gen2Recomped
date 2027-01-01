@@ -305,6 +305,139 @@ vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
 }
 #endif
 ]]
+-- ocean1: THE LAKE remade. (1) the way in from the shore is worked out ONCE per room (the same sums as SH_LAKE's, drawn into a small picture:
+-- u in from the shore / 96 + 0.5) instead of up to 192 edges for every pixel of every frame - and an outline with more than 192 edges no longer
+-- loses the rest (the lost ones opened wedge-shaped holes in the water); (2) the water is water/SeaGlsl1's, the same sea as SALTWIND SEA's.
+local SG = require("src.colosseum.plus.water.SeaGlsl1")
+local SH_LAKE2 = [[
+varying LOVE_HIGHP_OR_MEDIUMP vec3 vWorld;
+varying LOVE_HIGHP_OR_MEDIUMP vec2 vDim;
+#ifdef VERTEX
+uniform mat4 viewProj;
+uniform float flipY;
+uniform float rise;
+vec4 position(mat4 transform_projection, vec4 vertex_position)
+{
+    vWorld = vertex_position.xyz + vec3(0.0, rise, 0.0);
+    vDim = vec2(VertexColor.g, 0.0);
+    vec4 p = viewProj * vec4(vWorld, 1.0);
+    p.y *= flipY;
+    return p;
+}
+#endif
+#ifdef PIXEL
+]] .. SG.PRECISION .. SG.GLSL .. [[
+uniform vec3 eye;
+uniform Image shoreTex; // r = u in from the shore / 96 + 0.5
+uniform vec4 shoreRect; // x0 z0 1/w 1/h
+uniform float openSea;  // 1 = the open sea past the room
+uniform vec3 fogCol;
+uniform vec3 fogK;      // start, 1 / length, on
+uniform vec4 obox;
+uniform vec3 shoals[8];
+uniform int nsh;
+uniform float lip;      // water2: u from the land's edge to the waterline on its sand slope (ocean/ShoreLip1); 0 = flat ground
+uniform vec4 look;      // depth at the middle (u), clear 0..1, foam 0..1, how much of the sky shows in it
+vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
+{
+    vec2 p = vWorld.xz;
+    vec3 toEye = eye - vWorld;
+    float dist = length(toEye / 1024.0) * 1024.0;
+    vec3 V = toEye / max(dist, 0.001);
+    float inD = 400.0;
+    float rim = 400.0;
+    float fg = clamp((dist - fogK.x) * fogK.y, 0.0, 1.0) * fogK.z;
+    if (openSea > 0.5 && fg >= 1.0) return vec4(mix(fogCol, horizon, 0.7), 1.0); // waterspeed: the fog hides it
+    if (openSea < 0.5) {
+        inD = (Texel(shoreTex, (p - shoreRect.xy) * shoreRect.zw).r - 0.5) * 96.0;
+        // water2: the wash runs up and back; round it the ground is dark and wet (over the plate's own height only: a slope is wet by itself)
+        float n1 = 0.0;
+        if (inD < 47.9) n1 = Texel(waveTex, p / 61.0).b - 0.5; else inD = 400.0; // waterspeed: (out in the open it moves nothing, and no foam is worked out)
+        float wash = 0.7 * sin(t * 0.8 + p.x * 0.031 + p.y * 0.024) + 3.4 * n1;
+        if (look.w < 6.0 && inD < 0.0) discard; // a paved shore keeps its outline
+        inD -= lip > 0.0 ? lip : 3.2;
+        rim = inD + wash;
+        if (lip <= 0.0) {
+            if (rim < 0.0) {
+                float w = smoothstep(-4.2, -0.4, rim + 1.6 * n1);
+                if (w <= 0.0) discard;
+                return vec4(vec3(0.07, 0.06, 0.05) * (amb + sunCol * 0.4), 0.42 * w);
+            }
+            inD = rim;
+        }
+        inD = max(inD, 0.0);
+        if (look.w < 6.0) inD += max(0.0, 2.6 + 11.0 * n1 + 0.8 * sin(t * 0.8 + p.x * 0.031)); // (at a stone lip the foam comes and goes: no white line drawn round it)
+        if (inD > 46.0) inD = 400.0;
+    }
+    float depth = look.x * smoothstep(-6.0, 48.0, inD);
+    float shoalK = 1.0;
+    if (openSea < 0.5) {
+        for (int i = 0; i < 8; i++) {
+            if (i >= nsh) break;
+            shoalK = min(shoalK, distance(p / 1024.0, shoals[i].xy / 1024.0) * 1024.0 / max(1.0, shoals[i].z));
+        }
+        depth = min(depth, mix(5.0, look.x, smoothstep(0.35, 1.0, shoalK)));
+    }
+    vec4 c = seaLook(p, V, dist, depth, look.z > 0.0 ? inD / look.z : 400.0, look.y);
+    if (shoalK < 1.0) { // the reef under the shoal: coral and weed through the clear water
+        float cp = smoothstep(0.52, 0.72, Texel(waveTex, p / 21.0).a) * (1.0 - smoothstep(0.55, 1.0, shoalK));
+        float wp = smoothstep(0.55, 0.75, Texel(waveTex, p / 33.0 + vec2(0.37, 0.11)).a) * (1.0 - smoothstep(0.5, 1.0, shoalK));
+        c.rgb = mix(c.rgb, vec3(0.78, 0.46, 0.44) * (amb + sunCol * 0.5), cp * 0.36);
+        c.rgb = mix(c.rgb, vec3(0.30, 0.42, 0.22) * (amb + sunCol * 0.5), wp * 0.28);
+    }
+    float a = clamp(max(c.a, look.w < 6.0 ? 0.88 : 0.86 * smoothstep(0.0, look.w, inD)), 0.0, 1.0); // water2: thin over the sand, no hard line
+    if (look.w > 16.0 && openSea < 0.5 && rim >= 9.0) a = 0.97; // waterspeed: (no sand shows past there)
+    else if (look.w > 16.0 && openSea < 0.5) { // the far sea's plane lies right under this water: the sand that shows through the shallows is painted
+        vec3 wet = mix(vec3(0.80, 0.64, 0.38), vec3(0.55, 0.45, 0.28), smoothstep(-9.0, 0.5, rim + 9.0 * (Texel(waveTex, p / 170.0).b - 0.5))) * (amb + sunCol * 0.6); // (now broad, now narrow)
+        c.rgb = mix(wet, c.rgb, 0.12 + 0.88 * smoothstep(-2.5, 9.0, rim));
+        a = 0.97;
+    } else if (look.w >= 6.0) a *= lip > 0.0 ? smoothstep(-1.5, 2.5, rim) * 0.65 + 0.35 : smoothstep(0.0, 2.6, inD); // (at a cliff in a sloping room the water must reach the rock)
+    if (openSea > 0.5) a = 1.0;
+    c.rgb = mix(c.rgb, mix(fogCol, horizon, 0.7), fg);
+    return vec4(c.rgb * (openSea > 0.5 ? 1.0 : vDim.x), a);
+}
+#endif
+]]
+-- the bake: SH_LAKE's own way in from the shore, one flat picture (loc = world x z)
+local SH_SHORE = [[
+#ifdef PIXEL
+]] .. SG.PRECISION .. [[
+uniform vec4 rect; // x0 z0 w h
+uniform vec3 pools[16];
+uniform int np;
+uniform vec4 edges[128];
+uniform int ne;
+uniform vec4 obox;
+uniform float mode; // 0 pools, 1 crossings (added up), 2 nearest edge (darkest wins)
+bool onBox(vec4 e) {
+    return (abs(e.x - obox.x) < 0.5 && abs(e.z - obox.x) < 0.5) || (abs(e.x - obox.z) < 0.5 && abs(e.z - obox.z) < 0.5)
+        || (abs(e.y - obox.y) < 0.5 && abs(e.w - obox.y) < 0.5) || (abs(e.y - obox.w) < 0.5 && abs(e.w - obox.w) < 0.5);
+}
+vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc)
+{
+    vec2 p = rect.xy + uv * rect.zw;
+    if (mode < 0.5) {
+        float acc = 0.0;
+        for (int i = 0; i < 16; i++) { if (i >= np) break; acc += exp((pools[i].z - distance(p, pools[i].xy)) / 10.0); }
+        return vec4(clamp(10.0 * log(max(acc, 1e-6)) / 96.0 + 0.5, 0.0, 1.0), 0.0, 0.0, 1.0);
+    }
+    float cross = 0.0; float dmin = 48.0;
+    for (int i = 0; i < 128; i++) {
+        if (i >= ne) break;
+        vec4 e = edges[i];
+        if (((e.y > p.y) != (e.w > p.y)) && (p.x < (e.z - e.x) * ((p.y - e.y) / (e.w - e.y + 1e-6)) + e.x)) cross += 1.0;
+        vec2 ab = e.zw - e.xy; vec2 qa = p - e.xy;
+        float tt = clamp(dot(qa, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+        if (!onBox(e)) dmin = min(dmin, length(qa - ab * tt));
+    }
+    if (mode < 1.5) return vec4(cross / 255.0, 0.0, 0.0, 1.0);
+    return vec4(dmin / 48.0, 0.0, 0.0, 1.0);
+}
+#endif
+]]
+local function LOWG() local ok, l = pcall(function() return require("src.colosseum.plus.road.RoadVista").low() end); return ok and l or false end
+M.LAKE2 = true -- ocean1: false = SH_LAKE for every pixel, as before
+M.SH_LAKE2, M.SH_SHORE = SH_LAKE2, SH_SHORE
 -- the DARK of the deep: holes round Wes (by the lead) and every glow; a blue-black falloff (never a coloured ring)
 local SH_DARK = [[
 uniform vec3 holes[16];
@@ -880,6 +1013,79 @@ function M.openBox(f, oc)
   return b
 end
 
+-- ocean1: the shore picture of a lake (pools or edges) -> { img, x0, z0, w, h } or nil, why. Kept as an Image (a phone that loses its
+-- graphics context gets an Image back, a Canvas would come back empty: no water)
+function M.bakeShore(pools, edges, obox, land) -- water2: land = the edges are the LAND's (ocean/ShoreLip1.landEdges): inside them is dry
+  local ok, sh = pcall(function() if shaders.shore == nil then shaders.shore = love.graphics.newShader(SH_SHORE) end return shaders.shore end)
+  if not ok then shaders.shore = false; M.lastShaderError = "shore: " .. tostring(sh); return nil, sh end
+  if not sh then return nil, "no shader" end
+  local x0, z0, x1, z1 = math.huge, math.huge, -math.huge, -math.huge
+  for _, e in ipairs(edges) do x0, z0, x1, z1 = min(x0, e[1], e[3]), min(z0, e[2], e[4]), max(x1, e[1], e[3]), max(z1, e[2], e[4]) end
+  for _, p in ipairs(pools) do if #edges == 0 then x0, z0, x1, z1 = min(x0, p[1] - p[3]), min(z0, p[2] - p[3]), max(x1, p[1] + p[3]), max(z1, p[2] + p[3]) end end
+  if x1 <= x0 then return nil, "empty" end
+  local pad = land and 64 or 24
+  x0, z0, x1, z1 = x0 - pad, z0 - pad, x1 + pad, z1 + pad
+  local w, h = x1 - x0, z1 - z0
+  local c = max(2, w / 448, h / 448)
+  local W, H = math.ceil(w / c), math.ceil(h / c)
+  local g = love.graphics
+  local white = love.image.newImageData(1, 1); white:setPixel(0, 0, 1, 1, 1, 1); local wi = g.newImage(white)
+  local function run(mode, blend, a, n)
+    local cv = g.newCanvas(W, H, { dpiscale = 1 })
+    g.setCanvas(cv); g.clear(mode == 2 and 1 or 0, 0, 0, 1)
+    g.setShader(sh)
+    M.sendTo(sh, "rect", { x0, z0, w, h }); M.sendTo(sh, "mode", mode); M.sendTo(sh, "obox", obox or NOBOX)
+    if mode == 0 then local pv = {}; for i = 1, min(16, #pools) do pv[i] = { pools[i][1], pools[i][2], pools[i][3] } end; if #pv > 0 then M.sendTo(sh, "pools", unpack(pv)) end; M.sendTo(sh, "np", #pv) end
+    for first = 1, max(1, n or 1), 128 do
+      if mode > 0 then local ev = {}; for i = first, min(#edges, first + 127) do ev[#ev + 1] = edges[i] end; M.sendTo(sh, "edges", unpack(ev)); M.sendTo(sh, "ne", #ev) end
+      g.setBlendMode(blend, a)
+      g.draw(wi, 0, 0, 0, W, H)
+    end
+    g.setShader(); g.setBlendMode("alpha"); g.setCanvas()
+    local d = cv:newImageData(); cv:release()
+    return d
+  end
+  g.push("all"); g.reset()
+  local okB, d = pcall(function()
+    if #edges == 0 then return run(0, "replace", "premultiplied") end
+    local many = #edges > 128
+    local cr = run(1, many and "add" or "replace", "premultiplied", #edges)
+    local nr = run(2, many and "darken" or "replace", "premultiplied", #edges)
+    -- along the open sea's box the water goes on: there a point counts as the one just inside the box does
+    local bx0, bz0, bx1, bz1 = 0, 0, W - 1, H - 1
+    if obox and obox[1] < 1e6 then
+      bx0, bz0 = math.ceil((obox[1] - x0) / w * W + 1.5), math.ceil((obox[2] - z0) / h * H + 1.5)
+      bx1, bz1 = floor((obox[3] - x0) / w * W - 2.5), floor((obox[4] - z0) / h * H - 2.5)
+    end
+    nr:mapPixel(function(x, y, r) local k = floor(cr:getPixel(max(bx0, min(bx1, x)), max(bz0, min(bz1, y))) * 255 + 0.5) % 2; if land then k = 1 - k end; return 0.5 + (k == 1 and 0.5 or -0.5) * r, 0, 0, 1 end)
+    cr:release()
+    return nr
+  end)
+  g.setCanvas(); g.pop()
+  wi:release()
+  if not okB then M.lastShaderError = "shore: " .. tostring(d); return nil, d end
+  local img = g.newImage(d); img:setFilter("linear", "linear"); img:setWrap("clamp", "clamp")
+  M.stats.shoreBakes = (M.stats.shoreBakes or 0) + 1
+  return { img = img, x0 = x0, z0 = z0, w = w, h = h, d = d, W = W, H = H }
+end
+function M.sendTo(sh, name, ...) if sh:hasUniform(name) then sh:send(name, ...) end end
+local NOFOG = { 0, 0, 0 }
+-- the light an ocean room's water stands in: the room's own (st.light), its open sea with the road's fog of that hour
+function M.lakeUniforms(sh, st, f, oc, t)
+  local light = st and st.light or {}
+  SG.sendLight(sh, light, oc, t, 0.3)
+  local ex, ey, ez = SG.eyeOf(f)
+  M.sendTo(sh, "eye", { ex or 0, ey or 300, ez or 0 })
+  local open = oc.rimCap and oc.rimCap.sea
+  local lk = oc.lake or {}
+  M.sendTo(sh, "look", { lk.depth or (open and 60 or 34), lk.clear or (lk.dim and 0.35 or (open and 1 or 0.72)), lk.foam or (open and 1 or 0.55), (oc._lipIn and not (oc.shape and oc.shape.smoothTops)) and 5 or (oc._lipIn and open and 20 or 14) }) -- water2: w = u over which the water closes over its bed (a paved basin: quickly)
+  local low = light.low
+  if open and low then
+    M.sendTo(sh, "fogCol", { low[1], low[2], low[3] }); M.sendTo(sh, "fogK", { 2600, 1 / 4800, 1 })
+  else M.sendTo(sh, "fogCol", NOFOG); M.sendTo(sh, "fogK", NOFOG) end
+end
+function M.lakeShader(low) if not M.LAKE2 or SG.OFF then return nil end return shader(low and "lake2l" or "lake2", (low and "#define SEA_LOW 1\n" or "") .. SH_LAKE2) end
+
 function M.draw3d(st, f, vp, view, vw, vh)
   if M.OFF then return end
   local L = OF()
@@ -961,7 +1167,15 @@ function M.draw3d(st, f, vp, view, vw, vh)
       -- same deep colour, ripple, glints and wave phase (world-space noise) as the room's water, which no longer foams or
       -- shallows along its outline's box (M.openBox) - so the room's water runs on into the sea without a line
       local ow = oc.rimCap.sea and shader("lake", SH_LAKE)
-      if ow then
+      local ow2 = ow and M.lakeShader(LOWG()) -- ocean1
+      if ow2 then
+        g.setShader(ow2); sendVP(ow2, vp); M.lakeUniforms(ow2, st, f, oc, t)
+        M.sendTo(ow2, "rise", 0); M.sendTo(ow2, "openSea", 1); M.sendTo(ow2, "shoreTex", noiseImage()); M.sendTo(ow2, "nsh", 0)
+        g.setDepthMode("lequal", true); g.setBlendMode("alpha")
+        if s.rim.sea then drawStatic(s.rim.sea, noiseImage()) end
+        drawStatic(s.rim.v, noiseImage())
+        M.stats.openSea = (M.stats.openSea or 0) + 1
+      elseif ow then
         local light = st and st.light or {}
         local sky = light.sky or { 0.5, 0.65, 0.8 }
         g.setShader(ow); sendVP(ow, vp); ow:send("t", t); ow:send("noiseTex", noiseImage()); ow:send("sky", { sky[1], sky[2], sky[3] })
@@ -1057,6 +1271,19 @@ function M.draw3d(st, f, vp, view, vw, vh)
     if #s.lake.v > 0 then
       local light = st and st.light or {}
       local sky = light.sky or { 0.5, 0.65, 0.8 }
+      local l2 = s.lake.shore ~= false and M.lakeShader(LOWG()) or nil -- ocean1
+      if l2 and oc._lipIn and not oc._stoneLip then local k = require("src.colosseum.plus.ocean.ShoreLip1").class(oc, M.lakeY(oc, s.tideLevel)); if s.lake.cls ~= k then s.lake.cls = k; if s.lake.shore and s.lake.shore.img then s.lake.shore.img:release() end; s.lake.shore = nil end end -- water2
+      if l2 and not s.lake.shore then local why; local le = oc._lipIn and not oc._stoneLip and require("src.colosseum.plus.ocean.ShoreLip1").landEdges(oc, M.lakeY(oc, s.tideLevel)); s.lake.shore, why = M.bakeShore(s.lake.pools, le or s.lake.edges, M.openBox(f, oc), le ~= nil and le ~= false); if not s.lake.shore then s.lake.shore = false; M.stats.shoreWhy = tostring(why); l2 = nil end end
+      if l2 then
+        local S2 = s.lake.shore
+        g.setShader(l2); sendVP(l2, vp); M.lakeUniforms(l2, st, f, oc, t)
+        M.sendTo(l2, "rise", M.lakeY(oc, s.tideLevel)); M.sendTo(l2, "openSea", 0); M.sendTo(l2, "lip", oc._lipIn or 0) -- water2: lip
+        M.sendTo(l2, "shoreTex", S2.img); M.sendTo(l2, "shoreRect", { S2.x0, S2.z0, 1 / S2.w, 1 / S2.h })
+        local sv = {}; for i, q in ipairs(oc.shoals or {}) do if i <= 8 then sv[i] = { q[1], q[2], q[3] } end end
+        if #sv > 0 then M.sendTo(l2, "shoals", unpack(sv)) end; M.sendTo(l2, "nsh", #sv)
+        g.setDepthMode("lequal", false); g.setBlendMode("alpha")
+        drawStatic(s.lake.v, noiseImage())
+      else
       g.setShader(lk); sendVP(lk, vp); lk:send("t", t); lk:send("noiseTex", noiseImage()); lk:send("sky", { sky[1], sky[2], sky[3] })
       lk:send("rise", M.lakeY(oc, s.tideLevel)) -- kyogre2: the tide; kyogre3: never under the bed
       lk:send("openSea", 0); lk:send("obox", M.openBox(f, oc)) -- kyogre15: no shore along the open sea's box
@@ -1066,6 +1293,7 @@ function M.draw3d(st, f, vp, view, vw, vh)
       if #ed > 0 then local n = math.min(192, #ed); M.stats.lakeEdgesCut = math.max(0, #ed - 192); local ev = {}; for i = 1, n do ev[i] = ed[i] end; lk:send("edges", unpack(ev)); lk:send("ne", n) else lk:send("ne", 0) end
       g.setDepthMode("lequal", false); g.setBlendMode("alpha")
       drawStatic(s.lake.v, noiseImage()) -- cptrees3: static (built once per room)
+      end -- ocean1
     end
   end
   -- kyogre16: KELP (oc.kelp = { { x, z, n?, len?, seed? } }): fronds rising to the surface and lying along it, swaying
@@ -1143,6 +1371,14 @@ function M.draw3d(st, f, vp, view, vw, vh)
   if ss and (oc.whirls or oc.swell) then
     local OW = require("src.colosseum.plus.ocean.OceanWhirl")
     local wy = (oc.lake and oc.lake.y) or 0.8
+    local WL = require("src.colosseum.plus.ocean.WhirlLook1") -- ocean1: the sunk funnels
+    local okW, done1 = pcall(WL.draw, st, f, oc, vp, t, wy, function(v) g.setShader(ss); sendVP(ss, vp); ss:send("amb", amb); g.setDepthMode("lequal", true); g.setBlendMode("alpha"); drawVerts(v, whiteImg()) end)
+    if not okW then WL.stats.err = tostring(done1); done1 = false end
+    if done1 then -- only the whitecaps are left to draw
+      local ad = shader("add", SH_ADD)
+      local fv = ad and oc.swell and OW.swell(oc, t, wy) or {}
+      if #fv > 0 then g.setShader(ad); sendVP(ad, vp); g.setDepthMode("lequal", false); g.setBlendMode("add"); drawVerts(fv, whiteImg()); g.setBlendMode("alpha") end
+    else
     local sv, fv = OW.verts(oc, t, wy, s.whirlMesh and s.whirlMesh.rec == f.rec)
     if not (s.whirlMesh and s.whirlMesh.rec == f.rec) then
       local okM, mesh = pcall(love.graphics.newMesh, FMT, sv, "triangles", "static")
@@ -1164,6 +1400,7 @@ function M.draw3d(st, f, vp, view, vw, vh)
         g.setBlendMode("alpha")
       end
     end
+    end -- ocean1
   end
   -- additive lights: glows, jellies, current streaks, sonar beacons, siphon motes, pocket bubbles, fall foam
   local as = shader("add", SH_ADD)
@@ -1324,7 +1561,12 @@ function M.draw3d(st, f, vp, view, vw, vh)
           { sh.x + ca, y0, sh.z + sa, 1, 1, cb[1], cb[2], cb[3], cb[4] }, { sh.x - ca, y0, sh.z - sa, 0, 1, cb[1], cb[2], cb[3], cb[4] })
       end
       -- the lit spot where it lands
-      M.sprite(v, view, sh.x, y0 + 1.5, sh.z, r * 0.9, { 0.22 * pu, 0.21 * pu, 0.17 * pu, 0.9 })
+      -- ocean1: lying on the ground / the water (it stood up as a sprite: its lower half was cut off by them in a straight line)
+      do local q, wy = r * 0.95, y0 + 1.5
+        if oc.lake then wy = max(wy, M.lakeY(oc, s.tideLevel) + 0.6) end
+        local c1 = { 0.22 * pu, 0.21 * pu, 0.17 * pu, 0.9 }
+        quad(v, { sh.x - q, wy, sh.z - q, 0, 0, c1[1], c1[2], c1[3], c1[4] }, { sh.x + q, wy, sh.z - q, 1, 0, c1[1], c1[2], c1[3], c1[4] }, { sh.x + q, wy, sh.z + q, 1, 1, c1[1], c1[2], c1[3], c1[4] }, { sh.x - q, wy, sh.z + q, 0, 1, c1[1], c1[2], c1[3], c1[4] })
+      end
     end
     if #v > 0 then
       g.setShader(as); sendVP(as, vp)

@@ -328,6 +328,7 @@ function M.buildRoom(st, f, I)
     local a = placeModel(st, f, ref, W)
     if a then
       acts[#acts + 1] = a
+      M.lift(a.m)
       if nrm then
         local nx, nz = st.frame:toWorld(D14.toRoad(room, nrm[1], nrm[2]))
         walls[#walls + 1] = { a = a, W = W, nx = nx - ox, nz = nz - oz, k = 1 }
@@ -503,6 +504,50 @@ local function moveWes(f, x, y, z, facing)
 end
 M._moveWes = moveWes
 
+-- roomlit1 (user 2026-12-31: "yes make them a bit brighter"): the rooms were lit by the road's clock (dim by day, dark at night); inside, the
+-- lamps and the hearth light them: warm and even, day and night. The clock's sky and phase stay for whoever asks.
+M.ROOM_LIGHT = {
+  default = { amb = { 1.08, 0.97, 0.80 }, dir = { 0.25, 0.80, 0.55, 0.80, 0.68, 0.48 } },
+  greenhouse = { amb = { 1.00, 1.05, 0.94 }, dir = { 0.20, 0.88, 0.44, 0.78, 0.80, 0.64 } },
+  garage = { amb = { 1.05, 1.02, 0.95 }, dir = { 0.25, 0.82, 0.52, 0.76, 0.73, 0.64 } },
+}
+function M.roomLight(light, room)
+  if type(light) ~= "table" then return light end
+  local r = M.ROOM_LIGHT[room and room.kind or ""] or M.ROOM_LIGHT.default
+  local o = {}
+  for k, v in pairs(light) do o[k] = v end
+  local d = r.dir
+  o.lights = { amb = { r.amb[1], r.amb[2], r.amb[3] }, inf = { { d[1], d[2], d[3], d[4], d[5], d[6] } } }
+  o.fog = { 4000, 9000, 0, 0, 0 }
+  return o
+end
+
+-- roomlit1: the light alone is at its limit (the rooms' wood is dark in itself): the room kits' own colour factor is raised, once per model
+-- (these models stand nowhere but in the rooms)
+M.LIFT = 1.5
+function M.lift(m)
+  if not (m and m.mesh and m.mesh.parts) or m._lift14 then return end
+  m._lift14 = true
+  for _, p in ipairs(m.mesh.parts) do
+    local d = p.diffuse
+    if type(d) == "table" and d[1] then p.diffuse = { d[1] * M.LIFT, (d[2] or 1) * M.LIFT, (d[3] or 1) * M.LIFT, d[4] or 1 } end
+  end
+end
+
+-- infollow1 (seen 2026-12-31): "behind Wes" at the door of a room is outside its front wall: the POKeMON behind him starts BESIDE him,
+-- on free floor inside; it walks behind him again from there
+function M.seatFollower(f, st, room, u, v, y, facing, ix, iz)
+  local FW = package.loaded["src.colosseum.follow.Follow"]
+  local fo = FW and FW.state and FW.state.fo
+  if not (fo and FW.freeSpot) then return false end
+  local half = (room.W2 or (D14.ROOMS[room.kind] and D14.ROOMS[room.kind].W) or 40) * 0.5
+  for _, side in ipairs({ 1, -1 }) do
+    local x, z = st.frame:toWorld(D14.toRoad(room, u + side * math.min(14, half * 0.5), v))
+    local px, pz, py, how = FW.freeSpot(f, x, z, y, FW.radiusOf(fo.body), 10, ix, iz)
+    if how == "spot" or side == -1 then fo.x, fo.z, fo.y, fo.facing, fo.trail = px, pz, py or y, facing, {}; return true, how end
+  end
+end
+
 function M.enter(f, st, d)
   local room = d.room
   local floorY = d.datum + room.dy
@@ -520,6 +565,7 @@ function M.enter(f, st, d)
   local ix, iz = st.frame:toWorld(D14.toRoad(room, u, v))
   local dx, dz = worldDirOf(st, room)
   moveWes(f, ix, floorY + 0.2, iz, deg(atan2(-dx, -dz)))
+  M.seatFollower(f, st, room, u, v, floorY + 0.2, deg(atan2(-dx, -dz)), ix, iz)
   M.prev = nil
   I.cam = { pitch = f.camPitch, dist = f.camDist, yaw = f.camYaw }
   f.camYaw = atan2(dx, dz)

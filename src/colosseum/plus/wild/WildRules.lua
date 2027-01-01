@@ -88,6 +88,10 @@ M.SWIM = set({ 72, 73, 90, 91, 116, 117, 118, 119, 120, 121, 129, 130, 131, 170,
   323, 324, 325, 328, 329, 330, 331, 373, 374, 375, 381 })
 -- fish that leap from the water now and then
 M.LEAP = set({ 118, 119, 129, 223, 325, 330, 313 })
+-- water2: how much of a swimmer lies under the water (a share of its height; the rest 0.42): TENTACOOL's arms, a LOTAD's leaf stays dry
+M.SINK = { [72] = 0.60, [73] = 0.58, [295] = 0.16, [296] = 0.45, [297] = 0.45, [310] = 0.30, [309] = 0.24, [313] = 0.45, [314] = 0.5, [223] = 0.4, [129] = 0.45, [130] = 0.35, [131] = 0.3 }
+function M.sinkOf(sp) return M.SINK[sp] or 0.42 end
+M.HEAVY = set({ 313, 314 }) -- water2: a WAILMER is drawn 11 u tall, so the "over 16 u" rule never held it: it jumped 18 u and hung over the horizon. These only breach
 -- shy: flee from Wes
 M.SHY = set({ 10, 13, 25, 35, 37, 39, 43, 46, 50, 63, 113, 132, 133, 161, 177, 183, 191, 194, 231, 242, 288, 290, 295, 298,
   301, 306, 308, 315, 351, 354, 370, 392 })
@@ -125,6 +129,8 @@ end
 
 -- the field height of a battle model of height mh (u): small ones grown to 11, big ones brought down to 26
 M.H_MIN, M.H_MAX = 11, 26
+M.W_MAX = 30 -- water2: u across
+M.DEX_U = { [338] = 15 } -- water2: u: never lower than the dex height (Wes: 17 u for 1.7 m); the other ten of the re-measured ones are over theirs or lie
 function M.scaleFor(mh)
   mh = (mh and mh > 0) and mh or 17
   local h = math.max(M.H_MIN, math.min(M.H_MAX, mh))

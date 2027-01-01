@@ -265,4 +265,272 @@ do
   for _, b in ipairs(room.buildings or {}) do local t = turn[b.id]; if t then b.f = ((b.f or 0) + t) % 360 end end
 end
 -- ROAD round 7 ANGLES END
+-- ROAD8B BEGIN (user 2026-12-30: "R8 is also very bare in a lot of areas could use some new stuff, water areas", "there's
+-- large areas of empty desert"): seven places in the empty stretches (an oasis, a lake, a pump farm with its pond, a dead
+-- convoy, a sunken shrine, the window rocks, a bone field), the power line to the Tower, thicker desert between them.
+-- Library pieces by reference; the water is road/RoadRiver's pools (banks carved, surfable).
+do
+  local seg = room.segment
+  seg.decor = seg.decor or {}
+  seg.decor.every, seg.decor.density = 450, 1.05
+  seg.decor.place = seg.decor.place or {}
+  for _, e in ipairs({
+    -- THE HIGHWAY OASIS
+    { "phenac.palm", 647, 1740, 0, 1.15 },
+    { "phenac.palm", 817, 1668, 71, 1.3 },
+    { "phenac.palm", 833, 1477, 142, 1.45 },
+    { "phenac.palm", 691, 1358, 213, 1.15 },
+    { "phenac.palm", 517, 1402, 284, 1.3 },
+    { "phenac.palm", 426, 1566, 355, 1.45 },
+    { "phenac.palm", 484, 1688, 66, 1.15 },
+    { "original2.palm_short_v2", 727, 1690, 0, 1.05 },
+    { "original2.palm_short_v2", 794, 1442, 71, 1.2 },
+    { "original2.palm_short_v2", 529, 1407, 142, 1.35 },
+    { "original2.palm_short_v2", 509, 1664, 213, 1.05 },
+    { "original.reeds", 633, 1688, 0, 0.95 },
+    { "original.reeds", 754, 1664, 71, 1.1 },
+    { "original.reeds", 794, 1542, 142, 1.25 },
+    { "original.reeds", 733, 1436, 213, 0.95 },
+    { "original.reeds", 618, 1412, 284, 1.1 },
+    { "original.reeds", 503, 1461, 355, 1.25 },
+    { "original.reeds", 484, 1545, 66, 0.95 },
+    { "original.reeds", 536, 1657, 137, 1.1 },
+    { "original3.dry_grass", 689, 1780, 0, 1.05 },
+    { "original3.dry_grass", 876, 1653, 71, 1.2 },
+    { "original3.dry_grass", 855, 1421, 142, 1.35 },
+    { "original3.dry_grass", 660, 1307, 213, 1.05 },
+    { "original3.dry_grass", 459, 1397, 284, 1.2 },
+    { "original3.dry_grass", 388, 1614, 355, 1.35 },
+    { "original3.dry_grass", 483, 1748, 66, 1.05 },
+    { "original.camp_tent", 470, 1660, 120, 1.1 },
+    { "original.camp_tent", 455, 1740, 80, 1 },
+    { "original.campfire", 505, 1715, 0, 1 },
+    { "original3.fallen_log", 530, 1745, 30, 1 },
+    { "legends.trough", 500, 1500, 90, 1 },
+    { "legends.wagon", 430, 1590, 200, 1 },
+    { "original3.signpost_old", 300, 1480, 270, 1.3 },
+    -- THE DEAD CONVOY
+    { "radio1.hauler_wreck", -640, 2640, 25, 1 },
+    { "radio1.hauler_wreck", -770, 2800, 200, 1.05 },
+    { "salvage.hull_ribs", -900, 2600, 70, 1 },
+    { "original2.scrap_pile", -560, 2760, 0, 1.2 },
+    { "original2.scrap_pile", -820, 2860, 90, 1 },
+    { "outskirt.drums_green_trio", -590, 2570, 0, 1 },
+    { "outskirt.generator_slab", -700, 2560, 0, 1 },
+    { "original3.bones", -520, 2860, 40, 1.4 },
+    { "original3.bones", -940, 2790, 200, 1.2 },
+    { "outskirt.wagon_wheel", -610, 2830, 20, 1 },
+    { "legends.scaffold", -840, 2690, 10, 1 },
+    { "original2.scrap_fence", -560, 2500, 0, 1.2 },
+    { "original2.scrap_fence", -900, 2480, 10, 1.2 },
+    { "offroad1.dead_tree", -480, 2650, 0, 1.3 },
+    -- THE SUNKEN SHRINE
+    { "original3.ruin_column", -997, 4369, 0, 1.05 },
+    { "original3.ruin_column", -888, 4360, 71, 1.3 },
+    { "original3.ruin_column", -844, 4255, 142, 1.55 },
+    { "original3.ruin_column", -890, 4157, 213, 1.05 },
+    { "original3.ruin_column", -989, 4128, 284, 1.3 },
+    { "original3.ruin_column", -1094, 4161, 355, 1.55 },
+    { "original3.ruin_column", -1117, 4233, 66, 1.05 },
+    { "original3.ruin_column", -1079, 4336, 137, 1.3 },
+    { "offroad1.ruin_arch", -840, 4250, 90, 1.6 },
+    { "offroad1.ruin_arch", -1120, 4250, 270, 1.4 },
+    { "legends.standing_stone", -980, 4250, 0, 1.5 },
+    { "original3.ruin_column", -760, 4170, 0, 1 },
+    { "original3.ruin_column", -760, 4330, 0, 0.8 },
+    { "desert.boulder_b", -880, 4420, 40, 1.2 },
+    { "desert.rock_ledge", -1200, 4380, 60, 1.5 },
+    { "original3.cactus_barrel", -820, 4120, 0, 1.2 },
+    { "original3.prickly_pear", -1050, 4080, 0, 1.3 },
+    { "original3.signpost_old", -330, 4250, 90, 1.3 },
+    -- THE LONG TANK (the lake)
+    { "phenac.palm", 1355, 5685, 0, 1.2 },
+    { "phenac.palm", 1647, 5669, 71, 1.35 },
+    { "phenac.palm", 1876, 5482, 142, 1.5 },
+    { "phenac.palm", 1976, 5207, 213, 1.2 },
+    { "phenac.palm", 1922, 4923, 284, 1.35 },
+    { "phenac.palm", 1750, 4685, 355, 1.5 },
+    { "phenac.palm", 1629, 4629, 66, 1.2 },
+    { "phenac.palm", 1336, 4607, 137, 1.35 },
+    { "phenac.palm", 1076, 4737, 208, 1.5 },
+    { "phenac.palm", 893, 4968, 279, 1.2 },
+    { "phenac.palm", 882, 5266, 350, 1.35 },
+    { "phenac.palm", 1023, 5524, 61, 1.5 },
+    { "phenac.palm", 1127, 5604, 132, 1.2 },
+    { "original.reeds", 1438, 5595, 0, 1.05 },
+    { "original.reeds", 1620, 5578, 71, 1.2 },
+    { "original.reeds", 1767, 5464, 142, 1.35 },
+    { "original.reeds", 1857, 5305, 213, 1.05 },
+    { "original.reeds", 1876, 5127, 284, 1.2 },
+    { "original.reeds", 1852, 4944, 355, 1.35 },
+    { "original.reeds", 1823, 4905, 66, 1.05 },
+    { "original.reeds", 1692, 4776, 137, 1.2 },
+    { "original.reeds", 1523, 4711, 208, 1.35 },
+    { "original.reeds", 1340, 4687, 279, 1.05 },
+    { "original.reeds", 1170, 4764, 350, 1.2 },
+    { "original.reeds", 1046, 4901, 61, 1.35 },
+    { "original.reeds", 1028, 4945, 132, 1.05 },
+    { "original.reeds", 957, 5117, 203, 1.2 },
+    { "original.reeds", 988, 5302, 274, 1.35 },
+    { "original.reeds", 1088, 5458, 345, 1.05 },
+    { "original.reeds", 1239, 5561, 56, 1.2 },
+    { "original.reeds", 1285, 5572, 127, 1.35 },
+    { "original3.dry_grass", 1492, 5737, 0, 1.15 },
+    { "original3.dry_grass", 1816, 5626, 71, 1.3 },
+    { "original3.dry_grass", 2006, 5337, 142, 1.45 },
+    { "original3.dry_grass", 2009, 4995, 213, 1.15 },
+    { "original3.dry_grass", 1826, 4710, 284, 1.3 },
+    { "original3.dry_grass", 1526, 4543, 355, 1.45 },
+    { "original3.dry_grass", 1356, 4547, 66, 1.15 },
+    { "original3.dry_grass", 1044, 4690, 137, 1.3 },
+    { "original3.dry_grass", 862, 4976, 208, 1.45 },
+    { "original3.dry_grass", 837, 5320, 279, 1.15 },
+    { "original3.dry_grass", 1030, 5610, 350, 1.3 },
+    { "original3.dry_grass", 1346, 5747, 61, 1.45 },
+    { "original2.palm_short_v2", 1576, 5628, 0, 1.05 },
+    { "original2.palm_short_v2", 1904, 5371, 71, 1.2 },
+    { "original2.palm_short_v2", 1905, 4948, 142, 1.35 },
+    { "original2.palm_short_v2", 1596, 4669, 213, 1.05 },
+    { "original2.palm_short_v2", 1187, 4711, 284, 1.2 },
+    { "original2.palm_short_v2", 918, 5032, 355, 1.35 },
+    { "original2.palm_short_v2", 937, 5310, 66, 1.05 },
+    { "original2.palm_short_v2", 1222, 5617, 137, 1.2 },
+    { "legends.wind_pump", 850, 5000, 60, 1.2 },
+    { "legends.trough", 880, 5060, 0, 1 },
+    { "original2.rowboat", 985, 5230, 70, 1 },
+    { "original2.rowboat", 970, 5290, 100, 1 },
+    { "original2.net_rack", 900, 5320, 90, 1 },
+    { "original2.fish_crates", 880, 5270, 0, 1 },
+    { "original.camp_tent", 830, 5180, 90, 1.1 },
+    { "original.campfire", 870, 5215, 0, 1 },
+    { "original3.signpost_old", 420, 5120, 270, 1.3 },
+    { "original2.stone_bench", 905, 5120, 90, 1 },
+    -- THE LAST PUMP FARM
+    { "legends.wind_pump", -900, 8560, 30, 1.2 },
+    { "legends.wind_pump", -1090, 8760, 200, 1.1 },
+    { "legends.wind_pump", -820, 8850, 110, 1 },
+    { "legends.adobe_wall", -960, 8640, 0, 1.2 },
+    { "legends.adobe_wall", -1000, 8720, 90, 1.2 },
+    { "legends.hay_bales", -860, 8690, 20, 1.1 },
+    { "legends.hay_bales", -1060, 8620, 200, 1 },
+    { "legends.trough", -900, 8770, 0, 1 },
+    { "legends.wagon", -760, 8640, 140, 1 },
+    { "pg15.dry_well", -940, 8850, 0, 1 },
+    { "offroad1.dead_tree", -1160, 8640, 0, 1.4 },
+    { "offroad1.dead_tree", -720, 8800, 120, 1.2 },
+    { "offroad1.fence_posts", -700, 8560, 0, 1.2 },
+    { "offroad1.fence_posts", -1160, 8860, 90, 1.2 },
+    { "original3.signpost_old", -300, 8640, 90, 1.3 },
+    { "original.reeds", -1021, 8979, 0, 0.85 },
+    { "original.reeds", -935, 8971, 71, 1 },
+    { "original.reeds", -916, 8882, 142, 1.15 },
+    { "original.reeds", -973, 8819, 213, 0.85 },
+    { "original.reeds", -1051, 8829, 284, 1 },
+    { "original.reeds", -1114, 8889, 355, 1.15 },
+    { "original.reeds", -1093, 8951, 66, 0.85 },
+    { "original2.palm_short_v2", -971, 8997, 0, 0.95 },
+    { "original2.palm_short_v2", -894, 8846, 71, 1.1 },
+    { "original2.palm_short_v2", -1067, 8793, 142, 1.25 },
+    { "original2.palm_short_v2", -1108, 8959, 213, 0.95 },
+    -- THE WINDOW ROCKS
+    { "desert.rock_arch", 820, 10450, 30, 2.2 },
+    { "desert.rock_arch", 1080, 10620, 100, 1.8 },
+    { "desert.hoodoo_a", 700, 10320, 0, 1.8 },
+    { "desert.hoodoo_b", 930, 10280, 60, 1.7 },
+    { "desert.hoodoo_pair", 640, 10590, 20, 1.8 },
+    { "desert.mushroom_rock", 1010, 10400, 0, 1.8 },
+    { "desert.rock_pair_tall", 900, 10700, 45, 1.8 },
+    { "desert.stone_peak_a", 1240, 10480, 0, 1.8 },
+    { "desert.stone_peak_b", 760, 10760, 80, 1.6 },
+    { "desert.boulder_a", 620, 10440, 0, 1.4 },
+    { "original3.cactus_saguaro", 560, 10350, 0, 1.4 },
+    { "original3.cactus_saguaro", 980, 10560, 0, 1.5 },
+    -- THE SAGUARO STAND / THE BONE FIELD
+    { "original3.cactus_saguaro", -900, 1310, 0, 1.1 },
+    { "original3.cactus_barrel", -842, 1187, 53, 1.22 },
+    { "original3.prickly_pear", -1012, 1260, 106, 1.34 },
+    { "original3.cactus_saguaro", -790, 1334, 159, 1.46 },
+    { "original3.cactus_barrel", -929, 1089, 212, 1.1 },
+    { "original3.prickly_pear", -1002, 1410, 265, 1.22 },
+    { "original3.cactus_saguaro", -691, 1194, 318, 1.34 },
+    { "original3.cactus_barrel", -1115, 1139, 11, 1.46 },
+    { "original3.prickly_pear", -808, 1502, 64, 1.1 },
+    { "original3.cactus_saguaro", -788, 978, 117, 1.22 },
+    { "original3.cactus_barrel", -1190, 1386, 170, 1.34 },
+    { "original3.prickly_pear", -570, 1353, 223, 1.46 },
+    { "original3.cactus_saguaro", -1087, 928, 276, 1.1 },
+    { "original3.cactus_barrel", -985, 1639, 329, 1.22 },
+    { "original3.prickly_pear", -553, 1006, 22, 1.34 },
+    { "original3.cactus_saguaro", -1346, 1192, 75, 1.46 },
+    { "original3.bones", 880, 7060, 0, 2 },
+    { "original3.bones", 960, 7180, 80, 1.6 },
+    { "salvage.rib", 820, 7160, 30, 1.6 },
+    { "salvage.rib", 870, 7210, 30, 1.4 },
+    { "desert.rock_flat_a", 760, 7060, 0, 1.6 },
+    { "desert.boulder_c", 1010, 7050, 0, 1.4 },
+    { "offroad1.rock_scatter", 900, 6980, 0, 1.4 },
+    { "offroad1.dead_tree", 740, 7230, 0, 1.4 },
+    -- the power line to the Tower
+    { "offroad1.pylon", 235, 700, 0, 1.3 },
+    { "offroad1.pylon", 235, 1290, 0, 1.3 },
+    { "offroad1.pylon", 251, 1880, 0, 1.3 },
+    { "offroad1.pylon", 319, 2470, 0, 1.3 },
+    { "offroad1.pylon", 406, 3060, 0, 1.3 },
+    { "offroad1.pylon", 472, 3650, 0, 1.3 },
+    { "offroad1.pylon", 475, 4240, 0, 1.3 },
+    { "offroad1.pylon", 382, 4830, 0, 1.3 },
+    { "offroad1.pylon", 244, 5420, 0, 1.3 },
+    { "offroad1.pylon", 125, 6010, 0, 1.3 },
+    { "offroad1.pylon", 87, 6600, 0, 1.3 },
+    { "offroad1.pylon", 150, 7190, 0, 1.3 },
+    { "offroad1.pylon", 266, 7780, 0, 1.3 },
+    { "offroad1.pylon", 380, 8370, 0, 1.3 },
+    { "offroad1.pylon", 435, 8960, 0, 1.3 },
+    { "offroad1.pylon", 403, 9550, 0, 1.3 },
+    { "offroad1.pylon", 329, 10140, 0, 1.3 },
+    { "offroad1.pylon", 258, 10730, 0, 1.3 },
+  }) do seg.decor.place[#seg.decor.place + 1] = e end
+  seg.pools = seg.pools or {}
+  for _, p in ipairs({
+    { id = "r8_oasis", x = 640, z = 1550, r = 120, depth = 14, flat = 190, wild = "roads.r8_water", rate = 0.036 },
+    { id = "r8_tank", x = 1430, z = 5150, r = 420, depth = 22, flat = 230, lobes = { { 2, 0.16, 0.4 }, { 3, 0.08, 1.9 }, { 5, 0.05, 0.6 } },
+      islands = { { 1520, 5230, 80, 24 }, { 1250, 5010, 40, 12 } }, wild = "roads.r8_water", rate = 0.036 },
+    { id = "r8_farm_pond", x = -1010, z = 8900, r = 62, depth = 10, flat = 110, wild = "roads.r8_water", rate = 0.036 },
+  }) do seg.pools[#seg.pools + 1] = p end
+  local function add(k, e) room[k] = room[k] or {}; room[k][#room[k] + 1] = e end
+  add("npcs", { id = "r8b_camper", char = 27, x = 520, y = 18, z = 1690, f = 270, trainer = "roads2.r8b_camper", sight = 70, name = "roads2.r8b_camper_name" })
+  add("npcs", { id = "r8b_trader", char = 16, x = 455, y = 18, z = 1545, f = 270, talk = "roads2.line_r8b_trader", name = "roads2.r8b_trader_name" })
+  add("npcs", { id = "r8b_scav", char = 30, x = -585, y = 18, z = 2690, f = 90, trainer = "roads2.r8b_scav", sight = 80, name = "roads2.r8b_scav_name" })
+  add("npcs", { id = "r8b_scholar", char = 12, x = -880, y = 18, z = 4205, f = 90, talk = "roads2.line_r8b_scholar", name = "roads2.r8b_scholar_name" })
+  add("npcs", { id = "r8b_angler", char = 40, x = 905, y = 18, z = 5250, f = 270, trainer = "roads2.r8b_angler", sight = 80, name = "roads2.r8b_angler_name" })
+  add("npcs", { id = "r8b_ferry", char = 25, x = 930, y = 18, z = 5170, f = 90, talk = "roads2.line_r8b_ferry", name = "roads2.r8b_ferry_name" })
+  add("npcs", { id = "r8b_farmer", char = 55, x = -880, y = 18, z = 8740, f = 90, talk = "roads2.line_r8b_farmer", name = "roads2.r8b_farmer_name" })
+  add("finds", { id = "r8b_convoy", x = -770, z = 2720, item = 110, n = 1 })
+  add("finds", { id = "r8b_shrine", x = -1010, z = 4275, item = 109, n = 1, hidden = true })
+  add("finds", { id = "r8b_isle", x = 1520, z = 5230, item = 68, n = 1 })
+  add("finds", { id = "r8b_window", x = 830, z = 10470, item = 21, n = 3 })
+  add("finds", { id = "r8b_farm", x = -945, z = 8815, item = 25, n = 1, hidden = true })
+end
+-- ROAD8B END
+-- RT1 BEGIN (user 2026-12-30: "create the radio tower area", "newly modeled radio tower"): ORRE RADIO west of the road past the bus
+-- stop: the tower (radio1.radio_tower, its porch toward the road) on a level pad, a lit drive with a fence, dishes, the crew's truck.
+do
+  local X, Z = -860, 7640
+  local seg = room.segment
+  seg.flats = seg.flats or {}
+  seg.flats[#seg.flats + 1] = { id = "orre_radio", x = X, z = Z, r = 170, ramp = 260, y = 34, road = false }
+  seg.stops[#seg.stops + 1] = { id = "orre_radio", title = "ORRE RADIO", kind = "landmark", x = X, z = Z, r = 260 }
+  for _, e in ipairs({
+    { "radio1.radio_tower", X, Z, 90, 1 },
+    { "legends.relay_dish", X - 60, Z - 130, 60, 1.5 }, { "legends.relay_dish", X + 10, Z - 150, 120, 1.2 }, { "legends.relay_dish", X - 70, Z + 130, 40, 1.4 },
+    { "original2.scrap_fence", X + 40, Z - 175, 0, 1.2 }, { "outskirt.generator_slab", X - 20, Z + 120, 0, 1 }, { "outskirt.drums_green_trio", X + 26, Z + 128, 30, 1 },
+    { "lights.street_lamp", X + 120, Z - 44, 90, 1.3 }, { "lights.street_lamp", X + 120, Z + 44, 90, 1.3 }, { "lights.street_lamp", X + 330, Z - 44, 90, 1.3 }, { "lights.street_lamp", X + 330, Z + 44, 90, 1.3 },
+    { "phenac.palm_planter", X + 96, Z - 30, 0, 1 }, { "phenac.palm_planter", X + 96, Z + 30, 0, 1 }, { "original2.stone_bench", X + 130, Z + 70, 270, 1 },
+    { "original3.village_sign", X + 480, Z - 60, 90, 1.4 }, { "phenac.palm", X + 150, Z - 110, 0, 1.2 }, { "phenac.palm", X + 160, Z + 120, 40, 1.3 }, { "legends.wagon", X + 90, Z + 150, 70, 1 },
+  }) do seg.decor.place[#seg.decor.place + 1] = e end
+  room.doors[#room.doors + 1] = { id = "to_orre_radio", x = X + 88, y = 0, z = Z, r = 13, h = 4000, to = { room = "plus:rt_f1", entry = 1 } }
+  room.entries[#room.entries + 1] = { X + 122, 0, Z, 90 } -- 9: out of the tower
+  room.npcs[#room.npcs + 1] = { id = "rt_visitor", char = 24, x = X + 150, y = 34, z = Z + 40, f = 270, talk = "rt1.line_fan", name = "rt1.fan_name" }
+end
+-- RT1 END
 return room

@@ -18,6 +18,7 @@ return {
   base = "M1_houseA_1F",
   title = "THE MERE TUNNEL",
   underwater = true,
+  underLook = "cave", -- under1: the look below the water (plus/under/UnderLook1)
   -- 1 = from the Blackwater Trench (the mouth); 2 = dived down from HOLLOWMERE's lake (under the shaft)
   entries = { { 196, 0, 236, 180 }, { -142, 40, -210, 0 } },
   ground = {
@@ -88,6 +89,18 @@ return {
   },
   zones = { { id = "lq05_grotto_wild", x = -120, y = 20, z = -80, w = 140, d = 60, h = 30, table = "dex_post.deep_cave", rate = 0.03 } },
   props = {
+    -- under1: dressed along the walls, off every way, item and wheel (nothing here blocks)
+    { id = "un_1", piece = "reef1.sea_fan", x = -44, y = 0, z = 106, f = -135, scale = 0.91, solid = false }, { id = "un_2", piece = "reef1.sea_fan", x = -154, y = 20, z = -84, f = -90, scale = 1.01, solid = false },
+    { id = "un_3", piece = "reef1.sea_fan", x = -44, y = 40, z = -264, f = -5, scale = 1.14, solid = false }, { id = "un_4", piece = "reef1.glow_bulbs", x = -204, y = 20, z = -104, f = 143, scale = 1.08, solid = false },
+    { id = "un_5", piece = "reef1.glow_bulbs", x = -74, y = 20, z = -94, f = 312, scale = 0.97, solid = false }, { id = "un_6", piece = "reef1.glow_bulbs", x = 146, y = 0, z = 206, f = 288, scale = 0.83, solid = false },
+    { id = "un_7", piece = "reef1.glow_bulbs", x = 136, y = 0, z = 136, f = 20, scale = 0.94, solid = false }, { id = "un_8", piece = "reef1.anemone", x = 36, y = 0, z = 166, f = 9, scale = 1.02, solid = false },
+    { id = "un_9", piece = "reef1.anemone", x = -74, y = 0, z = 66, f = 84, scale = 0.87, solid = false }, { id = "un_10", piece = "reef1.anemone", x = 156, y = 0, z = 256, f = 234, scale = 0.97, solid = false },
+    { id = "un_11", piece = "reef1.anemone", x = -134, y = 0, z = 66, f = 115, scale = 1.00, solid = false }, { id = "un_12", piece = "reef1.kelp_short", x = 86, y = 0, z = 146, f = 144, scale = 0.82, solid = false },
+    { id = "un_13", piece = "reef1.kelp_short", x = -44, y = 20, z = -54, f = 75, scale = 0.83, solid = false }, { id = "un_14", piece = "reef1.kelp_short", x = -184, y = 40, z = -244, f = 170, scale = 0.85, solid = false },
+    { id = "un_15", piece = "reef1.shell_bed", x = -74, y = 40, z = -224, f = 218, scale = 0.80, solid = false }, { id = "un_16", piece = "reef1.shell_bed", x = -94, y = 0, z = 26, f = 334, scale = 0.77, solid = false },
+    { id = "un_17", piece = "reef1.shell_bed", x = -184, y = 40, z = -204, f = 109, scale = 0.91, solid = false }, { id = "un_18", piece = "reef1.coral_brain", x = -124, y = 40, z = -274, f = 89, scale = 0.66, solid = false },
+    { id = "un_19", piece = "reef1.coral_brain", x = -134, y = 20, z = -124, f = 305, scale = 0.79, solid = false },
+    -- /under1
     { id = "m_kelp1", piece = "original3.kelp_tall", x = 236, y = 0, z = 250, f = 0, solid = false, scale = 1.2 },
     { id = "m_kelp2", piece = "original3.kelp_tall", x = 150, y = 0, z = 240, f = 90, solid = false },
     { id = "m_weed", piece = "original.seaweed", x = 220, y = 0, z = 200, f = 40, solid = false },
@@ -95,16 +108,16 @@ return {
     { id = "s_coral1", piece = "original.coral_rock", x = -30, y = 0, z = 86, f = 60, scale = 0.8 },
     { id = "c_coral", piece = "original.coral_rock", x = -170, y = 0, z = 10, f = 120 },
     { id = "c_weed", piece = "original.seaweed", x = -90, y = 0, z = 0, f = 0, solid = false },
-    { id = "c_ruin", piece = "original3.ruin_column", x = -180, y = 0, z = 50, f = 20, scale = 0.8 },
+    { id = "c_ruin", piece = "reef1.column_sunk", x = -180, y = 0, z = 50, f = 20, scale = 0.8 },
     { id = "g_weed", piece = "original.seaweed", x = -190, y = 20, z = -70, f = 200, solid = false },
     { id = "g_coral", piece = "original.coral_rock", x = -70, y = 20, z = -120, f = 30, scale = 0.9 },
     { id = "g_tablet", piece = "phenac.wall_block", x = -172, y = 20, z = -128, f = 0, scale = 0.5 },
     { id = "p_kelp1", piece = "original3.kelp_tall", x = -200, y = 40, z = -250, f = 0, solid = false },
     { id = "p_kelp2", piece = "original3.kelp_tall", x = -90, y = 40, z = -260, f = 60, solid = false, scale = 1.1 },
     { id = "p_steps", piece = "phenac.stairs", x = -142, y = 40, z = -270, f = 0, scale = 0.6 },
-    { id = "p_cache", piece = "under.crate_box", x = -206, y = 40, z = -236, f = 20, scale = 0.6 },
-    { id = "p_col1", piece = "original3.ruin_column", x = -196, y = 40, z = -230, f = 10, scale = 0.7 },
-    { id = "p_col2", piece = "original3.ruin_column", x = -88, y = 40, z = -230, f = 190, scale = 0.7 },
+    { id = "p_cache", piece = "reef1.crate_sunk", x = -206, y = 40, z = -236, f = 20, scale = 0.84 },
+    { id = "p_col1", piece = "reef1.column_sunk", x = -196, y = 40, z = -230, f = 10, scale = 0.7 },
+    { id = "p_col2", piece = "reef1.column_sunk", x = -88, y = 40, z = -230, f = 190, scale = 0.7 },
   },
   finds = {
     { id = "grotto_f1", x = -214, z = -172, item = 109, n = 1, hidden = true },   -- STAR PIECE (the pool's west shelf)

@@ -20,6 +20,6 @@ for _, fm in ipairs(FAMS) do
     end
   end
 end
-list[#list + 1] = { id = "lib_cps1_brazier", file = "models/lib_cps1_brazier.glb", title = "LIB-CPS1: bronze tripod fire bowl, burning" }
-list[#list + 1] = { id = "lib_cps1_lightpost", file = "models/lib_cps1_lightpost.glb", title = "LIB-CPS1: stone post with a glowing crystal lantern" }
+list[#list + 1] = { id = "lib_cps1_brazier", file = "models/lib_cps1_brazier_ms5.glb", title = "LIB-CPS1: bronze tripod fire bowl, burning" }
+list[#list + 1] = { id = "lib_cps1_lightpost", file = "models/lib_cps1_lightpost_ms6.glb", title = "LIB-CPS1: stone post with a glowing crystal lantern" }
 return { kind = "models", list = list }

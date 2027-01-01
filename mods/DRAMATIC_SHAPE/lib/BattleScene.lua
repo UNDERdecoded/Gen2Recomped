@@ -122,6 +122,11 @@ function BattleScene.letterbox()
   local pw, ph = BattleScene.pixelSize()
   local s = Renderer:fitScale()
   local sw, sh = BattleScene.surface()
+  -- BATTLE SIZE = FILL blits the UI canvas at the window's own fit, not at whole
+  -- pixels (Renderer:endFrame): the strip and the HP boxes laid here at the whole
+  -- step sat smaller than the words over them, whose second line fell out of
+  -- the box at the bottom.  -- battleui1
+  if Renderer.uiFill and not Renderer.splitViewport then s = math.min(pw / sw, ph / sh) end
   return math.floor((pw - sw * s) / 2),
          math.floor((ph - sh * s) / 2),
          s, pw, ph, sw, sh

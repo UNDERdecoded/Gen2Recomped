@@ -106,13 +106,13 @@ function M.start(pc)
   for _, m in ipairs(T.move.mailCheck ~= false and game.save.party or {}) do
     if hm(game, m) then
       game.stack:push(TextBox.new(game, text._PCMonHoldingMailText or text.PCMonHoldingMailText
-        or "There is a POKéMON\nholding MAIL.\fPlease remove the\nMAIL."))
+        or require("src.core.Strings")("There is a POKéMON\nholding MAIL.\fPlease remove the\nMAIL.")))
       return true
     end
   end
   -- StartMoveMonWOMail_SaveGame
   local q = T.move.question or text._MoveMonWOMailSaveText or text.MoveMonWOMailSaveText
-    or "Each time you move\na POKéMON, data\vwill be saved. OK?"
+    or require("src.core.Strings")("Each time you move\na POKéMON, data\vwill be saved. OK?")
   local YN = require("src.ui.Gen2YesNo147")
   game.stack:push(TextBox.new(game, q, nil, {
     choiceBox = YN.box(game, nil),

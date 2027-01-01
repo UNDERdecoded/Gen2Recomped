@@ -74,12 +74,14 @@ end
 function M.tick(f, dt)
   local p = f and f.player
   if not p then return end
+  do local ok, e = pcall(require("src.colosseum.plus.under.UnderFx1").tick, f, dt); if not ok then require("src.colosseum.plus.under.UnderFx1").stats.err = tostring(e) end end -- under1: the look, plants, fish, the way up (plus/under)
   if not M.isUnder(f) then
     if rawget(p, "plusSwim") then require("src.colosseum.plus.hm.HmSwim").stop(p); p.world, p.plusSwim = nil, nil end
     if f.partner and f.partner.plusUnder then f.partner.hidden, f.partner.plusUnder = f.partner.plusWasHidden, nil end
     return
   end
   -- Rui waits above (the partner is not drawn under water)
+  if f.partner and f.partner.plusUnder and not f.partner.hidden then f.partner.hidden = true end -- under1: (the road showed her again: she stood on the sea bed)
   if f.partner and not f.partner.plusUnder then f.partner.plusUnder, f.partner.plusWasHidden, f.partner.hidden = true, f.partner.hidden, true end
   M.t = (M.t or 0) + dt
   -- round 10 (user): the procedural SWIM on his own rig (hm/HmSwim: crawl / tread, kicks, roll, bob);
@@ -134,6 +136,7 @@ function M.bubbles3d(f, K)
       end
     end
   end
+  pcall(require("src.colosseum.plus.under.UnderFx1").bubbles, f, K, Z) -- under1: up every light shaft
   -- the vents
   local C = 110
   local cx, cz = floor(p.x / C), floor(p.z / C)
@@ -174,6 +177,7 @@ end
 -- after the 3D (HmGround.draw3d, the field's canvas bound): the underwater pass over the canvas
 function M.drawFx(f, canvas, vw, vh)
   if not M.isUnder(f) then return end
+  do local ok, done = pcall(require("src.colosseum.plus.under.UnderFx1").drawWater, f, canvas, vw, vh); if ok and done then M.stats.frames = M.stats.frames + 1; return end end -- under1 (OFF: the pass below)
   M.stats.frames = M.stats.frames + 1
   local g = love.graphics
   if not low() and not M.noShader then
@@ -213,7 +217,8 @@ function M.drawFx(f, canvas, vw, vh)
 end
 
 -- the underwater light record (HmGround.light): dim, blue, a bright key from above
-function M.light()
+function M.light(room)
+  if room and not require("src.colosseum.plus.under.UnderFx1").OFF then return require("src.colosseum.plus.under.UnderLook1").light(room) end -- under1
   local amb = { 0.22, 0.36, 0.48 }
   local inf = { { 0.1, 0.95, 0.2, 0.42, 0.62, 0.78 } }
   local l = { phase = "underwater", lights = { amb = amb, inf = inf }, sky = { 0.06, 0.2, 0.34 }, low = { 0.02, 0.08, 0.16 } }

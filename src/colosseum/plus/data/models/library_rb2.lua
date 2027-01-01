@@ -16,7 +16,7 @@ return {
     { id = "lib_rb2_mid", file = "models/lib_rb2_mid_cpm5.glb", title = "LIB-RB2: Scenery: rock cut and dunes (600 u strip)" },
     { id = "lib_rb2_near", file = "models/lib_rb2_near_cpm5.glb", title = "LIB-RB2: Scenery: telegraph poles, wires, scrub (400 u strip)" },
     { id = "lib_rb2_ground", file = "models/lib_rb2_ground_cpm5.glb", title = "LIB-RB2: The land under the car: sand, ballast, track" },
-    { id = "lib_rb2_loco", file = "models/lib_rb2_loco.glb", title = "LIB-RB2: Desert diesel locomotive (red / cream, 64 u)" },
-    { id = "lib_rb2_coach", file = "models/lib_rb2_coach.glb", title = "LIB-RB2: Passenger coach (cream / red, 80 u)" },
+    { id = "lib_rb2_loco", file = "models/lib_rb2_loco_mv1.glb", title = "LIB-RB2: Desert diesel locomotive (red / cream, 64 u)" },
+    { id = "lib_rb2_coach", file = "models/lib_rb2_coach_mv1.glb", title = "LIB-RB2: Passenger coach (cream / red, 80 u)" },
   },
 }

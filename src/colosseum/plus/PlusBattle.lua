@@ -178,6 +178,7 @@ function M.inject(d, spec, opts)
     if (not moves or #moves == 0) and opts.movesAt then moves = opts.movesAt(m.species, m.level) end
     put(T.mons, base + j - 1, { sp = m.species, lv = m.level, moves = moves or {}, nature = m.nature or 0, gender = m.gender, plus = true })
   end
+  if opts.d19 then pcall(function() require("src.colosseum.plus.ShadowKeep").install() end) end -- smallbugs: a + Shadow never takes itself out
   if opts.d19 then pcall(require("src.colosseum.plus.PlusShadow").injectRows, opts.d19, base, spec, put, opts.store) end -- r11: + Shadow POKeMON
   local mi = spec.kind == "trainer" and M.modelIndex(d.b18, spec.model or "pkx_traner_m_a1")
   if mi then d.b18.trainers = d.b18.trainers or {}; put(d.b18.trainers, tid, { model = mi, plus = spec.ref }) end
@@ -328,7 +329,7 @@ function M.start(f, spec, done, deps)
   local party = shop and shop.st and shop.st.party
   if not party or #party == 0 then return false, "no party" end
   local alive = false
-  for _, m in ipairs(party) do if (m.hp or 0) > 0 then alive = true end end
+  for _, m in ipairs(party) do if (m.hp or 0) > 0 and not m.egg then alive = true end end -- eg1: (an EGG can't fight)
   if not alive then return false, "no POKeMON can fight" end
   local movesAt = deps.movesAt or function(sp, lv)
     local ok2, mv = pcall(function()

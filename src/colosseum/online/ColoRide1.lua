@@ -180,6 +180,24 @@ function M.mapping(lsk, bsk, broot)
   return map
 end
 
+-- ridepose1: the look's own parts and the bike rider's (RidePose1), cached; nil = not a person's skeleton
+function M.riderParts(sk, bsk, root)
+  local RPs = require("src.colosseum.online.RidePose1")
+  local c = rawget(sk, "_ridepose1")
+  if c == nil then
+    local ok, p = pcall(RPs.parts, sk.joints, sk.restWorld, 1, sk.n)
+    c = ok and p or false; rawset(sk, "_ridepose1", c)
+  end
+  local t = rawget(bsk, "_ridepose1")
+  if not t then t = {}; rawset(bsk, "_ridepose1", t) end
+  if t[root] == nil then
+    local ok, p = pcall(RPs.parts, bsk.joints, bsk.restWorld, root, root + (M.subtrees(bsk)[root] or 1) - 1)
+    t[root] = ok and p or false
+  end
+  if c and t[root] then return c, t[root] end
+  return nil
+end
+
 -- draw look actor `a` on bike skeleton `bsk` (posed this frame) with world W
 function M.drawRetarget(a, bsk, root, offset, W, vp, view, opts)
   local sk = skelOf(a)
@@ -187,9 +205,17 @@ function M.drawRetarget(a, bsk, root, offset, W, vp, view, opts)
   local S = getmetatable(sk).__index
   local own = rawget(sk, "_palette")
   local bw = bsk.world
-  local map = M.mapping(sk, bsk, root)
+  local LP, BP = M.riderParts(sk, bsk, root)
+  local map = not LP and M.mapping(sk, bsk, root)
+  -- ridepose1: the look actor stood where it was last drawn (the road's start): past the CHARACTER DISTANCE the gfx skipped it
+  a.x, a.y, a.z = W[4], W[8], W[12]
+  a.lodKeep, a.hidden = true, nil
   rawset(sk, "_palette", function(self)
     local w = self.world
+    if LP then
+      local okP, eP = pcall(require("src.colosseum.online.RidePose1").pose, self.joints, self.restWorld, self.n, LP, bw, bsk.restWorld, BP, w)
+      if not okP then M.lastError = tostring(eP) end
+    else
     for k = 1, self.n do
       local j
       if map then j = map[k]
@@ -199,6 +225,7 @@ function M.drawRetarget(a, bsk, root, offset, W, vp, view, opts)
       end
       local src = bw[j]
       if src and w[k] then copy12(w[k], src) end
+    end
     end
     if own then own(self) else S._palette(self) end
   end)

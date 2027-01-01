@@ -53,6 +53,7 @@ function M.scatter(zone)
   for _, p in ipairs(zone.set or {}) do avoid[#avoid + 1] = { p[2], p[3] } end
   for _, p in ipairs(zone.finds or {}) do avoid[#avoid + 1] = { p.x, p.z } end
   for _, p in ipairs(zone.doors or {}) do avoid[#avoid + 1] = { p.x, p.z } end
+  for _, p in ipairs(zone.avoid or {}) do avoid[#avoid + 1] = p end -- da1: ground kept clear for a great piece: { x, z, r }
   local sc = s.scale or { 1, 1 }
   local tries = 0
   local i = 0
@@ -62,7 +63,7 @@ function M.scatter(zone)
     local a, r = hash(i * 3, seed) * 2 * math.pi, math.sqrt(hash(i * 3 + 1, seed)) * 0.95
     local x, z = zone.x + math.cos(a) * r * zone.rx, zone.z + math.sin(a) * r * zone.rz
     local ok = true
-    for _, q in ipairs(avoid) do if (q[1] - x) ^ 2 + (q[2] - z) ^ 2 < keep * keep then ok = false; break end end
+    for _, q in ipairs(avoid) do if (q[1] - x) ^ 2 + (q[2] - z) ^ 2 < (q[3] or keep) ^ 2 then ok = false; break end end
     if ok then
       local piece = s.pieces[1 + math.floor(hash(i * 3 + 2, seed) * #s.pieces) % #s.pieces]
       local scale = sc[1] + (sc[2] - sc[1]) * hash(i * 7 + 5, seed)

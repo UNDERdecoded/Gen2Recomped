@@ -438,6 +438,7 @@ function M.seabedSpots(seg, def, low)
     for _, a in ipairs(avoid) do if (x - a[1]) ^ 2 + (z - a[2]) ^ 2 < a[3] * a[3] then return false end end
     return not require("src.colosseum.plus.road.RoadSeabed").solid(S, x, z, 14)
   end
+  if not require("src.colosseum.plus.under.UnderFx1").OFF then return M.seaGardens(S, seed, low, clear, out) end -- under1
   local i = 0
   for si, sh in ipairs(S.shapes) do
     local kit = sh.kelp and "kelp" or sh.coral and "coral" or sh.ruins and "ruins" or "plain"
@@ -465,6 +466,57 @@ function M.seabedSpots(seg, def, low)
         local sc = it[3] + (it[4] - it[3]) * hash(i, seed + 4)
         local face = math.deg(math.atan2(fx - x, fz - z)) + (hash(i, seed + 5) - 0.5) * 40
         out[#out + 1] = { it[1], x, z, face, sc, false, 1350, seabed = true, kit = kit } -- (Wes swims over / through the seabed's scatter: no piece walls a way off)
+      end
+    end
+  end
+  M.stats.seabed = #out
+  return out
+end
+
+-- under1 (user 2026-12-31: "revamp the underwater areas ... more detailed"): the sea bed grows GARDENS: every garden has a heart (a tall
+-- or broad piece) and its company round it, by region (coral, kelp, the deep trench, wrecks, old stones, the plain shelf). Nothing here
+-- blocks the way. { piece, how often, scale from, to }.
+M.GARDENS = {
+  coral = { per = 150000, r = 84, n = 8, heart = { { "reef1.coral_table", 3, 1.5, 2.6 }, { "reef1.coral_brain", 2, 1.3, 2.4 }, { "reef1.coral_stag", 3, 1.4, 2.4 }, { "reef1.tube_sponge", 2, 1.2, 2.0 }, { "reef1.reef_head", 1, 0.9, 1.3 } },
+    round = { { "reef1.coral_stag", 3, 0.8, 1.5 }, { "reef1.sea_fan", 3, 0.9, 1.7 }, { "reef1.anemone", 3, 0.7, 1.3 }, { "original.coral_rock", 3, 1.0, 1.7 }, { "reef1.coral_brain", 2, 0.6, 1.1 }, { "reef1.tube_sponge", 2, 0.7, 1.2 }, { "reef1.giant_clam", 1, 0.8, 1.2 }, { "original.seaweed", 2, 0.8, 1.4 }, { "reef1.shell_bed", 2, 0.8, 1.2 } } },
+  kelp = { per = 84000, r = 92, n = 8, heart = { { "reef1.kelp_giant", 4, 0.85, 1.15 }, { "reef1.kelp_mid", 1, 1.1, 1.4 } },
+    round = { { "reef1.kelp_giant", 3, 0.7, 1.0 }, { "reef1.kelp_mid", 4, 0.8, 1.3 }, { "reef1.kelp_short", 4, 0.8, 1.3 }, { "original.seaweed", 3, 1.0, 1.7 }, { "original3.barnacle_rock", 2, 1.0, 1.7 }, { "reef1.shell_bed", 1, 0.8, 1.2 } } },
+  deep = { per = 180000, r = 78, n = 7, heart = { { "reef1.basalt_columns", 3, 1.4, 2.8 }, { "reef1.glow_whips", 2, 1.3, 2.0 }, { "reef1.vent_chimney", 1, 0.8, 1.1 } },
+    round = { { "reef1.glow_bulbs", 4, 0.9, 1.7 }, { "reef1.glow_whips", 3, 0.8, 1.4 }, { "reef1.basalt_columns", 2, 0.7, 1.4 }, { "reef1.tube_sponge", 1, 0.7, 1.1 }, { "original3.barnacle_rock", 1, 1.0, 1.5 } } },
+  wreck = { per = 190000, r = 80, n = 7, heart = { { "original3.barnacle_rock", 2, 1.8, 2.8 }, { "reef1.kelp_mid", 2, 0.8, 1.2 }, { "reef1.coral_brain", 1, 1.0, 1.6 } },
+    round = { { "original.seaweed", 4, 1.0, 1.7 }, { "original3.barnacle_rock", 3, 0.8, 1.6 }, { "under.barrels_pair", 1, 0.6, 0.8 }, { "reef1.crate_sunk", 1, 0.8, 1.1 }, { "reef1.shell_bed", 2, 0.8, 1.3 }, { "reef1.kelp_short", 3, 0.8, 1.2 }, { "reef1.sea_fan", 1, 0.8, 1.2 } } },
+  ruins = { per = 125000, r = 78, n = 7, heart = { { "reef1.column_sunk", 4, 1.2, 1.9 }, { "desert.rock_blocks", 1, 1.4, 2.0 }, { "reef1.coral_table", 1, 1.0, 1.6 } },
+    round = { { "reef1.column_sunk", 1, 0.8, 1.2 }, { "reef1.amphorae", 2, 0.7, 1.0 }, { "original.seaweed", 4, 1.0, 1.7 }, { "reef1.shell_bed", 2, 0.8, 1.2 }, { "reef1.sea_fan", 2, 0.8, 1.4 }, { "original.coral_rock", 2, 0.9, 1.4 }, { "reef1.kelp_short", 2, 0.7, 1.1 } } },
+  plain = { per = 250000, r = 82, n = 7, heart = { { "original3.barnacle_rock", 3, 1.6, 2.8 }, { "reef1.coral_brain", 2, 1.0, 1.8 }, { "reef1.kelp_mid", 2, 0.8, 1.1 }, { "desert.boulder_d", 1, 1.4, 2.2 }, { "reef1.coral_table", 1, 1.1, 1.8 } },
+    round = { { "original.seaweed", 5, 1.0, 1.8 }, { "reef1.shell_bed", 3, 0.8, 1.4 }, { "original.coral_rock", 3, 0.9, 1.5 }, { "reef1.anemone", 2, 0.7, 1.2 }, { "reef1.kelp_short", 3, 0.8, 1.2 }, { "original3.barnacle_rock", 2, 0.8, 1.4 }, { "reef1.sea_fan", 1, 0.8, 1.3 } } },
+}
+function M.seaGardens(S, seed, low, clear, out)
+  local i = 0
+  for _, sh in ipairs(S.shapes) do
+    local kit = sh.region == "trench" and "deep" or sh.region == "wreck" and "wreck" or sh.region == "drift" and "wreck" or sh.kelp and "kelp" or sh.coral and "coral" or sh.ruins and "ruins" or "plain"
+    local K = M.GARDENS[kit]
+    local ax, az, bx, bz = sh.a[1], sh.a[2], sh.b[1], sh.b[2]
+    local len = sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
+    local cnt = math.max(3, floor((len * 2 + math.pi * sh.r) * sh.r / K.per))
+    for g = 1, cnt do
+      i = i + 1
+      -- hearts spread evenly along the shape (its ends included), jittered: no bare stretch, no row
+      local t = (g - 0.5) / cnt * (len + sh.r * 1.2) - sh.r * 0.6
+      local off = (hash(i, seed) - 0.5) * 2
+      local across = (abs(off) ^ 0.7) * (off < 0 and -1 or 1) * sh.r * 0.86
+      local dx, dz = len > 0 and (bx - ax) / len or 0, len > 0 and (bz - az) / len or 1
+      local hx, hz = ax + dx * t - dz * across, az + dz * t + dx * across
+      local n = low and 3 or K.n
+      for k = 0, n do
+        local a = k * 2.4 + hash(i, seed + 7) * 6.28
+        local r = k == 0 and 0 or K.r * (0.30 + 0.70 * sqrt(k / n)) * (0.8 + 0.4 * hash(i * 31 + k, seed + 2))
+        local x, z = hx + math.sin(a) * r, hz + math.cos(a) * r
+        if clear(x, z) then
+          local L = k == 0 and K.heart or K.round
+          if low then K.few = K.few or {}; local q = K.few[L]; if not q then q = {}; for e = 1, k == 0 and 2 or 3 do q[e] = L[e] end; K.few[L] = q end; L = q end -- (LOW: every kind of piece is a draw of its own - fewer kinds)
+          local it = pick(L, hash(i * 17 + k, seed + 3))
+          out[#out + 1] = { it[1], x, z, hash(i * 13 + k, seed + 5) * 360, it[3] + (it[4] - it[3]) * hash(i * 19 + k, seed + 4), false, 1350, seabed = true, kit = kit }
+        end
       end
     end
   end

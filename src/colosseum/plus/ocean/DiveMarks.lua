@@ -120,6 +120,18 @@ end
 -- the water's surface height over a spot: the room's lake (with its tide) or the obstacle's own height
 function M.surfaceY(f, o)
   local y = (o and o.y) or 0
+  -- ocean1: ON A ROAD / THE OPEN SEA the obstacle was set down on the ground under it (hm/HmObstacles: the sea's bed, 30 to 60 u down), so all
+  -- eight marks of SALTWIND SEA lay on the bottom and could not be seen. The water's own level there:
+  if o and o.kind == "deep" then
+    local RP = package.loaded["src.colosseum.plus.road.RoadPatch"]
+    local st = RP and RP.state
+    if st and st.f == f and st.isSegment and st.seg and st.frame then
+      local W = st.seg.water
+      local ok, cls, lv = pcall(function() local lx, lz = st.frame:toLocal(o.x, o.z); return require("src.colosseum.plus.road.RoadRiver").waterAt(W, lx, lz) end)
+      if ok and cls and type(lv) == "number" then return lv end
+      if st.seg.sea then return st.seg.sea.level or 0 end
+    end
+  end
   local pr = f and f.rec and f.rec.plusRoom
   local oc = pr and pr.ocean
   local lk = oc and oc.lake
@@ -142,8 +154,8 @@ function M.marks(f)
   for _, o in ipairs(st.list) do
     if o.alive ~= false and o.def then
       if o.kind == "deep" and o.actor then o.actor.hidden = true end -- (its round disc model: the patch is drawn here instead)
-      if o.kind == "deep" and not under then
-        out[#out + 1] = { kind = "deep", x = o.x, y = M.surfaceY(f, o) + M.LIFT, z = o.z, r = o.def.r or 24, poly = o.def.poly }
+      if o.kind == "deep" and not under and not (not M.OLD and not (o.def.to and o.def.to.room)) then -- ocean1: no mark where the dive leads nowhere
+        out[#out + 1] = { kind = "deep", x = o.x, y = M.surfaceY(f, o) + M.LIFT, z = o.z, r = o.def.r or 24, poly = o.def.poly, o = o }
       elseif o.kind == "shaft" then
         out[#out + 1] = { kind = "shaft", x = o.x, y = (o.y or 0) + 0.8, z = o.z, r = o.def.r or 14, poly = o.def.poly }
       end
@@ -154,8 +166,25 @@ end
 
 function M.draw3d(f, vp, view)
   if M.OFF or not (f and vp) then return end
-  local list = M.marks(f)
+  do local OL1 = require("src.colosseum.plus.ocean.OceanLife1"); local okL, eL = pcall(OL1.draw3d, f, vp, view); if not okL then OL1.stats.err = tostring(eL) end end -- ocean1: the wake, foam, drift, gulls (this runs after the waters in every + room)
+  -- waterspeed: a road's sea has a dozen spots and asked the river's map for each one's height every frame: now twice a second (its water
+  -- stands still; a room's lake rises with the tide and has few)
+  local RP = package.loaded["src.colosseum.plus.road.RoadPatch"]
+  local st0 = RP and RP.state
+  local list
+  if st0 and st0.f == f and st0.isSegment then
+    local now = love.timer.getTime()
+    if M.kept and M.keptF == f and M.keptRec == f.rec and now - M.keptT < 0.5 and now >= M.keptT then list = M.kept
+    else list = M.marks(f); M.kept, M.keptF, M.keptRec, M.keptT = list, f, f.rec, now end
+  else list = M.marks(f) end
   if #list == 0 then return end
+  local DL = require("src.colosseum.plus.ocean.DiveLook1") -- ocean1: the dive spots remade (ocean/DiveLook1); the shafts of light stay here
+  if DL.on() then
+    local deep, rest = {}, {}
+    for _, m in ipairs(list) do if m.kind == "deep" then deep[#deep + 1] = m else rest[#rest + 1] = m end end
+    local okD, eD = pcall(DL.draw, f, vp, view, deep)
+    if okD then list = rest; M.stats.deep = #deep; if #list == 0 then M.stats.draws = M.stats.draws + 1; return end else DL.stats.err = tostring(eD) end
+  end
   local sh = getShader()
   if not sh then return end
   local g = love.graphics

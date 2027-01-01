@@ -5,13 +5,13 @@
 return {
   kind = "models",
   list = {
-    { id = "lib_or1_pylon", file = "models/lib_or1_pylon.glb", title = "LIB-OR1: Steel lattice power pylon" },
+    { id = "lib_or1_pylon", file = "models/lib_or1_pylon_ms4.glb", title = "LIB-OR1: Steel lattice power pylon" },
     { id = "lib_or1_dead_tree", file = "models/lib_or1_dead_tree_cpm7.glb", title = "LIB-OR1: Dead desert tree" }, -- cpmodel7
     { id = "lib_or1_scrub_patch", file = "models/lib_or1_scrub_patch_cpm7.glb", title = "LIB-OR1: Scrub / dry grass / pebble patch" }, -- cpmodel7
     { id = "lib_or1_rock_scatter", file = "models/lib_or1_rock_scatter_cpm7.glb", title = "LIB-OR1: Half-buried rock scatter" }, -- cpmodel7
     { id = "lib_or1_snow_rock", file = "models/lib_or1_snow_rock_cpm3.glb", title = "LIB-OR1: Snow-capped boulder group" }, -- cpmodel3
     { id = "lib_or1_snow_pine", file = "models/lib_or1_snow_pine.glb", title = "LIB-OR1: Snow-laden conifer" },
     { id = "lib_or1_ruin_arch", file = "models/lib_or1_ruin_arch_cpm6.glb", title = "LIB-OR1: Broken sandstone arch" }, -- cpmodel6
-    { id = "lib_or1_fence_posts", file = "models/lib_or1_fence_posts.glb", title = "LIB-OR1: Ranch fence posts" },
+    { id = "lib_or1_fence_posts", file = "models/lib_or1_fence_posts_ms5.glb", title = "LIB-OR1: Ranch fence posts" },
   },
 }

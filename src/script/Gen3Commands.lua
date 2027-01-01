@@ -576,7 +576,7 @@ end
 
 -- ADVENTURE RED: the harbour while the Orange Islands are not made yet (AdventureRedJournal.ORANGE_READY)
 function Commands.ar_coming_soon(ctx)
-  Commands.show_text(ctx, "The boat to the Orange Islands does not sail yet.\fThe Orange Islands Saga is\ncoming soon!")
+  Commands.show_text(ctx, require("src.core.Strings")("The boat to the Orange Islands does not sail yet.\fThe Orange Islands Saga is\ncoming soon!"))
   local back = { up = "down", down = "up", left = "right", right = "left" }
   local p = ctx.overworld and ctx.overworld.player
   if p then Commands.move_player(ctx, back[p.facing] or "up", 1) end

@@ -556,12 +556,20 @@ function M.ceilingVerts(seg, tile, step)
 end
 
 -- ---- the seabed's light (RoadPatch.lightAt wrapped while a seabed road is up) --------------------------------
+-- under1: with the water pass the haze is the pass's own (the models' fog starts far out); on LOW the fog closes where the gardens stop being
+-- drawn (RoadMerge / RoadDecor: 0.6 of their reach), so nothing pops up in clear water
+function M.seabedFog(k)
+  local UF = require("src.colosseum.plus.under.UnderFx1")
+  if UF.OFF then return { 180, 1500, 0.05 * k + 0.01, 0.20 * k + 0.03, 0.30 * k + 0.05 } end
+  if UF.low() then return { 160, 800, 0.05 * k + 0.01, 0.24 * k + 0.03, 0.36 * k + 0.05 } end
+  return { 420, 1450, 0.04 * k + 0.01, 0.22 * k + 0.03, 0.36 * k + 0.05 }
+end
 function M.seabedLight(base)
   local k = ({ night = 0.42, dawn = 0.75, day = 1.0, dusk = 0.72 })[base.phase] or 1
   local amb = { 0.20 * k + 0.04, 0.34 * k + 0.05, 0.46 * k + 0.06 }
   local inf = { { 0.15, 0.95, 0.25, 0.40 * k, 0.60 * k, 0.74 * k } }
   return { phase = base.phase, sky = { 0.10 * k + 0.02, 0.32 * k + 0.04, 0.46 * k + 0.06 }, low = { 0.04 * k + 0.01, 0.16 * k + 0.03, 0.26 * k + 0.05 },
-    fog = { 180, 1500, 0.05 * k + 0.01, 0.20 * k + 0.03, 0.30 * k + 0.05 }, lights = { amb = amb, inf = inf }, underwater = true }
+    fog = M.seabedFog(k), lights = { amb = amb, inf = inf }, underwater = true }
 end
 function M.install()
   if M._installed then return end
@@ -921,7 +929,9 @@ function M.draw3d(st, f, vp, view, vw, vh)
       drawStream(fx, v, puffImage())
     end
     -- the seabed: fish schools, sun rays
-    if st.seg.seabed then
+    local UF = package.loaded["src.colosseum.plus.under.UnderFx1"] -- under1: its own fish, plants and light (OFF: the ones below)
+    if st.seg.seabed and UF and UF.on(f) then local okU, eU = pcall(UF.draw3d, f, vp, view, light); if not okU then UF.stats.err = tostring(eU) end
+    elseif st.seg.seabed then
       local v = {}
       local cam = f.camTarget or { ex, ey, ez }
       for _, sc in ipairs(fx.fish) do

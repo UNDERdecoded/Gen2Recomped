@@ -82,6 +82,25 @@ end
 -- Wrapped from here (no shared file edit): PlusField.roomIndex (the record), FieldCollision.new (the one call the room
 -- load makes while such a room loads).
 M.discNext = nil
+-- smallbugs: `dirt = { x0, z0, x1, z1, u = { u0, u1 }, v = { v0, v1 }, mul = { r, g, b } }`: the broken wall's bare plaster round a breach (the
+-- vault's: pure white, a jagged ring round Wes from the play camera; the movie saw it through smoke) takes the wall's grey. Only this room's copy.
+function M.dirt(mesh, d)
+  if not (mesh and d and mesh.getVertexCount) then return 0 end
+  local n = 0
+  for i = 1, mesh:getVertexCount() do
+    local x, _, z = mesh:getVertexAttribute(i, 1)
+    if x >= d.x0 and x <= d.x1 and z >= d.z0 and z <= d.z1 then
+      local u, v = mesh:getVertexAttribute(i, 2)
+      if u >= d.u[1] and u <= d.u[2] and v >= d.v[1] and v <= d.v[2] then
+        local r, g, b, a = mesh:getVertexAttribute(i, 3)
+        mesh:setVertexAttribute(i, 3, r * d.mul[1], g * d.mul[2], b * d.mul[3], a)
+        n = n + 1
+      end
+    end
+  end
+  return n
+end
+
 function M.wrapDisc()
   local PF = require("src.colosseum.plus.PlusField")
   if not PF._p18 then
@@ -149,6 +168,7 @@ function M.wrapDisc()
       if cache then cache.read = origRead end
       M.discNext = nil
       if not okL then error(r, 0) end
+      if def and def.dirt and self.room then local okD, n = pcall(M.dirt, self.room.mesh, def.dirt); M.stats.dirt = okD and n or tostring(n) end -- smallbugs
       return r
     end
   end

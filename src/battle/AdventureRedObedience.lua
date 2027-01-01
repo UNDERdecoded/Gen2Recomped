@@ -29,7 +29,7 @@ function M.check(battle, user, target, action)
     battle:sayNext(Strings("%s ignored\norders while asleep!", who)); return false
   end
   local function idle()
-    local lines = { "%s is\nloafing around!", "%s won't\nobey!", "%s turned away!", "%s pretended\nnot to notice!" }
+    local lines = { require("src.core.Strings").source("%s is\nloafing around!"), require("src.core.Strings").source("%s won't\nobey!"), "%s turned away!", require("src.core.Strings").source("%s pretended\nnot to notice!") }
     battle:sayNext(Strings(lines[battle.rng(0, 3) + 1], who)); return false
   end
   if listens() and action.id ~= "FOCUS_PUNCH" then

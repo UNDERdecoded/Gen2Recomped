@@ -29,6 +29,66 @@ local TP1 = { { 210, 430 }, { 244, 424 }, { 256, 448 }, { 236, 468 }, { 206, 460
 local TP2 = { { 404, 286 }, { 438, 276 }, { 454, 304 }, { 430, 326 }, { 402, 314 } }
 local TP3 = { { -300, 470 }, { -264, 462 }, { -252, 488 }, { -276, 508 }, { -306, 496 } }
 local LOW = { flag = "tw.low" }
+-- islesground: THE GROUND, painted (ground/ShorePaint): a wild beach. No ways laid - only where the beachcombers' feet go, from the landing to the
+-- hulk and the sluices -, two weed lines all round (the sea's and the lagoon's), low grass on the ring's back, the reef coming through. Drawing only.
+local PAINT = {
+  kind = "shore", seed = 23, plainOver = 20, deckOver = 30, px = 3.6,
+  look = { sand = { 0.92, 0.82, 0.63 }, sand2 = { 0.81, 0.69, 0.50 }, worn = { 0.72, 0.60, 0.43 }, grass = { 0.46, 0.49, 0.24 }, grass2 = { 0.71, 0.66, 0.37 }, rock = { 0.66, 0.60, 0.52 }, wood = { 0.58, 0.54, 0.49 }, weed = { 0.38, 0.30, 0.14 }, damp = { 0.91, 0.82, 0.66 } },
+  mood = { 1.25, 1.25, 1.35 },
+  ways = {
+    { w = 13, pts = { { 4, 616 }, { 10, 580 }, { 30, 536 }, { 20, 506 }, { -30, 490 }, { -90, 486 }, { -132, 476 } } },
+    { w = 11, pts = { { 34, 530 }, { 92, 540 }, { 150, 534 }, { 220, 490 }, { 290, 444 }, { 350, 412 }, { 372, 400 } } },
+    { w = 10, pts = { { 380, 392 }, { 440, 320 }, { 484, 220 }, { 498, 100 }, { 496, -40 }, { 486, -160 }, { 466, -262 } } },
+    { w = 11, pts = { { 460, -270 }, { 430, -290 }, { 418, -340 } } }, { w = 10, pts = { { 420, -330 }, { 360, -330 }, { 316, -308 } } },
+    { w = 10, pts = { { -150, 500 }, { -262, 462 }, { -360, 390 }, { -432, 290 }, { -468, 180 }, { -470, 100 } } },
+  },
+  rock = {}, finds = {}, grass = {}, tufts = {}, stones = {}, sticks = {}, wrack = {}, soft = {},
+  steps = { { { 60, 560 }, { 100, 580 }, { 160, 570 }, { 210, 548 } }, { { -60, 520 }, { -40, 560 }, { 0, 590 } }, { { 420, 250 }, { 450, 180 }, { 440, 110 } }, { { -420, 220 }, { -440, 150 }, { -500, 110 } }, { { 380, -390 }, { 320, -440 }, { 240, -470 } } },
+  nets = { { -22, 548, 16, 18, 10 }, { 116, 508, -22, 17, 10 }, { -330, 372, 40, 15, 9 } },
+  keels = { { 88, 500, 70, 60 }, { -424, 356, 110, 50 } },
+  damp = { { 230, 446, 30 }, { 428, 302, 30 }, { -280, 486, 32 }, { 300, -300, 16 } },
+}
+do -- all round the ring, by one die: no two places alike, the same on every machine
+  local s = 41
+  local function r(a, b) s = s * 16807 % 2147483647; return a + (b - a) * s / 2147483647 end
+  local function round(P, k0, fn) -- fn(x, z, nx, nz) about every 20 u along the outline (n = away from the ring's middle)
+    for i = 1, #P do
+      local a, b = P[i], P[i % #P + 1]
+      local dx, dz = b[1] - a[1], b[2] - a[2]; local l = math.sqrt(dx * dx + dz * dz)
+      for k = 0, math.floor(l / k0) - 1 do local t = (k + 0.5) * k0 / l; local x, z = a[1] + dx * t, a[2] + dz * t; local m = math.sqrt(x * x + z * z); fn(x, z, x / m, z / m) end
+    end
+  end
+  local function clear(x, z) return not (x < -340 and z > -60 and z < 120) and not (x > 180 and x < 330 and z < -210 and z > -330) end -- (the channel, the causeway)
+  local function put(t, q) if clear(q[1], q[2]) then t[#t + 1] = q end end
+  for _, e in ipairs({ { OUT, -1, 20 }, { LAGOON, 1, 15 } }) do
+    local cur
+    round(e[1], 22, function(x, z, nx, nz)
+      local d = e[3] + r(-5, 6)
+      local px, pz = x + nx * e[2] * d, z + nz * e[2] * d
+      if clear(px, pz) and r(0, 1) > 0.10 then
+        if not cur then cur = { w = r(3.2, 5), pts = {} } end
+        cur.pts[#cur.pts + 1] = { px, pz }
+      else
+        if cur and #cur.pts > 1 then PAINT.wrack[#PAINT.wrack + 1] = cur end
+        cur = nil
+      end
+      if r(0, 1) < 0.30 then local q = r(2, 11); put(PAINT.rock, { x + nx * e[2] * q, z + nz * e[2] * q, r(7, 15) }); put(PAINT.stones, { x + nx * e[2] * (q + 5), z + nz * e[2] * (q + 5), r(6, 11), math.floor(r(3, 7)), r(1.8, 3.4) }) end
+      if r(0, 1) < 0.24 then local q = r(26, 50); put(PAINT.finds, { x + nx * e[2] * q, z + nz * e[2] * q, r(9, 14), math.floor(r(6, 10)) }) end
+      if r(0, 1) < 0.20 then local q = r(12, 40); put(PAINT.sticks, { x + nx * e[2] * q, z + nz * e[2] * q, r(0, 180), r(12, 30), r(0.9, 1.8) }) end
+    end)
+    if cur and #cur.pts > 1 then PAINT.wrack[#PAINT.wrack + 1] = cur end
+  end
+  for i = 1, #OUT do -- the back of the ring: low dunes with grass, a step off the feet's way
+    local a, b = OUT[i], OUT[i % #OUT + 1]
+    for k = 0, 2 do
+      local x, z = a[1] + (b[1] - a[1]) * k / 3, a[2] + (b[2] - a[2]) * k / 3
+      local q = r(0.80, 0.90)
+      local g = r(12, 26)
+      put(PAINT.grass, { x * q, z * q, g, math.floor(g * 0.45) }); put(PAINT.soft, { x * q + 8, z * q + 16, r(24, 40), r(10, 16), r(-20, 20), true })
+      if r(0, 1) < 0.6 then local q2 = r(0.74, 0.84); put(PAINT.tufts, { x * q2 + r(-20, 20), z * q2 + r(-20, 20), r(6, 12), math.floor(r(3, 7)) }) end
+    end
+  end
+end
 return {
   kind = "room",
   id = "plus:tidewrack_atoll",
@@ -38,6 +98,7 @@ return {
   -- 1 = SURFed in from the Whirl Shoals (the open sea, south); 2 = out of the drowned cave (its ledge)
   entries = { { 0, 0, 740, 180 }, { 84, 3, -222, 180 } },
   ground = { portalsE = { { x = 84, z = -252, y = 3, w = 26, h = 19, face = 0, depth = 12 } }, -- polishE: visible doorways (polish/PolishPortalE)
+    paint = PAINT,
     kind = "canyon", seatProps = true, x0 = -800, z0 = -800, x1 = 800, z1 = 800,
     wallH = -2,
     dress = { floor = SAND, wall = ROCK, trim = ROCK, plate = PAVE },

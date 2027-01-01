@@ -218,11 +218,12 @@ function M.build(f, def)
   local h = def.wallH or G.WALL_H[def.kind or "hall"] or 34
   local P = def.perim or G.PERIM -- interiors1: a dressed interior's thin walls (drawn only; the collision keeps PERIM)
   local wb = { wall = bufs.wall, band = bufs.band, trim = bufs.trim }
-  M.box(wb, S, x0 - P, z0 - P, x1 + P, z0, 0, h)
+  local open = def.openWalls == true -- im1: the room's four outer walls are a hall model of its own (assets/catalog/im1.lua); the collision keeps them
+  if not open then M.box(wb, S, x0 - P, z0 - P, x1 + P, z0, 0, h) end
   local so = G.south(def)
   if so then
     -- round 9: the game's interiors - a LOW cut south wall (the camera side), open doorways, a porch floor
-    for _, pc in ipairs((G.southPieces(def, so))) do M.box({ wall = bufs.wall, trim = bufs.trim }, { wall = S.wall, trim = S.trim or S.wall }, pc[1], z1, pc[2], z1 + P, 0, so.h) end
+    for _, pc in ipairs(open and {} or (G.southPieces(def, so))) do M.box({ wall = bufs.wall, trim = bufs.trim }, { wall = S.wall, trim = S.trim or S.wall }, pc[1], z1, pc[2], z1 + P, 0, so.h) end
     for _, g in ipairs(so.gaps) do
       -- the porch runs into the dark (as the disc's doorways do): four strips, each darker
       local n = 4
@@ -243,8 +244,10 @@ function M.build(f, def)
   else
     M.box(wb, S, x0 - P, z1, x1 + P, z1 + P, 0, def.southH or h) -- polish7: a lower camera-side wall (HmGround `southH`)
   end
-  M.box(wb, S, x0 - P, z0, x0, z1, 0, h)
-  M.box(wb, S, x1, z0, x1 + P, z1, 0, h)
+  if not open then
+    M.box(wb, S, x0 - P, z0, x0, z1, 0, h)
+    M.box(wb, S, x1, z0, x1 + P, z1, 0, h)
+  end
   for _, w in ipairs(require("src.colosseum.plus.polish.PolishEdge").drawWalls(def, true)) do M.box(wb, S, w[1], w[2], w[3], w[4], 0, w[5] or h) end -- polish8: drawn through the camera cut (polish/PolishEdge.drawWalls; zfight1: set apart there)
   -- round 9 (verticality): RAMPS drawn as flights of STAIRS (one step per ~8 u; the collision is the smooth ramp)
   for _, r in ipairs(def.ramps or {}) do

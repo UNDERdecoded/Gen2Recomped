@@ -5,7 +5,7 @@
 return {
   kind = "models",
   list = {
-    { id = "lib_shore_life_pole", file = "models/lib_shore_life_pole.glb", title = "LIB-PE: Shore life (starfish, shells, anemones, an urchin, pebbles)" }, -- polishE2
+    { id = "lib_shore_life_pole", file = "models/lib_shore_life_oc1.glb", title = "LIB-PE: Shore life (starfish, shells, anemones, an urchin, pebbles)" }, -- polishE2 -- ocean1
     { id = "lib_shutter_pole", file = "models/lib_shutter_pole.glb", title = "LIB-PE: Steel blast shutter (posts, roller housing, slats, hazard bar)" },
   },
 }

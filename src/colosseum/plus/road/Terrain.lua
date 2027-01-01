@@ -339,11 +339,14 @@ function T.segment(def, frame)
     if not hasWater then return h end
     -- rivers / washes: the channel + banks override (also under the road: a bridge spans it), the valley
     -- eases the land down to the river (not the road)
+    local inBed = false -- roadkit1
     local chan = false -- road7: inside a stream's channel + banks (a pool's flat ring keeps it: streams leave plunge pools / lakes)
     for _, rv in ipairs(W.rivers) do
       local d, sAlong = RR.nearest(rv, x, z)
       if d then
         local c = RR.carve(rv, d, sAlong, h, onRoad)
+        if inBed and d > rv.hw then c = nil end -- roadkit1: a side arm's banks never close the river it leaves (water2: no river's banks do: a wedge of land stood in R5's river at the bridge)
+        if d <= rv.hw then inBed = true end
         if c then
           if d <= rv.hw + rv.bank then h = c; if rv.def.fall or rv.def.keepChannel then chan = true end
           elseif not onRoad then h = c end
@@ -356,7 +359,7 @@ function T.segment(def, frame)
       if d < reach then
         local L = pl.level
         if d <= pl.r then h = L - pl.depth * (1 - (d / pl.r) ^ 2)
-        elseif chan then -- road7: the stream's channel runs on through the ring
+        elseif chan or inBed then -- road7: the stream's channel runs on through the ring (water2: any river's bed)
         else
           local t = sstep(pl.r, reach, d)
           h = (L + 3) + (h - (L + 3)) * t
@@ -432,7 +435,12 @@ function T.segment(def, frame)
     return lx > s.lx0 - m and lx < s.lx1 + m and lz > s.lz0 - m and lz < s.lz1 + m
   end
   if def.regions or def.lava or def.seabed or (type(def.sea) == "table" and def.sea.rings) then require("src.colosseum.plus.road.RoadBiome").apply(s, def, T) end -- road3: biomes / lava / the seabed map (road/RoadBiome)
+  if def.vales or def.mesas then require("src.colosseum.plus.road.RoadVale1").apply(s, def, T) end -- roadkit1: hidden valleys, plateaus, ramps (road/RoadVale1)
   if type(def.falls) == "table" and #def.falls > 0 then require("src.colosseum.plus.road.RoadFalls").apply(s, def, T) end -- road7: the waterfalls' cliffs (road/RoadFalls)
+  if def.bores11 then require("src.colosseum.plus.road.RoadVale1").lanes(s, def) end -- roadkit1: the caves' and tunnels' ways in, never steeper than a bike climbs
+  if def.ramps then require("src.colosseum.plus.road.RoadVale1").ramps(s, def) end -- roadkit1
+  if #W.crossings > 0 or W.walks then require("src.colosseum.plus.road.RoadVale1").seats(s) end -- roadkit1: both ends of every bridge on the ground
+  if def.dress1 then require("src.colosseum.plus.road.RoadDress1").install(s, def, T) end -- roaddress1: the painted ground of the filled places
   if type(def.track) == "table" then require("src.colosseum.plus.road.RoadTrack").install(s, def, T) end -- cprail1: a railway's own grade, the land graded to it (road/RoadTrack)
   return s
 end
@@ -560,6 +568,7 @@ function T.mesh(ch, step)
     if F2.ON and here ~= T.KIND.road then local mk, mw = F2.macro(x, z, (ch.seed or 4) + 9); shade, warm = 0.975 * mk * inv, mw end -- cpfloor2: soft sweeps that never repeat (polish/FloorTex2)
     c = { math.min(255, r / n * shade * (1 + 0.012 * warm)), math.min(255, g / n * shade), math.min(255, b / n * shade * (1 - 0.03 * warm)) }
     if seg and seg.colourVar and here ~= T.KIND.road then c = seg.colourVar(c, x, z, here) end -- offroad3: large colour patches (road/RoadOffroad1.colourInstall)
+    if seg and seg.dress1 and here ~= T.KIND.road then c = seg.dress1.col(c, x, z, here) end -- roaddress1
     if here == T.KIND.road and seg and not seg.roadColour then -- centre dashes (road units: round 6 frames); ROAD r1: none on a paved highway
       local d, _, lz = seg.roadDist(x, z)
       if d < 3 and (floor(lz / 60) % 2 == 0) then c = { 255, 250, 228 } end
@@ -637,6 +646,7 @@ function T.mesh(ch, step)
       if not o then o = { verts = {}, n = 0, k = k }; ov[tk] = o; ovList[#ovList + 1] = tk end
       return o
     end
+    if seg and seg.dress1 then local RK = { k = T.KIND.rock }; seg.dress1.mesh(ch, H, ovPart, function(tk) return F2.units(TT, tk) end, function(...) return steep(RK, ...) end) end -- roaddress1: ways, damp earth, rubble, wall layers
     local function blendTri(P, a, b, c, sq) -- cpfloor2: sq = the triangle's corners as steep() takes them
       local tP = texOf(P.k)
       for q = 1, 3 do
@@ -655,7 +665,7 @@ function T.mesh(ch, step)
     for j = 0, last - step, step do
       for i = 0, last - step, step do
         local k00, k01, k10, k11 = K(i, j), K(i, j + step), K(i + step, j), K(i + step, j + step)
-        if not (k00 == k01 and k00 == k10 and k00 == k11) then
+        if not (k00 == k01 and k00 == k10 and k00 == k11) and not (seg and seg.dress1 and seg.dress1.full and seg.dress1.full[j * N + i]) then -- (roaddress1: not under a painted floor)
           blendTri(parts[triKind(k00, k01, k10)], { i, j, k00 }, { i, j + step, k01 }, { i + step, j, k10 }, { i, j, i + step, j, i, j + step, 1 })
           blendTri(parts[triKind(k10, k01, k11)], { i + step, j, k10 }, { i, j + step, k01 }, { i + step, j + step, k11 }, { i + step, j + step, i, j + step, i + step, j, -1 })
         end

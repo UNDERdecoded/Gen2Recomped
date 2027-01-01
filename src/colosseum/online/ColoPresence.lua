@@ -170,11 +170,12 @@ function Pr.update(f, members, dt)
     if g then
       g.name = m.name and (m.name .. (m.v and "+" or "")) or g.name -- priv1: + = the Link Hub verified this name
       g.busy = m.busy
-      local room, x, z, facing, mv, upper = Pos.decode(m.pos, Pos.bigField(f)) -- cpride1
+      local room, x, z, facing, mv, upper, glv = Pos.decode(m.pos, Pos.bigField(f)) -- cpride1 -- glide1: + glv
       if room and m.pos.s ~= g.lastS then
         g.tx, g.tz, g.tf, g.mv, g.lastS, g.heardAt, g.upper = x, z, facing, mv, m.pos.s, now(), upper
         if g.motion then require("src.colosseum.online.ColoGhostMotion").push(g.motion, st.clock, x, z, facing, mv) end
       end
+      if glv then g.glV = glv end -- glide1
       if m.emote then
         g.emote = m.emote
       end
@@ -192,6 +193,7 @@ function Pr.update(f, members, dt)
       a:setRole(role)
       if Pr.GAIT5 then a.rate = Pr.gaitRate(a, role, speed) end -- cptrail5: Wes's own walk / run clip, paced to the ground speed
       if g.mv == "bike" then pcall(require("src.colosseum.online.ColoRide1").update, f, g, dt, speed) end -- cpride1: a rider's bike
+      if g.mv == "glide" or g.glOn then pcall(require("src.colosseum.plus.glide.GlideLook1").ghost, f, g, dt) end -- glide1: a gliding player
       a:update(dt)
       goto continue
     end
@@ -269,6 +271,7 @@ function Pr.draw3d(f, vp, view, opts)
       if not (okB and drawn) then
         if c then g.setColor(c[1], c[2], c[3], 1) else g.setColor(1, 1, 1, 1) end
         pcall(a.draw, a, vp, view, opts)
+        if gh.glOn then g.setColor(1, 1, 1, 1); pcall(require("src.colosseum.plus.glide.GlideLook1").ghostWing, f, gh, vp, view, opts) end -- glide1
       end
     end
   end

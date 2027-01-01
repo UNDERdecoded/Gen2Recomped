@@ -297,6 +297,31 @@ sync, scope and draw, and from a `BattleApp.next` wrapper installed by
   `max(8, width)`: every screen that pushes the narrow face (the battle move
   windows, the summary, the bag ...) is fixed; 8-wide faces are unchanged.
 
+## 3f. The GameCube donors paint the window (2026-12-31, battleui1)
+
+* The Colosseum / XD picture used to be drawn at 640x480 on the UI surface: a
+  4:3 box on a wide window, and torn to pieces as soon as a party list, bag or
+  YES/NO (240x160) resized that surface. Now `BattleState:paintsWindow` /
+  `paintWindow` paint ONE canvas of the window's shape before the states draw
+  (`Game.windowSceneInStack`), the renderer lays it under the UI canvas with no
+  zone shader (`Renderer.sceneBack`), and `uiSize` is the host's own surface.
+* `BattleStyle3D.pictureSize`: the window's pixels, short side at most 1080
+  (phones 720). Narrower than 4:3 keeps the 4:3 width and shows more above and
+  below (`tallView`). HP boxes of Colosseum go to the edges (GfxHud10).
+* Doubles: one place per battler (`p.onField[side * 10 + i]`).
+* `BattleStyle.covered`: under a whole host screen every donor lets its surface
+  go (`holdsUISurface`, `heldPanelRows`, `isWideBattleLayout`), or the host's
+  240x160 list is cut by a 144-row or a DS-strip surface.
+* HUD tiles, party balls and the substitute doll are kept per game
+  (`HudTiles.captureState / restoreState`; sheets by resolved path in
+  `BattleState:drawBallRow / drawSubstituteDoll`): one shared set showed the
+  host's pictures in a Game Boy donor's HUD.
+* DRAMATIC_SHAPE: `forceOG` leaves WIDE alone while BATTLE UI names another
+  game (and does not stage that battle); `BattleScene.letterbox` follows
+  BATTLE SIZE = FILL; FireRed's opening window (`frlgIntro`) is not drawn over
+  a fight staged on the map (`worldStaged`) and spans a wide surface.
+* Test: `tests/battleui1_test.lua`.
+
 ## 4. Not yet (leftovers)
 
 * Stage C: a COLOSSEUM+ wild throw was not seen to reach the donor's ball in

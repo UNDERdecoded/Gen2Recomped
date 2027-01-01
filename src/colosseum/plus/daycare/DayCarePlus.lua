@@ -130,6 +130,14 @@ function M.newEgg(f, a, b, rand)
   return egg
 end
 
+-- eg1: can this egg hatch at all? (an unknown species has no name and no stats: the egg waits, nothing breaks)
+M.stepState = { bad = setmetatable({}, { __mode = "k" }) }
+function M.canHatch(f, m)
+  if type(m) ~= "table" or type(m.species) ~= "number" then return false end
+  local ok, all = pcall(function() return require("src.colosseum.battle.BattleApp").data(f).party.species end)
+  return not (ok and type(all) == "table" and next(all)) or all[m.species] ~= nil
+end
+
 -- ---- steps ------------------------------------------------------------------------------------
 function M.step(f)
   local dc = M.store()
@@ -148,14 +156,19 @@ function M.step(f)
     end
   end
   dc.counter = dc.counter or 0
-  local st = { counter = dc.counter }
-  local hatch = R.eggStep(st, partyOf(f))
-  dc.counter = st.counter
-  if dc.counter == 255 then saveParty(f) end
+  local foot = require("src.colosseum.field.OnFoot").is(f) -- onfoot1: an egg in the party counts steps on foot only (the residents' own growth still counts a ride)
+  local hatch
+  if foot then
+    local st = M.stepState; st.counter = dc.counter -- eg1: (one table)
+    hatch = R.eggStep(st, partyOf(f))
+    if hatch and not M.canHatch(f, hatch) then st.bad[hatch] = true; hatch = nil end -- eg1
+    dc.counter = st.counter
+    if dc.counter == 255 then saveParty(f) end
+  end
   -- road4 (the seabed's / roads' 0.3-4 s update spikes): a step marked the + state dirty, so PlusSaveRules wrote it to disk
   -- (a synced write) every second Wes walked with POKeMON in the Day-Care. Step counters now stay in memory (softDirty:
   -- written with the next real + write or at quit); a new egg or the 255 counter still writes.
-  if dc.egg ~= hadEgg or dc.counter == 255 then dirty() else local s = M.session; if type(s) == "table" and s.store then s.store.softDirty = true end end
+  if dc.egg ~= hadEgg or (foot and dc.counter == 255) then dirty() else local s = M.session; if type(s) == "table" and s.store then s.store.softDirty = true end end
   if hatch and not M.scene then M.startHatch(f, hatch) end
 end
 
@@ -299,6 +312,7 @@ function M.installUi()
   if M._ui then return end
   M._ui = true
   -- the party page's slot (front/Party4 over field/FieldPartyWindows)
+  pcall(function() require("src.colosseum.front.Party4").install() end) -- eggui1: it SETS PW.drawSlot at the first battle; installed later, it put the plain slot back over this one (the egg's face, level, HP)
   local okW, PW = pcall(require, "src.colosseum.field.FieldPartyWindows")
   if okW and PW.drawSlot then
     local o = PW.drawSlot
@@ -320,7 +334,7 @@ function M.installUi()
       local ok, r = pcall(o, bag, W, ui, b, proxy, sel)
       if P4 then P4.EL = saved end
       -- the egg model's picture in the face corner
-      if ok and r then pcall(M.slotEgg, bag, ui, b) end
+      if ok and r then pcall(M.slotEgg, bag, ui, b, m) end -- eg1: + m
       return ok and r
     end
   end
@@ -380,8 +394,22 @@ function M.view(f, holder, key, archive, sp)
   return st
 end
 
-function M.slotEgg(bag, ui, b)
+-- eggui1: the egg model's picture at (x, y), sz wide (the PC box, its preview); false = no model
+function M.eggPicture(f, holder, ui, x, y, w, h, a, m)
+  do local ok, r = pcall(function() return require("src.colosseum.plus.egg.EggLook").picture(f, m, ui, x, y, w, h, a) end); if ok and r then return true end end -- eg1: the shell painted after its type
+  local st = M.view(f, holder, "eggpic", M.EGG_ARCHIVE, nil)
+  if not (st.model and st.cam) then return false end
+  local s = math.min(2, ui.s or 1)
+  local cv = require("src.colosseum.field.FieldSummary17").render(st, math.floor(w * s), math.floor(h * s))
+  love.graphics.setColor(1, 1, 1, a or 1)
+  love.graphics.draw(cv, x, y, 0, w / cv:getWidth(), h / cv:getHeight())
+  love.graphics.setColor(1, 1, 1, 1)
+  return true
+end
+
+function M.slotEgg(bag, ui, b, m)
   local f = bag.f
+  do local big = b.h >= 80; local z = big and 46 or 48; local ok, r = pcall(function() return require("src.colosseum.plus.egg.EggLook").picture(f, m, ui, b.x + (big and 4 or 6), b.y + (big and 3 or (b.h - z) / 2), z, z) end); if ok and r then return end end -- eg1
   bag._dcViews = bag._dcViews or {}
   local st = M.view(f, bag._dcViews, "slot", M.EGG_ARCHIVE, nil)
   if not (st.model and st.cam) then return end
@@ -419,7 +447,17 @@ function M.drawEggSummary(bag, L, m)
   ui:text(K.F_MENU, "EGG", 60, 55, { color = { 1, 0.86, 0.35, 1 }, shadow = { 0, 0, 0, 0.6 } })
   K.window(ui, 40, 104, 250, 230)
   bag._dcViews = bag._dcViews or {}
-  local st = M.view(f, bag._dcViews, "sum", M.EGG_ARCHIVE, nil)
+  local mine
+  do -- eg1: the painted egg, turning a little; near its time it stirs
+    local s, t, E = math.min(2, ui.s or 1), love.timer.getTime(), require("src.colosseum.plus.egg.EggLook")
+    local u, c = t % 3.2, tonumber(m.eggCycles) or R.DEFAULT_CYCLES
+    local stir = c <= 10 and u < 0.7 and (c <= 5 and 0.16 or 0.07) * math.sin(u / 0.7 * math.pi * 4) * (1 - u / 0.7) or 0
+    bag._egLive = bag._egLive or {}; bag._egO = bag._egO or { zoom = 0.92, life = true }
+    bag._egO.yaw, bag._egO.roll = math.sin(t * 0.7) * 0.45, stir
+    local ok, cv = pcall(E.live, f, bag._egLive, E.of(f, m), math.floor(220 * s), math.floor(200 * s), bag._egO)
+    if ok and cv then mine = true; g.setColor(1, 1, 1, 1); g.draw(cv, 55, 118, 0, 220 / cv:getWidth(), 200 / cv:getHeight()) end
+  end
+  local st = mine and {} or M.view(f, bag._dcViews, "sum", M.EGG_ARCHIVE, nil)
   if st.model and st.cam then
     local S = require("src.colosseum.field.FieldSummary17")
     local s = math.min(2, ui.s or 1)
@@ -436,8 +474,15 @@ function M.drawEggSummary(bag, L, m)
   for _, l in ipairs(lines) do
     for seg in tostring(l):gmatch("[^\n]+") do ui:text(K.F_MENU, seg, 318, y, { color = { 1, 1, 1, 1 }, shadow = { 0, 0, 0, 0.6 }, w = 270 }); y = y + 26 end
   end
-  local info = M.text("egg_from", { place = "AGATE DAY-CARE" })
-  ui:text(K.F_SMALL, info[1] or "", 318, 300, { color = { 0.8, 0.85, 0.9, 1 }, shadow = { 0, 0, 0, 0.6 } })
+  if bag:party()[1] == m then for _, l in ipairs(M.text("egg_warm")) do ui:text(K.F_MENU, l, 318, y + 8, { color = { 1, 0.80, 0.45, 1 }, shadow = { 0, 0, 0, 0.6 }, w = 270 }); y = y + 26 end end -- eg1: carried first
+  if not m.eggGift then -- eggui1: a gift egg is not from the Day-Care
+    local info = M.text("egg_from", { place = "AGATE DAY-CARE" })
+    local tw = ui:textWidth(K.F_SMALL, info[1] or "")
+    local sc = tw > 268 and 268 / tw or 1 -- eggui1: it ran out of the window
+    g.push(); g.translate(318, 300); g.scale(sc, 1)
+    ui:text(K.F_SMALL, info[1] or "", 0, 0, { color = { 0.8, 0.85, 0.9, 1 }, shadow = { 0, 0, 0, 0.6 } })
+    g.pop()
+  end
   ui:finish()
 end
 
@@ -447,6 +492,7 @@ function M.startHatch(f, egg)
   if busy(f) and not M.scene then M.pending = egg; return end
   M.pending = nil
   M.scene = { f = f, egg = egg, phase = "oh", t = 0, views = {}, lines = M.text("hatch_oh") }
+  pcall(function() M.scene.shell = require("src.colosseum.plus.egg.EggLook").of(f, egg) end) -- eg1 (kept: the record is no egg any more half way)
   M.stats.hatchStarts = (M.stats.hatchStarts or 0) + 1
   if f then M.lockSaved = f.autoMove; f.autoMove = { 0, 0, 0, false } end
 end
@@ -498,6 +544,9 @@ function M.drawScene()
   g.setColor(0.03, 0.05, 0.08, 0.86)
   g.rectangle("fill", 0, 0, W, H)
   local hatched = sc.phase == "reveal" or sc.phase == "done"
+  local okE, drawn = pcall(function() return sc.shell and require("src.colosseum.plus.egg.EggHatch").back(f, sc, W, H, M.T) end) -- eg1: the painted egg, its cracks, light and pieces
+  if not okE then M.lastError = tostring(drawn); drawn = nil end
+  if hatched or not drawn then
   local archive = hatched and M.archiveOf(f, sc.egg.species, sc.egg.pid) or M.EGG_ARCHIVE
   local st = M.view(f, sc.views, hatched and "mon" or "egg", archive, hatched and sc.egg.species or nil)
   if st.model and st.cam then
@@ -516,8 +565,10 @@ function M.drawScene()
     local ok, cv = pcall(S.render, st, sz, sz)
     if ok and cv then g.setColor(1, 1, 1, 1); g.draw(cv, (W - sz) / 2, H * 0.40 - sz / 2) end
   end
+  end
+  if drawn then pcall(function() require("src.colosseum.plus.egg.EggHatch").front(f, sc, W, H, M.T) end) end -- eg1
   if sc.phase == "flash" or sc.phase == "reveal" then
-    local a = sc.phase == "flash" and sc.t / M.T.flashIn or 1 - sc.t / M.T.flashOut
+    local a = sc.phase == "flash" and (drawn and (sc.t / M.T.flashIn) ^ 2.2 or sc.t / M.T.flashIn) or 1 - sc.t / M.T.flashOut
     g.setColor(1, 1, 1, math.max(0, math.min(1, a)))
     g.rectangle("fill", 0, 0, W, H)
   end
@@ -704,6 +755,7 @@ function M.tick(session, f, dt)
   pcall(M.installScript, session)
   pcall(M.installUi)
   if not (f and f.player) then return end
+  do local ok, e = pcall(require("src.colosseum.plus.egg.EggCarry").tick, f, dt or 1 / 60); if not ok then M.carryError = tostring(e) end end -- eg1: the first of the party an egg: WES carries it
   if M.scene then M.updateScene(dt or 1 / 60); return end
   if M.pending and not busy(f) then M.startHatch(f, M.pending) end
   M.countSteps(f, dt)

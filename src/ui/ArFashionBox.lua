@@ -35,7 +35,7 @@ ArFashionBox.OUTFITS = {
   { name = "Alola", unlock = 0x4085, vars = { [0x4054] = 276, [0x4056] = 277, [0x4057] = 278, [0x4058] = 279,
                                                [0x4060] = 152, [0x4062] = 7, [0x408A] = 7 } },
 }
-ArFashionBox.LOCKED_TEXT = "{PLAYER}: I don't have that costume\nyet."
+ArFashionBox.LOCKED_TEXT = require("src.core.Strings").source("{PLAYER}: I don't have that costume\nyet.")
 ArFashionBox.VISIBLE = 4   -- the original shows four rows at a time
 
 --- Whether the player may put this outfit on.
@@ -99,7 +99,7 @@ function ArFashionBox.rows(index, unlocked)
   end
   return {
     { "g3_lock", true },
-    { "show_text", ArFashionBox.LOCKED_TEXT },
+    { "show_text", require("src.core.Strings")(ArFashionBox.LOCKED_TEXT) },
     { "g3_fade_screen", 1 },
     { "g3_fade_screen", 0 },
     { "g3_release" },

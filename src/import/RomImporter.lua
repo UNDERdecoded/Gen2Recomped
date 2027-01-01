@@ -6055,6 +6055,7 @@ end
 
 -- ------- gamepad virtual cursor (handheld / PortMaster) --------------------
 local PAD_DEAD = 0.28
+local PAD_SCROLL = 720 -- stickscroll1: right stick, px / s at full tilt (x the UI scale)
 local PAD_SPEED = 560   -- px/s at full stick deflection
 local PAD_DPAD_SPEED = 420
 
@@ -6124,33 +6125,19 @@ function RomImporter:_updatePadCursor(dt)
     self._padCursor.y = math.max(oy, math.min(oy + h, ny))
   end
 
-  -- Right stick scrolls the active list (save slots or mods), or the whole page
-  -- when it is the thing that overflows.
+  -- Right stick scrolls what the mouse wheel would (a pop-up, the settings, the
+  -- page, or the open tab's list).  SDL's stick is positive when pushed DOWN and a
+  -- wheel notch is positive UP, hence the minus.  -- stickscroll1: the sign was the
+  -- other way round, so pushing down at the top of a page did nothing (PS5 report).
   local ry = self._padAxis.righty or 0
   if math.abs(ry) > PAD_DEAD then
     self:_activatePadCursor()
-    local step = -ry * 480 * dt
-    local maxPage = self._pageMax or 0
-    if maxPage > 0 then
-      self.pageScroll = math.max(0, math.min(maxPage, (self.pageScroll or 0) + step))
-    elseif self.tab == "mods" then
-      local maxS = self._modMax or 0
-      if maxS > 0 then
-        local next = (self.modScroll or 0) + step
-        self.modScroll = math.max(0, math.min(maxS, next))
-      end
-    elseif self.tab == "find" then
-      local maxS = self._findMax or 0
-      if maxS > 0 then
-        local next = (self.findScroll or 0) + step
-        self.findScroll = math.max(0, math.min(maxS, next))
-      end
-    elseif GameVersion.VERSIONS[self.tab] then
-      local maxS = (self._slotMax and self._slotMax[self.tab]) or 0
-      if maxS > 0 then
-        local next = (self.slotScroll[self.tab] or 0) + step
-        self.slotScroll[self.tab] = math.max(0, math.min(maxS, next))
-      end
+    local s = self._s or 1
+    if self.settingsOpen or (self.sidebarMode and self.section == "settings") then
+      self.settingsScroll = math.max(0, math.min(self._settingsMax or 0,
+        (self.settingsScroll or 0) + ry * PAD_SCROLL * s * dt))
+    else
+      self:wheelmoved(0, -ry * PAD_SCROLL * dt / 48)
     end
   end
 end

@@ -173,7 +173,7 @@ function WorldMenu:startHosting(spec)
   local ok, err = pcall(W.hostWorld, self.game, spec)
   if not ok then
     self:go("root")
-    self.notice = "Couldn't open the world:\n" .. tostring(err)
+    self.notice = require("src.core.Strings")("Couldn't open the world:\n%s", tostring(err))
     return
   end
   self:go("opening")
@@ -199,7 +199,7 @@ function WorldMenu:showCode()
   local W = world()
   local code, warning = W.inviteCode()
   if not code then
-    self.notice = warning == "starting" and "Still opening the world..." or ("No code yet:\n" .. tostring(warning))
+    self.notice = warning == "starting" and "Still opening the world..." or require("src.core.Strings")("No code yet:\n%s", tostring(warning))
     return
   end
   local menu = self
@@ -251,7 +251,7 @@ function WorldMenu:guestAct(act)
   end
   if act == "guest_new" then
     local code = world().newGuestCode()
-    self.notice = code and ("New guest code: " .. code .. "\nThe old one no longer works.") or "No guest code needed."
+    self.notice = code and require("src.core.Strings")("New guest code: %s\nThe old one no longer works.", code) or "No guest code needed."
     return
   end
   require("src.ui.online.LongCodeEntry").open(self.game, {
@@ -351,7 +351,7 @@ function WorldMenu:activate(row)
     if self.hostPublic then
       local okH, Handshake = pcall(require, "src.link.Handshake")
       if okH and not (Handshake.officialAllowed or Handshake.onlineAllowed)(self.game) then -- onlmods1: only offline-only mods keep a world private
-        self.notice = "An offline-only mod is on.\nPick FRIENDS." -- onlmods1
+        self.notice = require("src.core.Strings")("An offline-only mod is on.\nPick FRIENDS.") -- onlmods1
         return
       end
     end
@@ -369,7 +369,7 @@ function WorldMenu:activate(row)
   elseif act == "multi" then
     local okO, err = pcall(require("src.online.MultiBattle").open, self.game,
                            { world = true, role = row.role }, { role = row.role })
-    if not okO then self.notice = "The multi room did\nnot open." end
+    if not okO then self.notice = require("src.core.Strings")("The multi room did\nnot open.") end
     if not okO then require("src.core.Logger").warn("world: multi: %s", tostring(err)) end
   elseif act == "kick" or act == "ban" then
     if self.target and c then c:kick(self.target.pid, act == "ban" and "banned by host" or "kicked by host", act == "ban") end
@@ -500,12 +500,12 @@ function WorldMenu:draw()
   if self.stage == "opening" or self.stage == "joining" then
     local text
     if self.stage == "opening" then
-      text = "Opening the world...\n" .. ((s and s.host and s.host.connector and s.host.connector.pending)
+      text = require("src.core.Strings")("Opening the world...\n") .. ((s and s.host and s.host.connector and s.host.connector.pending)
         and "Asking the router for a port." or "")
     else
-      text = "Joining...\n" .. tostring((c and c.job and c.job.progress) or "")
+      text = require("src.core.Strings")("Joining...\n") .. tostring((c and c.job and c.job.progress) or "")
     end
-    WorldUi.drawText(st, 4, 4, W - 8, text .. "\n(B: cancel)")
+    WorldUi.drawText(st, 4, 4, W - 8, text .. require("src.core.Strings")("\n(B: cancel)"))
     return
   end
   local title = TITLES[self.stage]

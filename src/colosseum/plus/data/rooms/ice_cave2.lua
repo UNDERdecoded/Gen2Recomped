@@ -85,7 +85,7 @@ return {
     { id = "c2_crates", piece = "outskirt.crate_weathered_a", x = 132, y = 0, z = -150, f = 20, scale = 0.5 }, -- polishC: half size (the 60 u crate read as a blank box)
   },
   finds = {
-    { id = "cave2_f1", x = -140, z = -140, item = 39, n = 1 },                 -- MAX ELIXIR by the west buttress (the disc's row 39)
+    { id = "ice_cave2_f1", x = -140, z = -140, item = 39, n = 1 },                 -- MAX ELIXIR by the west buttress (the disc's row 39)
     { id = "cave2_f2", x = 140, z = 60, item = 71, n = 1, hidden = true },     -- PP MAX in the east ice
   },
 }

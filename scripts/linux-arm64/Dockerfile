@@ -37,20 +37,20 @@ ENV DEBIAN_FRONTEND=noninteractive
 # workaround for a pinned EOL base: it waives only the freshness deadline,
 # and the GPG signature on every Release file is still verified.
 #
-# Bullseye also eventually moves off deb.debian.org onto archive.debian.org,
-# which keeps retired suites indefinitely. Rather than wait for that to break
-# the build a second time, the first `update` failure rewrites sources.list to
-# the archive and retries. bullseye-updates is dropped in that rewrite because
-# the archive does not carry it.
+# Bullseye retired in September 2026.  deb.debian.org still serves its package
+# lists, but the files they name are being deleted (98 of the 300 this image
+# needs answered 404 on 2026-12-30), so `update` succeeded and `install` died.
+# archive.debian.org keeps retired suites for good and has every one of them,
+# so the image installs from there and nowhere else.  bullseye-updates is not
+# needed: the final point release and the security suite carry everything.
 RUN set -eu; \
-    apt_opts='-o Acquire::Check-Valid-Until=false -o Acquire::Retries=3'; \
-    if ! apt-get $apt_opts update -qq; then \
-      sed -i -e 's|deb.debian.org/debian-security|archive.debian.org/debian-security|g' \
-             -e 's|security.debian.org/debian-security|archive.debian.org/debian-security|g' \
-             -e 's|deb.debian.org|archive.debian.org|g' \
-             -e '/bullseye-updates/d' /etc/apt/sources.list; \
-      apt-get $apt_opts update -qq; \
-    fi; \
+    apt_opts='-o Acquire::Check-Valid-Until=false -o Acquire::Retries=5'; \
+    rm -f /etc/apt/sources.list.d/*; \
+    printf '%s\n' \
+      'deb http://archive.debian.org/debian bullseye main' \
+      'deb http://archive.debian.org/debian-security bullseye-security main' \
+      > /etc/apt/sources.list; \
+    apt-get $apt_opts update -qq; \
     apt-get $apt_opts install -y --no-install-recommends \
       build-essential pkg-config autoconf automake libtool cmake \
       ca-certificates curl file xz-utils bzip2 zip unzip squashfs-tools \

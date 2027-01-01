@@ -50,9 +50,9 @@ T.ROOM_FIRST = { { "plus:wreck_", { "E5", "needs SURF" } }, { "plus:hollowmere",
 -- the hunts' rooms (plus:lqNN_...): their chapter
 T.HUNT = { lq01 = "I5", lq02 = "I6", lq03 = "I7", lq04 = "E4", lq05 = "E5", lq09 = "E6", lq10 = "E7", lq11 = "E7", lq12 = "E7", lq13 = "E8", lq14 = "E8", lq15 = "E9" }
 -- once-only meetings (a scripted scene with a flag; never a place to go back to)
-T.ONCE = { ["i4.natu"] = true, ["i5.phanpy"] = true, ["p2.trail"] = true, ["dex_salv.hollow_guard"] = true, ["dex_salv.roost_flock"] = true, ["dex_salv.roost_leader"] = true }
+T.ONCE = { ["roadkit.r5_guest"] = true, --[[ roadkit1 ]] ["i4.natu"] = true, ["i5.phanpy"] = true, ["p2.trail"] = true, ["dex_salv.hollow_guard"] = true, ["dex_salv.roost_flock"] = true, ["dex_salv.roost_leader"] = true }
 T.HOW = { ["hm.rock_bits"] = "smash" }
-T.ROOM_OF = { ["dex_salv.hollow_guard"] = "plus:salv_hollow", ["dex_salv.roost_flock"] = "plus:salv_roost", ["dex_salv.roost_leader"] = "plus:salv_roost" }
+T.ROOM_OF = { ["roadkit.r5_guest"] = "plus:rk_r5_ridge", --[[ roadkit1 ]] ["dex_salv.hollow_guard"] = "plus:salv_hollow", ["dex_salv.roost_flock"] = "plus:salv_roost", ["dex_salv.roost_leader"] = "plus:salv_roost" }
 -- the side roads that hang off another road (their own row on the map is only their base town): where they branch off
 T.PARENT = { ["plus:road_r7"] = "plus:road_r4", ["plus:road_r16"] = "plus:road_r4", ["plus:road_r13"] = "plus:road_r3", ["plus:road_r14"] = "plus:road_r1",
   ["plus:road_r15"] = "plus:road_r1", ["plus:road_r10"] = "plus:road_r5", ["plus:road_r12"] = "plus:road_r5", ["plus:road_r11"] = "plus:road_r6",

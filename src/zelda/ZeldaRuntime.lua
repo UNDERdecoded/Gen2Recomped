@@ -565,6 +565,11 @@ function Host:_menuRows()
     end
   end
   pcall(function() require("src.achievements.ZeldaHost").rows(rows) end) -- ach4: ACHIEVEMENTS + ACHIEVEMENT LIST
+  do -- optreset1
+    self._optReset = self._optReset or {}
+    local s = require("src.core.OptionReset").state(self._optReset)
+    rows[#rows + 1] = { id = "resetDefaults", label = "RESET TO DEFAULTS", value = s == "ask" and "SURE? A" or s == "done" and "DONE" or nil }
+  end
   rows[#rows + 1] = { id = "quit", label = "QUIT TO LAUNCHER" }
   return rows
 end
@@ -611,6 +616,14 @@ function Host:_menuActivate(row)
   if row.id == "resume" then self:closeMenu()
   elseif row.id == "save" then self:closeMenu(); self:requestSave()
   elseif row.id == "link" then self:openLink()
+  elseif row.id == "resetDefaults" then -- optreset1: asked twice
+    local OR = require("src.core.OptionReset")
+    if OR.confirm(self._optReset) then
+      OR.zelda(self, saveOptions)
+      self.gameOpts.options.musicVol = self:volume("music")
+      self.gameOpts.options.sfxVol = self:volume("sfx")
+      self:_call("optionsChanged", self.gameOpts.options)
+    end
   elseif row.id == "leave" then self:detachSession("You left the room."); self:closeMenu()
   elseif row.id == "quit" then self.menu = nil; self:quit()
   else self:_menuStep(row, 1) end

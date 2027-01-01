@@ -109,7 +109,7 @@ return {
     { id = "c1_lamp", piece = "lights.barrel_lantern", x = 40, y = 0, z = -150, f = 0 },
   },
   finds = {
-    { id = "cave1_f1", x = 126, z = -130, item = 2, n = 3 },                    -- ULTRA BALL x3 on the landing
+    { id = "ice_cave1_f1", x = 126, z = -130, item = 2, n = 3 },                    -- ULTRA BALL x3 on the landing
     { id = "cave1_f2", x = -96, z = 176, item = 212, n = 1, hidden = true },  -- NEVERMELTICE at the foot of the porch's drift (polishC: was inside the drift's rock, -126,176 - unreachable)
   },
 }

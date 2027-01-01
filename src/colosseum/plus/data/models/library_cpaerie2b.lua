@@ -6,7 +6,7 @@
 return {
   kind = "models",
   list = {
-    { id = "lib_aerie2b_station_cpa2b", file = "models/lib_aerie2b_station_cpa2b.glb", title = "LIB-CPAERIE2B: RIMEWATCH STATION's shell (armoured block, west wing, east annexe, observatory dome, lit entrance portal, drifts)" },
+    { id = "lib_aerie2b_station_cpa2b", file = "models/lib_aerie2b_station_ms3.glb", title = "LIB-CPAERIE2B: RIMEWATCH STATION's shell (armoured block, west wing, east annexe, observatory dome, lit entrance portal, drifts)" },
     { id = "lib_aerie2b_stationdet_cpa2b", file = "models/lib_aerie2b_stationdet_cpa2b.glb", title = "LIB-CPAERIE2B: RIMEWATCH STATION's dressing (tether mast, uplink dish, power line to the ship, floodlights, vents, pipes, icicles)" },
     { id = "lib_aerie2b_tank_cpa2b", file = "models/lib_aerie2b_tank_cpa2b_cpm6.glb", title = "LIB-CPAERIE2B: a containment tank (lit cyan column, ribbed glass tube, frosted base)" }, -- cpmodel6
     { id = "lib_aerie2b_server_cpa2b", file = "models/lib_aerie2b_server_cpa2b_cpm6.glb", title = "LIB-CPAERIE2B: a server cabinet pair (status lights, cable tray)" }, -- cpmodel6

@@ -212,6 +212,18 @@ end
 local vlists = { {}, {}, {} } -- gfxperf3
 local function vlist(i) local l = vlists[i]; for n = #l, 1, -1 do l[n] = nil end; return l end -- gfxperf3
 local flagP = {} -- gfxperf3: the flag grid rows, reused
+-- im1: the light a leaded sun window lays on the floor: { x, z = the window's foot on the wall, glass = { nx, nz } = into the room }: a
+-- slanted pane of sea green in lozenges, a red border, the gold sun at its far end
+local GL = { { 0.85, 0.08, 0.04 }, { 0.05, 0.62, 0.70 }, { 0.02, 0.36, 0.52 }, { 1.00, 0.50, 0.06 } }
+function M.glassLight(q, V, x, y, z, n, a)
+  local nx, nz = n[1], n[2]; local tx, tz = -nz, nx
+  local function P(u, d, c, k) local s = u + d * 0.28; return V(x + nx * d + tx * s, y, z + nz * d + tz * s, 0.5, 0.5, c[1], c[2], c[3], k) end
+  local function pane(u0, u1, d0, d1, c, k, k2) q(P(u0, d0, c, k), P(u1, d0, c, k), P(u1, d1, c, k2 or k), P(u0, d1, c, k2 or k)) end
+  pane(-8, 8, 8, 50, GL[1], a * 0.55)
+  for i = 0, 5 do for j = 0, 2 do pane(-6 + j * 4, -2 + j * 4, 10 + i * 6.4, 16.4 + i * 6.4, GL[(i + j) % 2 == 0 and 2 or 3], a) end end
+  local s = 39 * 0.28; local cx, cz = x + nx * 39 + tx * s, z + nz * 39 + tz * s; local c = GL[4]
+  q(V(cx - 11, y, cz - 11, 0, 0, c[1], c[2], c[3], a * 1.5), V(cx + 11, y, cz - 11, 1, 0, c[1], c[2], c[3], a * 1.5), V(cx + 11, y, cz + 11, 1, 1, c[1], c[2], c[3], a * 1.5), V(cx - 11, y, cz + 11, 0, 1, c[1], c[2], c[3], a * 1.5))
+end
 M._vpoolSize = function() return #vpool end -- gfxperf3 (tests)
 
 function M.draw(lk, look, U, tex, view, amb, sun)
@@ -240,7 +252,9 @@ function M.draw(lk, look, U, tex, view, amb, sun)
       local a = (pl.a or 0.35) * (0.94 + 0.06 * sin(t * 2.3 + x))
       local y = U.gy(x, z) + 0.3
       local cr, cg, cb = c[1], c[2], c[3]
+      if pl.glass then M.glassLight(q, V, x, y, z, pl.glass, a) else -- im1: coloured light through a leaded window
       q(V(x - r, y, z - r, 0, 0, cr, cg, cb, a), V(x + r, y, z - r, 1, 0, cr, cg, cb, a), V(x + r, y, z + r, 1, 1, cr, cg, cb, a), V(x - r, y, z + r, 0, 1, cr, cg, cb, a)) -- gfxperf3: pooled vertices
+      end
     end
   end
   if #v > 0 then

@@ -2328,7 +2328,7 @@ local function disguiseAsGhost(self)
     self.enemy.name = "Ghost"
     self.enemy.sprite = row and row.image and getImage(row.image, nil, true) or self.ghostReal.sprite
     self.introText = "The Ghost appeared!"
-    self.introText2 = "Darn!\nThe Ghost can't be ID'd!"
+    self.introText2 = require("src.core.Strings")("Darn!\nThe Ghost can't be ID'd!")
   end
 end
 
@@ -12138,7 +12138,7 @@ function BattleState:gen2BallColors()
   return GEN2_BALL_PAL
 end
 
-local ballQuads
+local ballSheets = {} -- by file: another game's BATTLE UI has balls of its own -- battleui1
 function BattleState:drawBallRow(party, x, y, dx)
   -- self.deferBalls is set (Gen 2 only) while the colorized classic pipeline
   -- is filling the grey BG canvas: an OBJ sprite belongs OVER the zone pass,
@@ -12148,8 +12148,10 @@ function BattleState:drawBallRow(party, x, y, dx)
     self.deferBalls[#self.deferBalls + 1] = { party, x, y, dx }
     return
   end
+  local ballPath = Assets.resolve("assets/generated/battle/balls.png")
+  local ballQuads = ballSheets[ballPath]
   if ballQuads == nil then
-    local ok, img = pcall(love.graphics.newImage, "assets/generated/battle/balls.png")
+    local ok, img = pcall(love.graphics.newImage, ballPath)
     if ok then
       ballQuads = { img = img }
       for i = 0, 3 do
@@ -12158,6 +12160,7 @@ function BattleState:drawBallRow(party, x, y, dx)
     else
       ballQuads = false
     end
+    ballSheets[ballPath] = ballQuads
   end
   if not ballQuads then return end
   -- the sheet is DMG shades; the shade-remap shader paints the OBJ palette on
@@ -12242,11 +12245,12 @@ end
 -- enemy, facing-UP for the player, a 16x16 sprite at pic tiles
 -- (2..3,4..5) / (3..4,4..5) of the 7x7 frame: screen (112,32) enemy,
 -- (32,72) player.
-local substDoll
+local substDolls = {} -- by file, as the balls above
 function BattleState:drawSubstituteDoll(battler)
+  local dollPath = Assets.resolve("assets/generated/sprites/monster.png")
+  local substDoll = substDolls[dollPath]
   if substDoll == nil then
-    local ok, img = pcall(love.graphics.newImage,
-                          "assets/generated/sprites/monster.png")
+    local ok, img = pcall(love.graphics.newImage, dollPath)
     if ok then
       local w, h = img:getDimensions()
       substDoll = { img = img,
@@ -12255,6 +12259,7 @@ function BattleState:drawSubstituteDoll(battler)
     else
       substDoll = false
     end
+    substDolls[dollPath] = substDoll
   end
   if not substDoll then return end
   -- in colorized mode the doll (drawn from BG tiles on the GB) takes

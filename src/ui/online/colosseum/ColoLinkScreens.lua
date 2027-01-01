@@ -130,7 +130,7 @@ function S.host(withWorld)
   local function direct(mode, format)
     return function(c)
       local ok, why = c:hostDirect(mode, format)
-      if ok then c:pop(self) else c:say("Couldn't open the link:\n" .. tostring(why)) end
+      if ok then c:pop(self) else c:say(require("src.core.Strings")("Couldn't open the link:\n%s", tostring(why))) end
     end
   end
   rows[#rows + 1] = { label = "TRADE", value = "a code", act = direct("trade") }
@@ -570,7 +570,7 @@ function S.battle(link, textCtx)
     local q = self.queue[1]
     local text
     if q and q.t == "line" then text = q.text
-    elseif self.ended or (link.phase == "over" and #self.queue == 0) then text = resultText(link) .. "\nA: OK"
+    elseif self.ended or (link.phase == "over" and #self.queue == 0) then text = resultText(link) .. require("src.core.Strings")("\nA: OK")
     elseif link.phase == "hello" then text = ("Waiting for %s..."):format(tostring(link.peerName))
     elseif link.myActs then text = ("Waiting for %s to choose..."):format(tostring(link.peerName))
     elseif self.cmd then text = ("What will %s do?"):format(tostring(self.cmd.mon and self.cmd.mon.name)) end

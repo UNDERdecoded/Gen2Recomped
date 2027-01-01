@@ -347,7 +347,7 @@ function R.waterAt(W, lx, lz)
   local best, bc, bl, bd, bs, bux, buz
   for _, rv in ipairs(W.rivers) do
     local d, s, ux, uz = R.nearest(rv, lx, lz)
-    if d and (not bd or d < bd) then
+    if d and (not bd or ((rv.def.arm or best.def.arm) and d - rv.hw < bd - best.hw) or (not rv.def.arm and not best.def.arm and d < bd)) then -- roadkit1: a side arm and its river: the one whose water he is in
       bd, bs, bux, buz, best = d, s, ux, uz, rv
     end
   end
@@ -586,7 +586,7 @@ function R.poolVerts(seg, W, tile)
   local white = { 255, 255, 255, 255 }
   for _, p in ipairs(W.pools) do
     if p.level and not p.def.srcOf then -- falls1: a fall's source pool is drawn by road/RoadFalls (one mesh with its neck)
-      local n = p.lobes and math.max(72, math.floor(p.r / 9)) or 40 -- road7: a lake's wavy shore
+      local n = math.max(72, math.floor(p.r / 9)) -- road7: a lake's wavy shore (water2: round pools too: 40 corners showed)
       local r = p.r + 2
       local cx, cz = fr:toWorld(p.x, p.z)
       local y = p.level + 0.4
@@ -612,6 +612,47 @@ end
 R.WOOD = { 138, 106, 76 }
 R.WOOD_DARK = { 94, 70, 50 }
 R.STONE = { 190, 168, 136 }
+-- roadkit1 (user 2026-12-31: "Make sure placed bridges and new bridges don't float"): WHAT HOLDS A BRIDGE UP. The posts stood at two places only and
+-- went down to one depth; the rail posts over the slopes ended in the air. Now every span has a pair of posts, each down to the DRAWN ground (the
+-- 32 u world grid) or the river bed under it and R.SINK into it; a stone footing round its foot; a beam only between two posts that are there.
+R.SINK, R.POST_EVERY, R.POST_MIN = 5, 42, 5
+function R.drawnGround(seg, lx, lz)
+  local wx, wz = seg.frame:toWorld(lx, lz)
+  local i, j = floor(wx / 32), floor(wz / 32)
+  local u, v = wx / 32 - i, wz / 32 - j
+  local function n(a, b) return seg.height(a * 32, b * 32) end
+  return (n(i, j) * (1 - u) + n(i + 1, j) * u) * (1 - v) + (n(i, j + 1) * (1 - u) + n(i + 1, j + 1) * u) * v
+end
+-- -> { { bridge = i | foot = i, row, side, x, z (road units), top, ground, bottom, r } }: pure, tests read it
+function R.bridgePosts(seg, W)
+  local out = {}
+  local half = (seg.roadHalf or 56) + 6
+  local function add(t, x, z, top, rad)
+    -- the lowest ground under its foot (it stands on a slope)
+    local g = math.huge
+    for _, q in ipairs({ { 0, 0 }, { rad, 0 }, { -rad, 0 }, { 0, rad }, { 0, -rad } }) do g = min(g, R.drawnGround(seg, x + q[1], z + q[2])) end
+    if top - g < R.POST_MIN then return end -- (the deck lies on the ground here)
+    t.x, t.z, t.top, t.ground, t.bottom, t.r = x, z, top, g, g - R.SINK, rad
+    out[#out + 1] = t
+  end
+  for ci, c in ipairs(W.crossings) do
+    local dk = c.deck
+    if dk then
+      local n = max(3, math.ceil((dk.z1 - dk.z0) / R.POST_EVERY))
+      for i = 0, n do
+        local zz = dk.z0 + 8 + i * (dk.z1 - dk.z0 - 16) / n
+        for _, side in ipairs({ -1, 1 }) do add({ bridge = ci, row = i, side = side }, seg.roadX(zz) + side * (half - 6), zz, dk.y - 7, 4.4) end
+      end
+    end
+  end
+  for wi, w in ipairs(W.walks or {}) do
+    for i = -2, 2 do
+      local al = i / 2 * (w.len - 7)
+      for _, side in ipairs({ -1, 1 }) do local ac = side * w.half * 0.62; add({ foot = wi, row = i, side = side }, w.x + w.ax * al + w.fx * ac, w.z + w.az * al + w.fz * ac, w.y - 2.4, 1.9) end
+    end
+  end
+  return out
+end
 function R.bridgeVerts(seg, W)
   local G = require("src.colosseum.plus.road.RoadGate")
   local fr = seg.frame
@@ -643,19 +684,34 @@ function R.bridgeVerts(seg, W)
           G.box(B, fr, seg.roadX(zz) + side * (half + 1.5), zz, dk.y - 2, dk.y + 12, 1.8, 1.8, R.WOOD_DARK, yaw)
         end
       end
-      -- stone piers in the channel (two rows of two columns) down to the bed; the water flows between them
-      for _, k in ipairs({ -0.35, 0.35 }) do
-        local zz = c.z + k * (c.river.hw / c.sinA)
-        for _, side in ipairs({ -1, 1 }) do
-          G.box(B, fr, seg.roadX(zz) + side * (half - 10), zz, c.level - c.river.depth - 4, dk.y - 7, 5, 5, R.STONE, yaw)
-        end
-        G.box(B, fr, seg.roadX(zz), zz, dk.y - 9, dk.y - 7, half - 4, 4, R.WOOD_DARK, yaw) -- a cross beam on the piers
-      end
       -- stone abutments at both ends
       for _, zz in ipairs({ z0 + 6, z1 - 6 }) do
-        G.box(B, fr, seg.roadX(zz), zz, c.level - 6, dk.y - 2.4, half + 4, 7, R.STONE, yaw)
+        local low = c.level - 6
+        for q = -4, 4 do for _, e in ipairs({ -7, 7 }) do low = min(low, R.drawnGround(seg, seg.roadX(zz) + q * (half + 4) / 4, zz + e) - 4) end end -- roadkit1: down to the ground all along
+        G.box(B, fr, seg.roadX(zz), zz, low, dk.y - 2.4, half + 4, 7, R.STONE, yaw)
       end
     end
+  end
+  -- the posts, their footings, the beams between pairs
+  local pair = {}
+  for _, p in ipairs(R.bridgePosts(seg, W)) do
+    local c = p.bridge and W.crossings[p.bridge]
+    local w = p.foot and W.walks[p.foot]
+    local yaw = c and math.atan2(seg.roadX(c.z + 20) - seg.roadX(c.z - 20), 40) or math.atan2(w.fx, w.fz)
+    G.box(B, fr, p.x, p.z, p.bottom, p.top, p.r, p.r, c and R.WOOD_DARK or R.WOOD_DARK, yaw)
+    local f = p.r * 1.75
+    G.box(B, fr, p.x, p.z, p.bottom, p.ground + (c and 3.2 or 1.4), f, f, R.STONE, yaw + 0.35)
+    if c then G.box(B, fr, p.x, p.z, p.bottom, p.ground + 6.2, p.r * 1.3, p.r * 1.3, R.STONE, yaw) end
+    local k = (p.bridge and "b" or "f") .. (p.bridge or p.foot) .. ":" .. p.row
+    local o = pair[k]
+    if o then
+      local len = sqrt((p.x - o.x) ^ 2 + (p.z - o.z) ^ 2) / 2
+      local mx, mz = (p.x + o.x) / 2, (p.z + o.z) / 2
+      local by = math.atan2(p.x - o.x, p.z - o.z)
+      G.box(B, fr, mx, mz, p.top - (c and 4 or 1.6), p.top, c and 3.4 or 1.2, len + (c and 6 or 2), R.WOOD_DARK, by)
+      local low = max(p.ground, o.ground)
+      if c and p.top - low > 26 then G.box(B, fr, mx, mz, low + (p.top - low) * 0.45, low + (p.top - low) * 0.45 + 3.4, 2, len, R.WOOD, by) end
+    else pair[k] = p end
   end
   return B.v
 end
@@ -679,7 +735,8 @@ function R.meshes(f, seg)
   out.waters = out.waters or {}
   for _, pt in ipairs({ { main, "river" }, { rapid, "rapids" }, { pools, "pool" } }) do
     if #pt[1] > 0 then
-      local cm, why = DW.build(f, { { verts = pt[1], water = pt[2] } })
+      local cm, why = require("src.colosseum.plus.water.PoolWater1").build(f, pt[1], pt[2], DW.SPECS[pt[2]].tile, seg) -- water2: the sea's water, running (nil: the disc's)
+      if not cm then cm, why = DW.build(f, { { verts = pt[1], water = pt[2] } }) end
       if cm then out.waters[#out.waters + 1] = cm; out.water = out.water or cm else out.waterWhy = why end
     end
   end

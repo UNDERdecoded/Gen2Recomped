@@ -97,6 +97,7 @@ function M.update(st, session, f, dt)
   -- ROAD round 1: surfing rolls the water's own table (hm/HmSurf), never the land's
   local HS = package.loaded["src.colosseum.plus.hm.HmSurf"]
   if HS and HS.state then st.lastFoot = nil; M.stats.skippedSurf = (M.stats.skippedSurf or 0) + 1; return end
+  do local GL = package.loaded["src.colosseum.plus.glide.Glide1"]; if GL and GL.gliding() then st.lastFoot = nil; return end end -- glide1: nothing jumps out of the grass at a man in the air
   st.lastFoot = { x = p.x, z = p.z }
   if not last then return end
   local d = math.sqrt((p.x - last.x) ^ 2 + (p.z - last.z) ^ 2)

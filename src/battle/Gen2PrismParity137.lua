@@ -82,7 +82,7 @@ function M.guardTurn(battle, user)
   if line then
     line = line:gsub("{USER}", name):gsub("{TARGET}", name)
   else
-    line = name .. "'s\nguarding itself!"
+    line = require("src.core.Strings")("%s's\nguarding itself!", name)
   end
   battle:sayNext(line)
   return true

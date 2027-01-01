@@ -402,6 +402,7 @@ function Renderer:beginFrame(transparent)
   self.uprightActive = false
   self.uiOverride = nil
   self.worldOverride = nil
+  self.sceneBack = nil
   -- warp-fade overlay from Transition (issue #121); cleared each frame so
   -- a popped transition cannot leave a sticky black veil
   self.worldFadeAlpha = nil
@@ -1381,6 +1382,20 @@ function Renderer:endFrame(zones, worldZones)
     love.graphics.setColor(matte[1], matte[1], matte[1], matte[2])
     love.graphics.rectangle("fill", 0, 0, ww, wh)
     love.graphics.pop()
+  end
+
+  -- A STATE'S OWN WINDOW-SIZED PICTURE (BATTLE UI = COLOSSEUM / XD: the whole
+  -- battle, scene and windows, src/battle/BattleStyle3D.lua). It fills the
+  -- window under the UI canvas, in its own colours: no zone shader and no
+  -- letterbox, whatever size the box or menu over it asked for.  -- battleui1
+  local back = self.sceneBack
+  if back then
+    love.graphics.setScissor(0, 0, ww, wh)
+    love.graphics.setColor(1, 1, 1, 1)
+    love.graphics.setBlendMode("none")
+    love.graphics.draw(back, 0, 0, 0, ww / back:getWidth(), wh / back:getHeight())
+    love.graphics.setBlendMode("alpha")
+    love.graphics.setScissor()
   end
 
   -- UI: anchored regions against their screen edges, the rest in the classic

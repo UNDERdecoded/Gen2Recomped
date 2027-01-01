@@ -5,8 +5,8 @@ return {
   kind = "models",
   list = {
     { id = "lib_rail_bank_pg13", file = "models/lib_rail_bank_pg13.glb", title = "LIB-PG13: Freight line on its embankment (128 u)" },
-    { id = "lib_rail_trestle_pg13", file = "models/lib_rail_trestle_pg13.glb", title = "LIB-PG13: Timber trestle span (96 u, deck 30 u up)" },
-    { id = "lib_tunnel_portal_pg13", file = "models/lib_tunnel_portal_pg13.glb", title = "LIB-PG13: Tunnel portal (cut-stone arch, dark bore)" },
-    { id = "lib_signal_box_pg13", file = "models/lib_signal_box_pg13.glb", title = "LIB-PG13: Signal box (brick base, timber cabin, outside stair)" },
+    { id = "lib_rail_trestle_pg13", file = "models/lib_rail_trestle_ms4.glb", title = "LIB-PG13: Timber trestle span (96 u, deck 30 u up)" },
+    { id = "lib_tunnel_portal_pg13", file = "models/lib_tunnel_portal_ms4.glb", title = "LIB-PG13: Tunnel portal (cut-stone arch, dark bore)" },
+    { id = "lib_signal_box_pg13", file = "models/lib_signal_box_mo1.glb", title = "LIB-PG13: Signal box (brick base, timber cabin, outside stair)" },
   },
 }

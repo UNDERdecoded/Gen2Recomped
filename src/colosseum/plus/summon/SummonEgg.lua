@@ -50,7 +50,7 @@ function M.build(sid, t, rnd, base)
   end
   local ability
   if type(base.abilities) == "table" then ability = (pid % 2 == 1 and base.abilities[2] and base.abilities[2] ~= 0) and base.abilities[2] or base.abilities[1] end
-  local cycles = base.cycles or M.DEFAULT_CYCLES
+  local cycles = base.cycles or require("src.colosseum.plus.egg.EggData").cycles(sp) -- eg1
   local odds = floor(T.shiny / (s.egg.shinyX or 1))
   local m = {
     egg = true, name = "EGG", species = sp, level = M.HATCH_LEVEL, pid = pid, nature = pid % 25, ivs = ivs,

@@ -66,7 +66,7 @@ local props = {
   { id = "rm_sled", piece = "crowns.sled", x = 92, y = 0, z = -250, f = 70 },
   { id = "rm_flood", piece = "crowns.floodrig", x = -102, y = 0, z = -280, f = 40 },
   { id = "rm_crate1", piece = "crowns.crate", x = 70, y = 0, z = -300, f = 10 },
-  { id = "rm_crate2", piece = "crowns.crate", x = -140, y = 0, z = -270, f = 60 },
+  { id = "rm_crate2", piece = "crowns.field_case", x = -140, y = 0, z = -270, f = 60 },
 }
 return {
   kind = "room",

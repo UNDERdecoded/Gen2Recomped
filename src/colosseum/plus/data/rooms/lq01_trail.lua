@@ -244,6 +244,6 @@ return {
     { id = "tr_crates", piece = "cipher_lab.metal_crates", x = -100, y = 0, z = -240, f = 10 },
   },
   finds = {
-    { id = "trail_f1", x = -132, z = 188, item = 24, n = 1, hidden = true },   -- REVIVE (the disc item row 24), hidden by the pines -- polishD
+    { id = "lq01_trail_f1", x = -132, z = 188, item = 24, n = 1, hidden = true },   -- REVIVE (the disc item row 24), hidden by the pines -- polishD
   },
 }

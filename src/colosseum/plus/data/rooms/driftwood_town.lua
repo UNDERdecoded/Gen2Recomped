@@ -1,5 +1,44 @@
 -- COLOSSEUM+ OPEN ROAD, ROAD round 2 (COLOSSEUM_PLUS.md 15.15): DRIFTWOOD ISLE (ROAD round 2): the island town reachable ONLY by SURF over the Saltwind Sea; new assembled layout, kit buildings (south-open interiors).
 -- A NEW layout assembled from the asset library / disc textures BY REFERENCE (ORRE LOOK); original data only.
+-- islesground: THE GROUND, painted (ground/ShorePaint): sun-bleached sand, grey boards from the square to the quay and the south way, crushed
+-- shell to the doors, worn ways to the sheds, nets, the tide's weed line. Drawing only.
+local PAINT = {
+  kind = "shore", seed = 3, wood = true, rim = true,
+  look = { sand = { 0.90, 0.82, 0.66 }, sand2 = { 0.81, 0.72, 0.56 }, worn = { 0.70, 0.60, 0.45 }, wood = { 0.63, 0.61, 0.57 }, grass = { 0.50, 0.54, 0.30 }, grass2 = { 0.72, 0.69, 0.42 } },
+  mood = { 0.9, 1, 1.1 },
+  decks = { { -70, 2, 70, 70 } },
+  walks = {
+    { w = 22, gone = 0.04, pts = { { 0, 71 }, { -3, 100 }, { 4, 135 }, { 5, 165 }, { -4, 200 }, { -1, 244 } } },              -- the south way
+    { w = 17, gone = 0.05, pts = { { -136, -91 }, { -100, -95 }, { -60, -97 }, { -20, -95 }, { 22, -91 }, { 48, -88 } } },     -- the quay
+  },
+  ways = {
+    { kind = "shell", w = 19, pts = { { -28, 4 }, { -34, -24 }, { -50, -56 }, { -58, -90 } } },                  -- the square to the pier
+    { kind = "shell", w = 15, pts = { { -68, 40 }, { -92, 40 }, { -112, 28 }, { -126, 10 } } },                  -- the rest house
+    { kind = "shell", w = 15, pts = { { 68, 44 }, { 96, 46 }, { 128, 66 }, { 156, 100 }, { 182, 108 } } },       -- the elder
+    { w = 15, pts = { { -118, 24 }, { -150, 26 }, { -178, 8 }, { -188, -30 } } },                               -- the light
+    { w = 15, pts = { { -4, 142 }, { -46, 150 }, { -92, 168 }, { -138, 170 }, { -174, 154 } } },                 -- the net loft
+    { w = 14, pts = { { 6, 176 }, { 44, 186 }, { 84, 184 }, { 104, 176 } } },                                   -- the fisher's shack
+    { w = 14, pts = { { 116, 58 }, { 128, 26 }, { 150, -8 }, { 172, -24 } } },                                  -- the boathouse
+    { w = 15, pts = { { 44, -88 }, { 92, -92 }, { 140, -96 }, { 176, -92 } } },                                 -- along the water
+    { w = 13, pts = { { -134, -90 }, { -172, -96 }, { -204, -88 } } },
+  },
+  steps = {
+    { { 20, 232 }, { 34, 212 }, { 58, 204 }, { 92, 200 } }, { { -60, 118 }, { -100, 128 }, { -150, 150 } }, { { -40, -70 }, { 0, -60 }, { 26, -50 }, { 30, -30 } },
+    { { 100, 100 }, { 132, 122 }, { 150, 160 } }, { { -140, 60 }, { -110, 70 }, { -84, 60 } }, { { 140, -70 }, { 112, -60 }, { 104, -30 } },
+  },
+  grass = { { -212, 178, 34, 16 }, { 212, 186, 32, 15 }, { -234, 40, 24, 9 }, { 236, 24, 24, 9 }, { -76, 226, 24, 9 }, { 88, 222, 26, 9 }, { 150, 122, 12, 5 }, { -110, 92, 16, 6 },
+    { 70, 170, 13, 5 }, { -236, -44, 15, 6 }, { 238, -36, 13, 5 }, { -62, 178, 13, 5 }, { -84, 0, 8, 4 }, { 104, 10, 9, 4 }, { -226, 110, 14, 5 }, { 226, 118, 13, 5 }, { -150, 226, 18, 6 }, { 150, 226, 20, 7 } },
+  rock = { { -262, -100, 18 }, { -264, -40, 14 }, { -260, 20, 16 }, { -264, 90, 20 }, { -262, 150, 15 }, { -264, 214, 18 }, { 262, -100, 18 }, { 264, -40, 14 }, { 260, 20, 16 }, { 264, 90, 20 }, { 262, 150, 15 }, { 264, 214, 18 }, { -228, -104, 18 }, { 228, -106, 18 } },
+  nets = { { 26, -62, 12, 17, 10 }, { -146, 88, -24, 16, 10 }, { 134, -72, 8, 15, 9 }, { -214, 142, 70, 13, 8 } },
+  keels = { { 172, -88, 84, 44 }, { 196, -92, 96, 40 }, { -98, -106, 80, 26 } },
+  wrack = { { w = 4.5, pts = { { -246, -100 }, { -206, -106 }, { -166, -108 }, { -134, -105 } } }, { w = 4.5, pts = { { 58, -104 }, { 96, -107 }, { 138, -107 }, { 180, -106 }, { 222, -100 }, { 246, -96 } } } },
+  finds = { { -30, 100, 10, 6 }, { 44, 96, 11, 7 }, { -90, 118, 11, 7 }, { 28, 214, 10, 7 }, { -44, 212, 10, 6 }, { 76, 136, 10, 6 }, { -190, 60, 11, 6 }, { 206, 134, 9, 6 }, { 0, -76, 11, 8 }, { 112, -100, 13, 8 }, { -168, -84, 11, 7 }, { 82, 22, 8, 5 }, { -96, 64, 8, 5 } },
+  tufts = { { -86, 24, 5, 3 }, { 26, 92, 4, 3 }, { -22, 162, 4, 3 }, { 18, 128, 4, 2 }, { 132, 46, 5, 3 }, { -148, 2, 5, 3 }, { 176, 60, 6, 4 }, { -152, 140, 6, 4 }, { 140, 176, 6, 4 }, { 22, -20, 6, 3 }, { -84, -56, 5, 3 }, { 98, -50, 5, 3 } },
+  stones = { { -243, -30, 9, 5, 3.6 }, { 243, -24, 9, 5, 3.6 }, { -244, 132, 8, 4, 3.4 }, { 243, 142, 9, 5, 3.6 }, { -20, 88, 4, 3, 1.7 }, { 20, 150, 5, 4, 1.8 }, { -80, 52, 4, 3, 1.6 }, { 88, 60, 5, 4, 1.8 }, { 146, 76, 5, 3, 1.7 }, { -240, -78, 12, 6, 3.4 }, { 240, -78, 12, 6, 3.4 }, { -246, 74, 9, 5, 3.2 }, { 246, 66, 9, 5, 3.2 }, { -244, 196, 9, 4, 2.8 }, { 244, 210, 9, 4, 2.8 },
+    { -26, -52, 4, 3, 1.6 }, { -66, -30, 4, 3, 1.6 }, { 66, -104, 8, 4, 2.2 } },
+  sticks = { { -196, -98, 20, 26, 1.6 }, { 78, -100, -16, 24, 1.5 }, { -34, 134, 35, 15, 1.0 }, { 146, 196, -28, 20, 1.3 }, { -120, 204, 14, 22, 1.4 }, { 212, -92, 40, 18, 1.2 }, { -204, 96, 64, 14, 0.9 }, { 44, 146, 150, 12, 0.8 } },
+  stakes = { { -38, -62, 9 }, { -70, -72, 9 }, { 18, 148, 9 } },
+}
 return {
   kind = "room",
   outdoors = true,
@@ -10,6 +49,7 @@ return {
   townMap = { near = "plus:saltwind_cove", at = { 180, 214 }, entry = 1, blurb = "mapmarks.driftwood_isle" }, -- mapmarks1: across the sea from the cove (town/MapMarks); lands on the island's square
   entries = { { 0, 0, 200, 0 }, { 0, 0, 200, 0 }, { 0, 0, 200, 0 }, { 0, 0, 200, 0 }, { 0, 0, -500, 180 } },
   ground = {
+    paint = PAINT,
     seatProps = true, -- legends17 (coordinator): wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
     kind = "canyon",
     x0 = -250,
@@ -185,7 +225,7 @@ return {
     { id = "isle_boatshed", style = "coast", kit = "shell_boathouse", x = 180, z = -56, f = 15, door = false }, -- polish2: a boathouse on stilts (was a warehouse, side-on) -- polish4: turned +15 deg
   },
   props = {
-    { id = "d0", piece = "original2.pier", x = -60, y = 0, z = -104, f = 180 },
+    { id = "d0", piece = "original2.pier", x = -60, y = 1.25, z = -104, f = 180 }, -- mo1: y 0 dropped it to the sea bed and the deck lay under water (1.25 = where Saltwind's stands)
     { id = "d1", piece = "original2.rowboat", x = -40, y = 0, z = -150, f = 0 },
     { id = "d2", piece = "original2.bollard", x = -60, y = 1.2, z = -100, f = 0 },
     { id = "d3", piece = "original2.buoy", x = 140, y = 0, z = -210, f = 0 },

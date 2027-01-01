@@ -593,6 +593,14 @@ function S.save()
   return (pcall(f.write, S.PATH, S.encode(current)))
 end
 
+-- optreset1: every graphics setting back to this device's defaults (the same table: callers hold it)
+function S.resetAll()
+  local doc = S.load()
+  for k in pairs(doc) do doc[k] = nil end
+  for k, v in pairs(S.normalize(nil, osName())) do doc[k] = v end
+  return doc
+end
+
 function S.doc() return S.load() end
 function S.eff() return S.effective(S.load(), osName()) end
 

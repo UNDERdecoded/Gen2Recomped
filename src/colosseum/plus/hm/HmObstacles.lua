@@ -113,6 +113,7 @@ end
 
 local function makeActor(st, o)
   local f = st.f
+  if require("src.colosseum.plus.road.RoadMore1").makeActor(st, o) then return end -- roadkit1: woodbar; a climb up the land's own cliff is measured first
   if require("src.colosseum.plus.ranger.RangerObstacles").makeActor(st, o) then return end -- ranger3: relay / jet (plus/ranger/RangerObstacles)
   local arg = (o.kind == "lift" and { o.def.w or 30, o.def.d or 30 }) or (o.kind == "gate" or o.kind == "turn") and (o.def.w or nil) or (o.kind == "climb" and (o.def.h and { o.def.w or 48, o.def.h } or o.def.w)) or ((o.kind == "deep" or o.kind == "water" or o.kind == "shaft") and o.def.r or nil)
   if (o.kind == "deep" or o.kind == "water") then pcall(function() local PW = require("src.colosseum.plus.polish.PolishWater"); if PW.shaped(o.def) then arg = { o.def.r or 24, PW.sig(o.def) } end end) end -- polish12: an irregular shore (polish/PolishWater)
@@ -683,6 +684,7 @@ end
 function M.script(session, f, st, o)
   local content = session.watcher.content
   do local s14 = require("src.colosseum.plus.puzzle.Puzzle14").script(session, f, st, o); if s14 then return s14 end end -- plus14
+  do local sRM = require("src.colosseum.plus.road.RoadMore1").script(session, f, st, o); if sRM then return sRM end end -- roadkit1: woodbar
   do local sR3 = require("src.colosseum.plus.ranger.RangerObstacles").script(session, f, st, o); if sR3 then return sR3 end end -- ranger3: relay / jet
   return function(p)
     local kind = o.kind

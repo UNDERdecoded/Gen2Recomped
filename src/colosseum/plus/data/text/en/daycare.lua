@@ -40,12 +40,12 @@ return {
     egg_take = "Would you like to take the EGG?",
     egg_no_room = "Your party's full. Come back when you have room for it.",
     egg_got = "{player} received the EGG!",
-    egg_care = "Keep it with you as you travel. Walking or riding, it'll hatch in its own good time.",
+    egg_care = { "Keep it with you as you travel. It'll hatch in its own good time as you walk.", "Put it first in your party and you'll carry it in your arms. An EGG likes that!" },
     egg_keep = "Well then, we'll keep it and find it a good home.",
     breeder_name = "BREEDER",
     breeder = { "I come up from Phenac every month. Orwin's yard is the best in Orre.", "Two POKeMON of the same egg group - or a DITTO - and some patience. That's all an EGG needs." },
     kid_name = "BOY",
-    kid = { "My EGG hatched while I was riding to Pyrite!", "Grandpa says riding counts the same as walking. The road just goes by faster." },
+    kid = { "My EGG hatched while I was walking to Pyrite!", "Grandpa says an EGG only grows while you walk. I carried mine the whole way, and it hatched much sooner!" },
     herb_name = "HERB KEEPER",
     herb = { "I grow the herbs Della puts in the POKeMON food.", "A POKeMON with a warm body - FLAME BODY or MAGMA ARMOR - keeps an EGG cosy. It hatches twice as fast." },
     visitor_name = "VISITOR",
@@ -60,5 +60,6 @@ return {
     egg_stage_3 = { "Now and then it moves", "a little. It may be", "close to hatching." },
     egg_stage_4 = { "Little sounds come", "from inside! It's", "going to hatch soon!" },
     egg_from = "An EGG from the {place}.",
+    egg_warm = { "It feels warm and", "content in your arms." }, -- eg1: carried first in the party
   },
 }

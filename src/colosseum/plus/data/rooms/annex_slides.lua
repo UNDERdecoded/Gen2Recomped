@@ -24,6 +24,8 @@ local room = {
   ground = {
     camCut = { h = 12 }, -- polish8 (sweep: inner wall blocks hid Wes from the camera): their north side drawn as a low shelf (polish/PolishEdge.cutWalls; collision unchanged)
     kind = "hall", x0 = -160, z0 = -220, x1 = 160, z1 = 220,
+    openWalls = true, -- im1 (user 2026-12-31: "make sure indoors of the buildings match the outdoor shapes and styles"): im1.facet_hall = the white faceted dome from inside
+    blocks = { { -162, -222, -150, -206 }, { 150, -222, 162, -206 }, { -162, 206, -150, 222 }, { 150, 206, 162, 222 } }, -- im1: its rounded corners
     wallH = 110,
     south = { h = 9, gaps = { { -16, 16 } }, porch = 28 },
     exitMark = true,
@@ -70,6 +72,7 @@ local room = {
     { id = "dh1_researcher", char = 29, x = -70, y = 0, z = -150, f = 90, trainer = "dh1.researcher", sight = 50, name = "dh1.researcher_name" },
   },
   props = {
+    { id = "im1_walls", piece = "im1.facet_hall", x = 0, y = 0, z = 0, f = 0, scale = 1, solid = false },
     -- glass pillars on the dividers' ends, capsule pedestals and lab pods in the lobby, the landing's urns
     -- cpmap1 (user: "the pillars darker parts are supposed to be under the floor"): the dark half is the tower's baked
     -- reflection. They stand on the hall's floor before the dividers' ends (z 100 -> 110), sunk 27.5 x 1.3: 36 u of white
@@ -101,30 +104,24 @@ do
   local D4 = function(mat, px, tile) return { room = "D4_out_2", mat = mat, px = px, tile = tile } end
   local g = room.ground
   g.polish = {
+    faces = false, -- im1: the dividers are plain marble blocks (their tops were drawn jagged, as rock)
     hall = {
       surfaces = { pier = D4(16, { 0, 0, 512, 256 }, 44), glass = D4(51, { 0, 128, 256, 128 }, 56), target = D4(44, { 0, 0, 128, 128 }, 40),
         frieze = D4(10, { 0, 0, 256, 128 }, 36) },
-      pilasters = { every = 64, w = 12, d = 5, s = "trim", base = { h = 10, d = 2, s = "band" }, cap = { h = 8, d = 3, s = "frieze" } },
-      skirting = { h = 6, d = 2, s = "band" },
-      ledges = { { y = 62, h = 5, d = 3, s = "frieze" } },
-      cornice = { h = 9, d = 7, s = "frieze" },
-      backdrop = { x = 0, z = -219, y = 0, w = 70, h = 96, s = "pier", frame = "trim", tint = { 236, 236, 240 } },
       posts = {
         { x = -142, z = 102, y = 24, w = 8, h = 40, s = "glass", base = "trim", cap = "frieze" }, { x = 142, z = 102, y = 24, w = 8, h = 40, s = "glass", base = "trim", cap = "frieze" },
-        { x = -150, z = -200, w = 10, h = 70, s = "pier", base = "trim", cap = "frieze" }, { x = 150, z = -200, w = 10, h = 70, s = "pier", base = "trim", cap = "frieze" },
       },
       floor = {
         medallions = { { 0, 168, 16, y = 0.6, s = "target", ring = { w = 2.5, h = 0.9, s = "trim" } } },
         nosing = { s = "trim", h = 1.6, d = 2 },
         ao = { w = 16, a = 0.45 },
       },
-      rim = { w = 120, s = "trim", tint = { 200, 196, 192 } },
       apron = { depth = 140, s = "floor", tint = { 170, 166, 162 } },
     },
   }
   g.light = { amb = { 0.56, 0.56, 0.6 }, inf = { { 0.3, 0.85, 0.4, 0.66, 0.66, 0.64 } },
     pts = { { 0, 80, -200, 0.8, 0.9, 1.0 }, { -100, 60, 150, 1.0, 0.86, 0.66 }, { 100, 60, 150, 1.0, 0.86, 0.66 }, { -100, 50, -40, 0.7, 0.8, 1.0 } } }
-  room.look = { glows = {
+  room.look = { cam = { dist = 220, pitch = 0.68 }, glows = {
     { 0, 60, -214, 40, c = { 0.75, 0.88, 1.0 }, a = 0.22 },
     { -142, 66, 102, 5, c = { 0.6, 0.85, 1.0 }, a = 0.5, pulse = 4 }, { 142, 66, 102, 5, c = { 0.6, 0.85, 1.0 }, a = 0.5, pulse = 4 },
   } }

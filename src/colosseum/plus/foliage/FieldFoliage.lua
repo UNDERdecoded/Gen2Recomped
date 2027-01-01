@@ -634,6 +634,7 @@ end
 M.boxHeight = boxHeight
 -- f = the field, a = the actor, ref = the piece id, id = a stable instance key (variety)
 function M.attach(f, a, ref, id)
+  if type(a) == "table" and require("src.colosseum.plus.under.UnderFx1").attach(f, a, ref, id) then return true end -- under1: sea plants sway (plus/under/UnderFx1)
   if not M.ON or type(a) ~= "table" then return false end
   local spec = M.SPECIES[tostring(ref)]
   local disc = false

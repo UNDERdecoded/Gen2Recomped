@@ -90,6 +90,8 @@ function O:rebuild()
       end
     end
   end
+  rows[#rows + 1] = { section = "RESET" } -- optreset1: at the end of every page
+  rows[#rows + 1] = { action = "resetAll", label = "RESET TO DEFAULTS", note = O.RESET_NOTE }
   self.rows = rows
   self.sel = 2
   self.scroll = 0
@@ -124,7 +126,15 @@ function O.log60(id) -- the share / file rows; the line to show
   return R.export()
 end
 
+O.RESET_NOTE = "Every setting on every page of this screen back to its default. Your saves, buttons and online settings stay." -- optreset1
 function O:runAction(r)
+  if r.action == "resetAll" then -- optreset1: asked twice
+    O._reset = O._reset or {}
+    local OR = require("src.core.OptionReset")
+    if OR.confirm(O._reset) then OR.disc(); self.note = "All settings are back to their defaults."
+    else self.note = "Reset every setting? Press again to confirm." end
+    return
+  end
   if r.action == "rec60" then -- droid60
     self:close()
     require("src.colosseum.render.gfx.Gfx").startRecord()
@@ -184,6 +194,7 @@ end
 
 function O.rowValue(r, doc)
   if r.action == "jitTest" then local JT = O.jitTest(); return JT and JT.value() or "" end -- coordfix jittest
+  if r.action == "resetAll" then local s = O._reset and require("src.core.OptionReset").state(O._reset); return s == "ask" and "SURE?" or s == "done" and "DONE" or "RESET" end -- optreset1
   if r.action then return "OPEN" end
   if r.other then return OS().label(r.e.id, OS().get(OS().doc(), r.e.id)) end
   return O.valueText(r.e, doc)

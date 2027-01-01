@@ -182,16 +182,16 @@ return {
         { species = 68, level = 52, moves = { 238, 157, 89, 7 }, item = 207, nature = 3 },                           -- Machamp (Cross Chop, Rock Slide, Earthquake, Fire Punch; Black Belt)
         { species = 348, level = 52, moves = { 94, 246, 58, 95 }, item = 141, nature = 15 } } },                     -- Lunatone (Psychic, AncientPower, Ice Beam, Hypnosis; Lum)
     -- cpmine4: B5 THE HEARTVEIN (rooms/i9_heart.lua) - WARDEN SKARN (Lv 52-53) and REFINER-ADMIN CAIRN, the boss: a double, Lv 52-54,
-    -- Shadow VIBRAVA (sh185) + Shadow METAGROSS (sh186, the ace) - the hardest team in this part of the game
+    -- Shadow SLOWKING (sh185) + Shadow SALAMENCE (sh186, the ace) - the hardest team in this part of the game
     { id = "skarn", name = "i9.skarn_name", model = "pkx_agent_m_a4", stage = CAVE, prize = 8400, lose = "whiteout", ai = 8, intro = "skarn_intro", beaten = "skarn_beaten", after = "skarn_after",
-      mons = { { species = 397, level = 53, moves = { 337, 89, 53, 349 }, item = 141, nature = 3 },                  -- Salamence (Dragon Claw, Earthquake, Flamethrower, Dragon Dance; Lum)
+      mons = { { species = 334, level = 53, moves = { 337, 89, 53, 157 }, item = 141, nature = 3 },                  -- Flygon (Dragon Claw, Earthquake, Flamethrower, Rock Slide; Lum) - was Salamence, CAIRN's Shadow now
         { species = 169, level = 52, moves = { 188, 332, 109, 182 }, item = 200, nature = 13 },                      -- Crobat (Sludge Bomb, Aerial Ace, Confuse Ray, Protect; Leftovers)
         { species = 94, level = 53, moves = { 247, 85, 95, 138 }, item = 213, nature = 10 },                         -- Gengar (Shadow Ball, Thunderbolt, Hypnosis, Dream Eater; Spell Tag)
         { species = 359, level = 52, moves = { 337, 349, 89, 156 }, item = 200, nature = 3 },                        -- Altaria (Dragon Claw, Dragon Dance, Earthquake, Rest; Leftovers)
         { species = 300, level = 52, moves = { 76, 185, 14, 98 }, item = 205, nature = 3 } } },                      -- Shiftry (SolarBeam, Faint Attack, Swords Dance, Quick Attack; Miracle Seed)
     { id = "cairn", name = "i9.cairn_name", model = "pkx_kenkyuin_a1", stage = CAVE, prize = 12000, lose = "whiteout", ai = 8, double = true, intro = "cairn_intro", beaten = "cairn_beaten", after = "cairn_after",
-      mons = { { species = 400, level = 54, shadow = "sh186" },                                                        -- Shadow METAGROSS (the ace)
-        { species = 333, level = 52, shadow = "sh185" },                                                               -- Shadow VIBRAVA (Levitate: safe from his side's EARTHQUAKE)
+      mons = { { species = 397, level = 54, shadow = "sh186" },                                                        -- Shadow SALAMENCE (the ace; it evolves at 50)
+        { species = 199, level = 52, shadow = "sh185" },                                                               -- Shadow SLOWKING (no starters as Shadows: user 2026-12-31)
         { species = 319, level = 53, moves = { 89, 94, 115, 113 }, item = 200, nature = 15 },                        -- Claydol (Earthquake, Psychic, Reflect, Light Screen; Leftovers) - Levitate
         { species = 110, level = 53, moves = { 188, 261, 85, 182 }, item = 200, nature = 15 },                        -- Weezing (Sludge Bomb, Will-O-Wisp, Thunderbolt, Protect; Leftovers) - Levitate
         { species = 384, level = 53, moves = { 231, 89, 157, 334 }, item = 142, nature = 3 },                        -- Aggron (Iron Tail, Earthquake, Rock Slide, Iron Defense; Sitrus)

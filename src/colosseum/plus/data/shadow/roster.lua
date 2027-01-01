@@ -495,7 +495,7 @@ return {
     { id = "sh180", species = 57, dex = 57, name = "Primeape", level = 45, holder = "Cutter Rane (the Long Furrow)", side = "board",
       area = "salv_trench", chapter = "SV", gate = "Skyfall (the wreck done + disc 1086)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "salv" },
     -- cpmine4: THE BRIGHTVEIN's deep levels (B3 THE DROWNED SEAM, B4 THE WORKS, B5 THE HEARTVEIN; trainers/i9.lua) - the next free rows
-    -- at the edit. CHINCHOU / KABUTO / DROWZEE / PUPITAR / VIBRAVA / METAGROSS are a Shadow nowhere else (tests/colosseum_cpmine4_test.lua).
+    -- at the edit. CHINCHOU / KABUTO / DROWZEE / PUPITAR / SLOWKING / SALAMENCE are a Shadow nowhere else (VIBRAVA and METAGROSS, the first picks, are Shadows on the disc: user 2026-12-31, swapped) (tests/colosseum_cpmine4_test.lua).
     { id = "sh181", species = 170, dex = 170, name = "Chinchou", level = 49, holder = "Pump tech Oda (B3 drowned seam)", side = "cipher",
       area = "i9_seam", chapter = "I9", gate = "the Brightvein (disc 1117)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "i9" },
     { id = "sh182", species = 140, dex = 140, name = "Kabuto", level = 49, holder = "Pump tech Sall (B3 drowned seam)", side = "cipher",
@@ -504,9 +504,12 @@ return {
       area = "i9_press", chapter = "I9", gate = "the Brightvein (disc 1117)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "i9" },
     { id = "sh184", species = 247, dex = 247, name = "Pupitar", level = 51, holder = "Refinery foreman Gramm (B4 cradle hall)", side = "cipher",
       area = "i9_cradles", chapter = "I9", gate = "the Brightvein (disc 1117)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "i9" },
-    { id = "sh185", species = 333, dex = 329, name = "Vibrava", level = 52, holder = "Refiner-admin Cairn (B5 Heartvein)", side = "cipher",
+    { id = "sh185", species = 199, dex = 199, name = "Slowking", level = 52, holder = "Refiner-admin Cairn (B5 Heartvein)", side = "cipher",
       area = "i9_heart", chapter = "I9", gate = "the Brightvein (disc 1117)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "i9" },
-    { id = "sh186", species = 400, dex = 376, name = "Metagross", level = 54, holder = "Refiner-admin Cairn (B5 Heartvein, the ace)", side = "cipher",
+    { id = "sh186", species = 397, dex = 373, name = "Salamence", level = 54, holder = "Refiner-admin Cairn (B5 Heartvein, the ace)", side = "cipher",
       area = "i9_heart", chapter = "I9", gate = "the Brightvein (disc 1117)", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "i9" },
+    -- rt1: ORRE RADIO on R8 (rooms/rt_f4): EXPLOUD is a Shadow nowhere else
+    { id = "sh187", species = 372, dex = 295, name = "Exploud", level = 34, holder = "Major Static (Orre Radio, the control deck)", side = "cipher",
+      area = "rt_f4", chapter = "I8", gate = "Realgam's marker", moves = "levelup+shadow", purify = "relic", copies = "per_player", nuz = "rt1" },
   },
 }

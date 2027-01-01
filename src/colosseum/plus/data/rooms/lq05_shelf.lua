@@ -19,6 +19,7 @@ return {
   base = "M1_houseA_1F",
   title = "THE KELP STEPS",
   underwater = true,
+  underLook = { "kelp", surface = 230 }, -- under1: the look below the water (plus/under/UnderLook1)
   -- 1 = through the drop-off (the upper shelf, facing the camera); 2 = back from the trench (the lower grove's south-west)
   entries = { { -168, 60, -258, 0 }, { -60, 0, 262, 180 } },
   ground = {
@@ -103,6 +104,23 @@ return {
   },
   zones = { { id = "lq05_shelf_wild", x = 120, y = 0, z = 180, w = 160, d = 70, h = 30, table = "dex_post.deep_dive", rate = 0.03 } },
   props = {
+    -- under1: dressed along the walls, off every way, item and wheel (nothing here blocks)
+    { id = "un_1", piece = "reef1.sea_fan", x = 196, y = 0, z = 86, f = -142, scale = 1.03, solid = false }, { id = "un_2", piece = "reef1.sea_fan", x = -234, y = 0, z = 126, f = 68, scale = 1.19, solid = false },
+    { id = "un_3", piece = "reef1.sea_fan", x = 86, y = 0, z = 86, f = -180, scale = 1.10, solid = false }, { id = "un_4", piece = "reef1.sea_fan", x = 166, y = 60, z = -254, f = -63, scale = 1.44, solid = false },
+    { id = "un_5", piece = "reef1.kelp_short", x = 56, y = 0, z = 146, f = 300, scale = 1.08, solid = false }, { id = "un_6", piece = "reef1.kelp_short", x = -54, y = 60, z = -234, f = 114, scale = 1.03, solid = false },
+    { id = "un_7", piece = "reef1.kelp_short", x = 106, y = 60, z = -294, f = 206, scale = 1.15, solid = false }, { id = "un_8", piece = "reef1.kelp_short", x = 196, y = 30, z = -114, f = 270, scale = 1.11, solid = false },
+    { id = "un_9", piece = "reef1.kelp_short", x = -164, y = 0, z = 226, f = 95, scale = 0.95, solid = false }, { id = "un_10", piece = "reef1.tube_sponge", x = 36, y = 0, z = 216, f = 67, scale = 0.89, solid = false },
+    { id = "un_11", piece = "reef1.tube_sponge", x = -174, y = 0, z = 156, f = 147, scale = 0.87, solid = false }, { id = "un_12", piece = "reef1.tube_sponge", x = 126, y = 60, z = -224, f = 59, scale = 0.91, solid = false },
+    { id = "un_13", piece = "reef1.coral_stag", x = -14, y = 0, z = 136, f = 164, scale = 1.19, solid = false }, { id = "un_14", piece = "reef1.coral_stag", x = -134, y = 60, z = -174, f = 14, scale = 1.01, solid = false },
+    { id = "un_15", piece = "reef1.coral_stag", x = 56, y = 60, z = -184, f = 9, scale = 0.95, solid = false }, { id = "un_16", piece = "reef1.anemone", x = -14, y = 0, z = 236, f = 356, scale = 1.10, solid = false },
+    { id = "un_17", piece = "reef1.anemone", x = 156, y = 0, z = 46, f = 248, scale = 1.06, solid = false }, { id = "un_18", piece = "reef1.anemone", x = 56, y = 30, z = -94, f = 183, scale = 1.02, solid = false },
+    { id = "un_19", piece = "reef1.anemone", x = -24, y = 60, z = -174, f = 340, scale = 1.16, solid = false }, { id = "un_20", piece = "reef1.coral_table", x = 216, y = 0, z = 146, f = 318, scale = 0.96, solid = false },
+    { id = "un_21", piece = "reef1.coral_table", x = -64, y = 0, z = 196, f = 341, scale = 1.08, solid = false }, { id = "un_22", piece = "reef1.kelp_mid", x = 116, y = 30, z = -84, f = 280, scale = 0.85, solid = false },
+    { id = "un_23", piece = "reef1.kelp_mid", x = 96, y = 0, z = 206, f = 14, scale = 0.98, solid = false }, { id = "un_24", piece = "reef1.kelp_mid", x = 106, y = 0, z = 36, f = 220, scale = 0.83, solid = false },
+    { id = "un_25", piece = "reef1.kelp_mid", x = 156, y = 0, z = 186, f = 184, scale = 0.91, solid = false }, { id = "un_26", piece = "reef1.kelp_mid", x = -84, y = 0, z = 246, f = 127, scale = 1.03, solid = false },
+    { id = "un_27", piece = "reef1.kelp_mid", x = 6, y = 60, z = -234, f = 199, scale = 0.96, solid = false }, { id = "un_28", piece = "reef1.shell_bed", x = -164, y = 0, z = 76, f = 137, scale = 0.87, solid = false },
+    { id = "un_29", piece = "reef1.shell_bed", x = 126, y = 0, z = 146, f = 357, scale = 0.88, solid = false }, { id = "un_30", piece = "reef1.shell_bed", x = 36, y = 60, z = -274, f = 191, scale = 0.96, solid = false },
+    -- /under1
     -- the drop-off: the remnant's anchor line down from the trench above, a buoy on its line, crates they lowered
     { id = "drop_anchor", piece = "original2.anchor", x = -196, y = 60, z = -286, f = 20 },
     { id = "drop_buoy", seat = false, piece = "original2.buoy", x = -150, y = 92, z = -292, f = 0, solid = false },
@@ -147,7 +165,7 @@ return {
     { id = "g_barn1", piece = "original3.barnacle_rock", x = -40, y = 0, z = 200, f = 0 },
     { id = "g_barn2", piece = "original3.barnacle_rock", x = 150, y = 0, z = 30, f = 70, scale = 0.8 },
     { id = "g_boat", seat = false, piece = "original2.rowboat", x = 170, y = 0, z = 150, f = 130, solid = false },
-    { id = "g_crates", piece = "under.crate_pair", x = -20, y = 0, z = 100, f = 20, scale = 0.7 },
+    { id = "g_crates", piece = "reef1.crate_sunk", x = -20, y = 0, z = 100, f = 20, scale = 0.98 },
     { id = "g_lamp", piece = "lights.barrel_lantern", x = -100, y = 0, z = 250, f = 0, solid = false },
     -- (kyogre2: the item box is no longer a solid prop here - its collider kept Wes beyond the 16 u reach, the user's
     -- "can't open the item boxes": plus/ocean/OceanField stands the disc's box at the find, RoadFinds' small collider)

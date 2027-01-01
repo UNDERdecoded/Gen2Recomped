@@ -227,6 +227,16 @@ function GenOptions.fold(stored, live, g)
     return stored
   end
   local bucket = GenOptions.bucket(stored, g)
+  -- optreset1: a setting put back to "not set" has to leave the file too (a fold only adds keys, so SHINY ODDS
+  -- back on DEFAULT came back at the next start); only when `live` is a whole option table
+  if live.textSpeed ~= nil then
+    for _, k in ipairs(require("src.core.OptionReset").CLEAR) do
+      if live[k] == nil then
+        stored[k] = nil
+        if bucket then bucket[k] = nil end
+      end
+    end
+  end
   for k, v in pairs(live) do
     if bucket and bucket[k] ~= nil and GenOptions.canOverride(k) then
       bucket[k] = v

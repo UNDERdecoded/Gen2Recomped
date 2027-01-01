@@ -111,6 +111,7 @@ function M.rebake(st)
           if ok and obj then
             if g.obj ~= g.obOrig and g.obj ~= EMPTY then pcall(function() g.obj.mesh:release() end) end
             g.obj = obj
+            for _, a in ipairs(keep) do local r = (a.merged == false or a.merged == "dn") and obj.memberAt and obj.memberAt[a]; if r then RM.sink1(obj.mesh, r, a); obj.memberAt[a] = nil end end -- roadspeed2: a harvested piece draws by itself: not in here as well
           end
         end
         g.obSig = s

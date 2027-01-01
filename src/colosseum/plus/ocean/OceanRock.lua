@@ -157,7 +157,10 @@ function M.capVerts(run, rect, depth, y, tile, dark, grid, box) -- cpsalv6: box 
   local up = { 0, 1, 0 }
   -- zfight1: each sample's fan sits a step apart in height (0 .. 1 u at the far edge in 61 steps, 0 at the rim): where a bend folds the
   -- 260 u strips over each other the folds no longer lie in one plane (they flickered: Hollowmere's, the lighthouse's caps)
-  local function pt(sm, t, k) return { sm[1] + sm[3] * (sm.reach or depth) * t, y + (LC.vnoise(sm[1] / 30, sm[2] / 30, 5) - 0.5) * 3 * t + (require("src.colosseum.plus.zfight.ZGeom").OFF and 0 or (((k or 0) * 37) % 61) * 0.016 * t), sm[2] + sm[4] * (sm.reach or depth) * t } end -- (polishB r2: sm.reach)
+  -- grasslip1: a run that climbs from ledge to ledge: every sample's strip at ITS OWN ledge's height (the whole run lay at its first
+  -- point's: broad slabs hung in the air over the lower ledges)
+  if type(y) == "function" then for _, sm in ipairs(S) do sm.y = y(sm[1], sm[2]) end; y = 0 end
+  local function pt(sm, t, k) return { sm[1] + sm[3] * (sm.reach or depth) * t, (sm.y or y) + (LC.vnoise(sm[1] / 30, sm[2] / 30, 5) - 0.5) * 3 * t + (require("src.colosseum.plus.zfight.ZGeom").OFF and 0 or (((k or 0) * 37) % 61) * 0.016 * t), sm[2] + sm[4] * (sm.reach or depth) * t } end -- (polishB r2: sm.reach)
   local function uv(p) return LC.uvOf(rect, p[1] / (tile or 60), p[3] / (tile or 60)) end
   -- zfight1: a bend folds the strips over each other - a quad whose triangles turn the other way round (seen from above)
   -- than the run's own lies UNDER another piece of the cap (they flickered: the lq05 grotto's caps); it is left out
@@ -211,6 +214,38 @@ function M.weather(fv, base, top, w)
   return fv
 end
 
+-- water2: every low step's stretches at the water drawn as a slope (ocean/ShoreLip1); -> the faces that are left for the rock.
+-- oc._lipIn = how far out of the land's edge the waterline lies (the lake's shader starts its shallows there)
+function M.shoreSlopes(pr, def, res, faces, parts)
+  local SL = require("src.colosseum.plus.ocean.ShoreLip1")
+  local oc = pr.ocean
+  local fl = def.dress and def.dress.floor
+  local FS = res(fl)
+  if not FS or not faces then return faces end
+  -- (a paved shore - Hollowmere - keeps its stone lip and the water its outline right up to it: only the lip itself is lower and wet, M.extend)
+  if not (oc.shape and oc.shape.smoothTops) then oc._lipIn = oc.lake and oc._grid and 0.01 or nil; oc._stoneLip = oc._lipIn ~= nil; return faces end
+  local wet = SL.wetFn(pr)
+  local _, hi, mid = SL.levels(oc)
+  local smooth = oc.shape and oc.shape.smoothTops
+  local out, v, sum, len = {}, {}, 0, 0
+  for _, run in ipairs(faces) do
+    local h, base = run.h or 0, run.base or 0
+    if run.kind == "ledge" and h - base <= SL.RISE and h > mid and not (M.tierLook(oc.shape and oc.shape.ledge, h)) then
+      -- (the drawn edge lies up to two cells off the lake's outline; and a low step just behind the shore is sand too, not a dark band)
+      for _, s in ipairs(SL.split(run.pts, wet, h - base <= 4.5 and smooth and { 9, 18, 30, 46 } or { 9, 18 })) do
+        if s.wet and #s.pts >= 3 then
+          local pad = smooth and 0 or 4 -- (a stepped floor's corners stand up to half a cell past its smoothed line)
+          local q = SL.verts(s.pts, { h = h, base = base, hi = hi, rect = FS.rect, tile = fl.tile or 48, pad = pad, inner = smooth and 3 or 7, stone = not smooth, y = smooth and h - 0.12 or h + 0.05 })
+          for k = 1, #q do v[#v + 1] = q[k] end
+          sum, len = sum + SL.waterAt(h, base, mid, pad, not smooth) * #s.pts, len + #s.pts
+        elseif #s.pts >= 2 then local r = copy(run); r.pts = s.pts; out[#out + 1] = r end
+      end
+    else out[#out + 1] = run end
+  end
+  if #v > 0 then parts[#parts + 1] = { verts = v, tex = FS.tex, surface = "ocean_shore" }; oc._lipIn = sum / len end
+  return out
+end
+
 function M.extend(f, def, parts)
   local pr = f and f.rec and f.rec.plusRoom
   local oc = pr and pr.ocean
@@ -237,8 +272,17 @@ function M.extend(f, def, parts)
   local ledgeS = res(ledge.tex) or wallS
   local foot = footOf(oc._grid)
   local nv = 0
+  local SL = require("src.colosseum.plus.ocean.ShoreLip1") -- water2: low steps at the water are sand slopes
+  oc._lipIn, oc._stoneLip = nil, nil
+  if not SL.OFF and oc.lake then local okS, list = pcall(M.shoreSlopes, pr, def, res, faces, parts); if okS then faces = list else M.lastError = "shore: " .. tostring(list) end end
+  -- grasslip1: a tall step's rock and its turf's rolled lip from the top's own outline (ground/TurfLip); its old runs are left out
+  local TL = require("src.colosseum.plus.ground.TurfLip")
+  local tallOf = TL.recOf(oc)
+  local capY = function(x, z) return foot(x, z) + 0.6 end
+  oc._lips = oc._tops and TL.room(oc, tallOf) or {}
   for i, run in ipairs(faces or {}) do
     local S = run.kind == "ledge" and ledgeS or wallS
+    if TL.ON and oc._tops and run.kind == "ledge" and (run.h or 0) - (run.base or 0) > TL.DROP and tallOf(run.h or 0, 1) then goto nextFace end
     if S and #run.pts >= 2 and run.kind == "low" and face.noLip then
       -- kyogre2: a built room (the dome): no boulders / rock cap on the camera's side - the floor simply ends at its rim
     elseif S and #run.pts >= 2 and run.kind == "low" then
@@ -249,7 +293,7 @@ function M.extend(f, def, parts)
           for _, q in ipairs(LL.rockMesh({ rk[1], rk[2], rk[3], rk[4], y = foot(rk[1], rk[2]) - 1 }, S.rect, rk.seed)) do v[#v + 1] = q end
         end
         if #v > 0 then parts[#parts + 1] = { verts = v, tex = S.tex, surface = "ocean_lip" }; nv = nv + #v / 12 end
-        local cap = M.capVerts(run, (crownS or S).rect, face.capDepth or 260, foot(run.pts[1][1], run.pts[1][2]) + 0.6, face.capTile or 60, face.capDark, oc._grid, capBox) -- cpsalv6: capBox
+        local cap = M.capVerts(run, (crownS or S).rect, face.capDepth or 260, TL.ON and capY or foot(run.pts[1][1], run.pts[1][2]) + 0.6, face.capTile or 60, face.capDark, oc._grid, capBox) -- cpsalv6: capBox
         if #cap > 0 then parts[#parts + 1] = { verts = cap, tex = (crownS or S).tex, surface = "ocean_cap" } end
       end)
       if not okL then M.lastError = tostring(err) end
@@ -264,20 +308,39 @@ function M.extend(f, def, parts)
       local base = run.kind == "ledge" and (run.base or 0) or nil
       -- kyogre16: a rock tier's face stops just under its turf (a ledge rises 2 u over its tier: with a cliff's bulges that
       -- lip wandered across the crown as dark streaks, by eye r16) and its crown lip reaches over the bulges
-      if bt then rec.h = math.max(4, (run.h or 30) - (run.base or 0)) - 0.35; rec.crown = bt.lip or 6 end
+      if bt then rec.h = math.max(4, (run.h or 30) - (run.base or 0)) - 0.35; rec.crown = bt.lip or 6
+      elseif base and oc._stoneLip and (run.h or 0) - base <= SL.RISE and not SL.OFF then rec.h = math.max(1, (run.h or 30) - base) + 0.7; rec.crown = 2 -- water2: (it stood 2 u proud: a brown rim going up onto the land)
+      elseif base and sh.smoothTops and not SL.OFF then rec.h = math.max(0.5, (run.h or 30) - (run.base or 0)) - 0.1; rec.flush = TL.ON and (run.h or 0) - base > 4.5 and S.tex ~= (res(def.dress and def.dress.floor) or {}).tex; --[[ (a sand step keeps its soft slope) ]] if (run.h or 0) - base <= 4.5 then rec.topDark, rec.amp = 0, 1.5 end end -- water2: a step ends under its smooth top (2 u over it: a black line round every pool and terrace)
       local gyf = base and function() return base end or foot
       local okV, fv, cv = pcall(LC.shellVerts, rec, S.rect, crownS and crownS.rect, gyf, nil)
       if okV then
         if face.strata and run.kind ~= "ledge" then M.strata(fv, face.strata) elseif lg.strata and run.kind == "ledge" then M.strata(fv, lg.strata) end -- kyogre2
+        if oc._stoneLip and run.kind == "ledge" and not bt and base and base < 1 and (run.h or 0) <= SL.RISE and not SL.OFF then M.weather(fv, base, run.h or 0, { h = 3.4, k = 0.5, top = 0.6, topK = 1.06 }) end -- water2: dark and wet at the water
         if bt and bt.wet then M.weather(fv, base or 0, run.h or 0, bt.wet); M.stats.rockTiers = (M.stats.rockTiers or 0) + 1 end -- kyogre16
         if #fv > 0 then parts[#parts + 1] = { verts = fv, tex = S.tex, surface = "ocean_rock" }; nv = nv + #fv / 12 end
         if #cv > 0 and run.kind ~= "ledge" then parts[#parts + 1] = { verts = cv, tex = (crownS or S).tex, surface = "ocean_rock_top" } end
         if run.kind ~= "ledge" then
-          local cap = M.capVerts(run, (crownS or S).rect, face.capDepth or 260, foot(run.pts[1][1], run.pts[1][2]) + 0.6, face.capTile or 60, face.capDark or 70, oc._grid, capBox) -- cpsalv6: capBox
+          local cap = M.capVerts(run, (crownS or S).rect, face.capDepth or 260, TL.ON and capY or foot(run.pts[1][1], run.pts[1][2]) + 0.6, face.capTile or 60, face.capDark or 70, oc._grid, capBox) -- cpsalv6: capBox
           if #cap > 0 then parts[#parts + 1] = { verts = cap, tex = (crownS or S).tex, surface = "ocean_cap" } end
         end
       else
         M.lastError = tostring(fv)
+      end
+    end
+    ::nextFace::
+  end
+  do -- grasslip1
+    local byTex = {}
+    for _, L in ipairs(oc._lips) do
+      local S = res(L.rec.tex) or ledgeS
+      if S then
+        local fv = TL.rock({}, L.run, L.tp.h, L.rec, S.rect)
+        if L.rec.strata then M.strata(fv, L.rec.strata) end
+        if L.rec.bt and L.rec.bt.wet then local lo = math.huge; for _, q in ipairs(L.run) do lo = math.min(lo, q.base) end; M.weather(fv, lo, L.tp.h, L.rec.bt.wet); M.stats.rockTiers = (M.stats.rockTiers or 0) + 1 end
+        local p = byTex[S.tex]
+        if not p then p = { verts = {}, tex = S.tex, surface = "ocean_rock", tall = true }; byTex[S.tex] = p; parts[#parts + 1] = p end
+        local pv = p.verts; for k = 1, #fv do pv[#pv + 1] = fv[k] end
+        nv = nv + #fv / 12
       end
     end
   end
@@ -328,6 +391,13 @@ function M.extend(f, def, parts)
             end
             return out
           end
+          for _, L in ipairs(oc._lips) do if L.ti == ti then TL.lip(L.run, y, tp.h, L.rec, function(a, b, c, d) -- grasslip1: the turf rolls over the edge
+            for _, q in ipairs({ a, b, c, a, c, d }) do
+              local u, vv = LC.uvOf(TS.rect, q[1] / ttile, q[3] / ttile)
+              local k = (222 + LC.vnoise(q[1] / 50, q[3] / 50, 3) * 18) / 255
+              for _, x in ipairs({ q[1], q[2], q[3], u, vv, math.floor(q[4] * k), math.floor(q[5] * k), math.floor(q[6] * k), 255, q[7], q[8], q[9] }) do tv[#tv + 1] = x end
+            end
+          end) end end
           for _, tri in ipairs(Shape.triangulate(P)) do
             local T = { P[tri[1]], P[tri[2]], P[tri[3]] }
             local x0, z0, x1, z1 = math.huge, math.huge, -math.huge, -math.huge

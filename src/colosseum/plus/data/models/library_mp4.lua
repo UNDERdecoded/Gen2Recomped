@@ -5,13 +5,13 @@
 return {
   kind = "models",
   list = {
-    { id = "lib_wt_stairs_mp4", file = "models/lib_wt_stairs_mp4.glb", title = "LIB-MP4: White stair flight (8 nosed steps, tiled side wall, newel, pot)" },
-    { id = "lib_wt_railing_mp4", file = "models/lib_wt_railing_mp4.glb", title = "LIB-MP4: Terrace railing (white base, blue balusters + scrolls, piers)" },
-    { id = "lib_wt_awning_mp4", file = "models/lib_wt_awning_mp4.glb", title = "LIB-MP4: Striped wall awning (canvas, scalloped valance, iron arms)" },
-    { id = "lib_wt_stall_mp4", file = "models/lib_wt_stall_mp4.glb", title = "LIB-MP4: Market stall (planked counter, striped canopy, fish + fruit crates)" },
-    { id = "lib_wt_planter_mp4", file = "models/lib_wt_planter_mp4.glb", title = "LIB-MP4: Terracotta urn with a small olive tree" },
-    { id = "lib_wt_planterbed_mp4", file = "models/lib_wt_planterbed_mp4.glb", title = "LIB-MP4: Whitewashed planter bed (tiled rim, shrubs, flowers)" },
-    { id = "lib_wt_walllamp_mp4", file = "models/lib_wt_walllamp_mp4.glb", title = "LIB-MP4: Wall lantern (scroll bracket, four panes)" },
-    { id = "lib_wt_lamp2_mp4", file = "models/lib_wt_lamp2_mp4.glb", title = "LIB-MP4: Twin harbour lamp post (white, blue collars, two lanterns)" },
+    { id = "lib_wt_stairs_mp4", file = "models/lib_wt_stairs_mo1.glb", title = "LIB-MP4: White stair flight (8 nosed steps, tiled side wall, newel, pot)" },
+    { id = "lib_wt_railing_mp4", file = "models/lib_wt_railing_ms4.glb", title = "LIB-MP4: Terrace railing (white base, blue balusters + scrolls, piers)" },
+    { id = "lib_wt_awning_mp4", file = "models/lib_wt_awning_ms4.glb", title = "LIB-MP4: Striped wall awning (canvas, scalloped valance, iron arms)" },
+    { id = "lib_wt_stall_mp4", file = "models/lib_wt_stall_mo1.glb", title = "LIB-MP4: Market stall (planked counter, striped canopy, fish + fruit crates)" },
+    { id = "lib_wt_planter_mp4", file = "models/lib_wt_planter_ms4.glb", title = "LIB-MP4: Terracotta urn with a small olive tree" },
+    { id = "lib_wt_planterbed_mp4", file = "models/lib_wt_planterbed_mo1.glb", title = "LIB-MP4: Whitewashed planter bed (tiled rim, shrubs, flowers)" },
+    { id = "lib_wt_walllamp_mp4", file = "models/lib_wt_walllamp_mi1.glb", title = "LIB-MP4: Wall lantern (scroll bracket, four panes)" },
+    { id = "lib_wt_lamp2_mp4", file = "models/lib_wt_lamp2_ms4.glb", title = "LIB-MP4: Twin harbour lamp post (white, blue collars, two lanterns)" },
   },
 }

@@ -6,8 +6,8 @@
 return {
   kind = "models",
   list = {
-    { id = "lib_cave_mouth_rh2_snow", file = "models/lib_cave_mouth_rh2_snow.glb", title = "LIB-RH2: Cave mouth (frost rock under snow, icicles, timber frame)" },
-    { id = "lib_cave_mouth_rh2_moss", file = "models/lib_cave_mouth_rh2_moss.glb", title = "LIB-RH2: Cave mouth (mossy valley rock, hanging ferns, timber frame)" },
-    { id = "lib_cave_mouth_rh2_salt", file = "models/lib_cave_mouth_rh2_salt.glb", title = "LIB-RH2: Cave mouth (pale salt-flat rock, salt crust, bleached timber)" },
+    { id = "lib_cave_mouth_rh2_snow", file = "models/lib_cave_mouth_snow_rt1.glb", title = "LIB-RH2: Cave mouth (frost rock under snow, icicles, timber frame)" },
+    { id = "lib_cave_mouth_rh2_moss", file = "models/lib_cave_mouth_moss_rt1.glb", title = "LIB-RH2: Cave mouth (mossy valley rock, hanging ferns, timber frame)" },
+    { id = "lib_cave_mouth_rh2_salt", file = "models/lib_cave_mouth_salt_rt1.glb", title = "LIB-RH2: Cave mouth (pale salt-flat rock, salt crust, bleached timber)" },
   },
 }

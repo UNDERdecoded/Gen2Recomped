@@ -36,7 +36,7 @@ function M.cyclesOf(f, sp)
     local def = d and d.pokemon and d.pokemon[R.key(sp)]
     n = def and def.eggCycles
   end)
-  return tonumber(n) or M.DEFAULT_CYCLES
+  return tonumber(n) or require("src.colosseum.plus.egg.EggData").cycles(sp) -- eg1
 end
 
 -- turn a fresh party record into an egg (pure: tests)
@@ -62,6 +62,7 @@ function M.give(f, sp)
   if not (ok and m) then return false end
   pcall(function() require("src.colosseum.field.Gift26").fill(f, m) end)
   M.asEgg(m, M.cyclesOf(f, sp))
+  m.eggGift = true -- eggui1: its page doesn't name the Day-Care
   party[#party + 1] = m
   pcall(shop.save, shop)
   M.stats.eggs = M.stats.eggs + 1

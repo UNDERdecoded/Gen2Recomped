@@ -128,6 +128,7 @@ end
 -- floor, 20,480 u long): a place past +-LIMIT goes at 1/BIG scale with d's
 -- UPPER bit as the flag (it clamped at the edge before - the road's tags stopped)
 Pos.BIG = 8
+Pos.GLIDE_F = { "down", "left", "right", "up" } -- glide1
 function Pos.encode(room, x, z, facing, role, upper, big)
   if type(room) ~= "string" or room == "" or #room > 48 then return nil end
   if type(x) ~= "number" or type(z) ~= "number" or x ~= x or z ~= z then return nil end
@@ -136,6 +137,8 @@ function Pos.encode(room, x, z, facing, role, upper, big)
     if math.abs(x) > Pos.LIMIT or math.abs(z) > Pos.LIMIT then x, z, upper = x / Pos.BIG, z / Pos.BIG, true end
   end
   local mv = (role == "run" and "run") or (role == "bike" and "bike") or "walk" -- cpride1
+  local gl = type(role) == "string" and tonumber(role:match("^glide(%d)$")) -- glide1: gliding = "surf" (an older viewer reads a walk), f = which glider (a Colosseum viewer turns by d)
+  if gl then return { m = room, x = clamp(x), y = clamp(z), f = Pos.GLIDE_F[gl] or "down", mv = "surf", d = Pos.dCode(facing, upper) } end
   return { m = room, x = clamp(x), y = clamp(z), f = Pos.quadrant(facing),
            mv = mv, d = Pos.dCode(facing, upper) }
 end
@@ -155,6 +158,7 @@ function Pos.decode(p, big)
     upper = nil -- (a road's terrain has one floor: the ghost takes the ground under it)
   end
   local mv = (p.mv == "run" and "run") or (p.mv == "bike" and "bike") or "walk" -- cpride1
+  if p.mv == "surf" and Pos.dDecode(p.d) then for i, q in ipairs(Pos.GLIDE_F) do if q == p.f then return p.m, x, z, facing, "glide", upper, i end end end -- glide1
   return p.m, x, z, facing, mv, upper
 end
 
@@ -179,6 +183,8 @@ function Pos.ofField(f)
   local rec = f and f.rec
   if not (p and rec and rec.name) then return nil end
   if f._ev34 then return Pos.encode(Pos.roomOf(f), p.x, p.z, p.facing, p.role, false) end
+  local GL = package.loaded["src.colosseum.plus.glide.Glide1"]; GL = GL and GL.gliding() -- glide1
+  if GL and GL.f == f and GL.phase ~= "run" and GL.phase ~= "slide" then return Pos.encode(rec.name, p.x, p.z, p.facing, "glide" .. GL.v.ix, false, Pos.bigField(f)) end -- glide1
   if Pos.bigField(f) then -- cpride1: a road: riding = "bike" (the hidden Wes rides along at the bike's place)
     local R = package.loaded["src.colosseum.plus.road.RoadPatch"]
     local st = R and R.state

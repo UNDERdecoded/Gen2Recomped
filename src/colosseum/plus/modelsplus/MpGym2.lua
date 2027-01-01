@@ -274,7 +274,8 @@ function M.g14_statue(v, lit)
   local P = GP()
   local body = c8(P.statue or { 150, 140, 128 })
   local glow = c8(P.statueLit or { 120, 220, 210 })
-  local skin = lit and sh(body, 1.0) or body
+  local skin = body
+  if lit then skin = { body[1] + (glow[1] - body[1]) * 0.45, body[2] + (glow[2] - body[2]) * 0.45, body[3] + (glow[3] - body[3]) * 0.45, body[4] } end -- play1: from the play camera a touched statue looked the same as an untouched one
   K.begin(0, { seed = 21, grime = 0.14, aoH = 14, aoK = 0.3 })
   bbox(v, -9, 0, -9, 9, 3, 9, sh(body, 0.82), 0.8)
   bbox(v, -7.6, 3, -7.6, 7.6, 6, 7.6, sh(body, 0.9), 0.7)
@@ -310,7 +311,7 @@ function M.g14_statue(v, lit)
   if lit then
     for i = 1, N - 1, 2 do
       local p, q = pts[i], pts[i + 1]
-      tube(v, { { p[1], p[2] + rs[i] * 0.7, p[3] }, { q[1], q[2] + rs[i + 1] * 0.7, q[3] } }, 0.28, 4, glow)
+      tube(v, { { p[1], p[2] + rs[i] * 0.7, p[3] }, { q[1], q[2] + rs[i + 1] * 0.7, q[3] } }, 0.7, 4, glow) -- play1: 0.28 was too thin to see
     end
   end
   return v

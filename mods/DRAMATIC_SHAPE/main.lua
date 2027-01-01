@@ -1394,7 +1394,8 @@ mod.hooks:wrap("ui.options.rows", function(next, game, rows)
   -- keypress.
   if stagedBattles() then
     OverworldBattle.forceOG(game)
-    dropRow(out, "battleLayout")
+    -- (another game's BATTLE UI is not staged on the map: its row stays)
+    if not OverworldBattle.otherBattleUi(game) then dropRow(out, "battleLayout") end
   end
   local full = Voxel.isFull(Pipelines.level("voxel"))
   if full then

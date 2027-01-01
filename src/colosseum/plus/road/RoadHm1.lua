@@ -200,12 +200,14 @@ function M.buildRoom(c, id, spec, backEntry)
     sculpt = { pitch = 0.62, dist = 120 },
   }
   g.dress.plate = nil
+  if spec.damp then g.dress.floor = { room = "M2_out", mat = 7, px = { 532, 498, 244, 116 }, tile = 56 } end -- (roaddress1: dark trodden rock, not dry sand, behind a waterfall)
   -- light: the donor's ambient + fill, our own lamps (the way in, the back chamber)
   local L0 = dg.light or {}
   local back = spec.shape.chambers[#spec.shape.chambers] or { 0, -140, 60 }
   g.light = { amb = deep(L0.amb) or { 0.44, 0.42, 0.4 }, inf = deep(L0.inf) or { { 0.2, 0.9, 0.3, 0.32, 0.3, 0.28 } },
     pts = { { 40, 14, B.z1 - 24, 1, 0.66, 0.34, k = { 1, 0.008, 0.0003 } }, { back[1] + 20, 18, back[2], 0.9, 0.62, 0.36, k = { 1, 0.007, 0.00025 } } } }
   if spec.look == "ice" then g.light.pts[2] = { back[1], 24, back[2], 0.55, 0.7, 0.95, k = { 1, 0.006, 0.0002 } } end
+  if spec.damp then g.light.pts[#g.light.pts + 1] = { 0, 34, B.z1 - 6, 0.50, 0.72, 0.86, k = { 1, 0.005, 0.00012 } } end -- (roaddress1: the light that comes through the falling water)
   -- the ground's surfaces / rock skin from the donor (by reference); patches of them between the chambers
   local T = dg.terrain or {}
   g.terrain = { surfaces = deep(T.surfaces) or {}, lumps = {}, mouths = deep(spec.mouths) }
@@ -216,7 +218,7 @@ function M.buildRoom(c, id, spec, backEntry)
   local patches = {}
   for i, ch in ipairs(spec.shape.chambers) do
     local s = skins[(i % max(1, #skins)) + 1]
-    if s then patches[#patches + 1] = { x = ch[1] + 10, z = ch[2] - 8, r = floor(ch[3] * 0.5), s = s, tint = { 196, 184, 170 } } end
+    if s then patches[#patches + 1] = { x = ch[1] + 10, z = ch[2] - 8, r = floor(ch[3] * (spec.damp and 0.98 or 0.5)), s = s, tint = spec.damp and { 122, 112, 96 } or { 196, 184, 170 } } end -- (roaddress1: `damp` = a wet floor behind a waterfall)
   end
   local keeps = M.keeps(spec)
   local flats = {}

@@ -1272,7 +1272,7 @@ function Gen4PartyMenu:drawMessage()
     local mon = self:party()[self.index]
     local text
     if self.mailMenu then
-      text = require('src.ui.HgssMailParty').partyText(self.game, 40, "Do what with\nthe Mail?")
+      text = require('src.ui.HgssMailParty').partyText(self.game, 40, require("src.core.Strings")("Do what with\nthe Mail?"))
     elseif self.itemMenu then
       text = self:word("promptItem", Strings.source("Do what with\nan item?"))
     else

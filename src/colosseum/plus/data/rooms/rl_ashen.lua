@@ -57,7 +57,7 @@ local props = {
   { id = "ra_flood", piece = "crowns.floodrig", x = 64, y = Y, z = -200, f = 300 },
   { id = "ra_gen", piece = "crowns.generator", x = 40, y = Y, z = -294, f = 300 },
   { id = "ra_crate1", piece = "crowns.crate", x = 90, y = Y, z = -288, f = 40 },
-  { id = "ra_crate2", piece = "crowns.crate", x = -104, y = Y, z = -296, f = 70 },
+  { id = "ra_crate2", piece = "crowns.field_case", x = -104, y = Y, z = -296, f = 70 },
 }
 return {
   kind = "room",

@@ -3,7 +3,7 @@
 -- ring of six INVERSION EMITTERS. mine/MineShapes: the winding way in (south) past two crystal side chambers, the HEART
 -- chamber, CAIRN's catwalk north, the ore-cart siding north-east where the escape starts.
 -- The beats (quests/i9.lua): C4 CAIRN on arrival (heart_in) -> WARDEN SKARN on the way in -> REFINER-ADMIN CAIRN, a double (Shadow
--- METAGROSS + Shadow VIBRAVA) -> THE RELIGHT (A at the Heartstone with Rui: any lead works, a LIGHT / RADIANT one gets its own
+-- SALAMENCE + Shadow SLOWKING) -> THE RELIGHT (A at the Heartstone with Rui: any lead works, a LIGHT / RADIANT one gets its own
 -- line) -> C5 the collapse, Cairn's cart, the chase out -> the sunset arrest by DEPUTY RHEA at the claim yard -> C6 the dawn.
 -- After the relight the stone shows gold (heartstone_gold, i9.relit). Original models: brightvein.heartstone / _gold / emitter.
 local ROCK = { room = "M2_out", mat = 7, px = { 356, 724, 246, 188 }, tile = 46 }

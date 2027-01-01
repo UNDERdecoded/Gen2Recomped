@@ -32,13 +32,15 @@ M.ROADS = {
 M.CLAIM = {
   slope = 26,        -- u of height change across a 192 u plot (round 1: 14, which refused most of the narrow canyon roads;
                      -- the editor's foundations / levels / datum take up the rest), scaled with a BIG CLAIM's size
-  maxOff = 2200,     -- centre from the road centre (past ~1300 the land climbs: the slope test refuses walls)
+  maxOff = false,    -- farclaim1 (user 2026-12-30: "we should be able to build it far from the road"): was 2200; the slope test and the
+                     -- land's edge are the only limits now (a number here = a limit from the road centre again)
+  edge = 260,        -- farclaim1: plot edge from the end of the terrain (was 500)
   gate = 1400,       -- centre from either end of the road (the gates / town vistas; a plot by the gate put Wes in its trigger)
   stop = 260,        -- plot edge beyond a stop's own circle (settlements, hideouts, outposts, caves, camps, oases)
   camp = 700,        -- centre from an enemy camp
   jump = 360,        -- centre from a jump site
   ghost = 160,       -- plot edge from another player's base shown on this road
-  edgeX = 4096 - 500, -- |x| of the plot's far edge (the terrain's chunks end at +-4096)
+  edgeX = 4096 - 260, -- |x| of the plot's far edge (the terrain's chunks end at +-4096)
 }
 
 -- the BIG CLAIM upgrade: half size 96 -> 160 (a multiple of the editor's 32 u cell: its dug cells stay put)

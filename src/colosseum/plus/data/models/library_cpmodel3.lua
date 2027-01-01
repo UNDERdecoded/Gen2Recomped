@@ -12,6 +12,6 @@ local list = {
 for _, n in ipairs({ "cr_hull_section", "cr_hull_bow", "cr_hull_stern", "cr_bridge", "gl_shards", "gl_spire", "gl_wall", "gl_dais", "or1_snow_rock", "village_sign", "road_gate_post", "shadow_lamp", "canvas_awning",
   "rope_coil", "gym_emblem", "ruin_column", "scope_small", "stone_bench", "standing_stone", "campfire", "bones", "net_rack", "barnacle_rock", "cr_gauge_panel", "coral_rock", "fallen_log", "cactus_barrel", "rowboat",
   "produce_crates", "fish_crates", "vent_valve", "gym_sign", "badge_plinth" }) do
-  list[#list + 1] = { id = "lib_" .. n .. "_lod", file = "models/lib_" .. n .. "_lod_cpm3.glb", title = "LIB-M3: far version of lib_" .. n }
+  list[#list + 1] = { id = "lib_" .. n .. "_lod", file = "models/lib_" .. n .. (n == "stone_bench" and "_lod_mi1.glb" --[[ mi1 ]] or n == "rowboat" and "_lod_oc1.glb" --[[ ocean1 ]] or "_lod_cpm3.glb"), title = "LIB-M3: far version of lib_" .. n }
 end
 return { kind = "models", list = list }

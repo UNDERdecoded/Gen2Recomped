@@ -422,6 +422,23 @@ function M.drawMarks(bag, ui, u, st)
   local list = M.rows(M.shadowFlags(f), M.shadowRows(f), function(id) return test(fl, id) end, M.members(st))
   local best
   for _, r in ipairs(list) do if r.species == sp and (not best or r.state == "purified" or (r.state == "snagged" and best.state == "met")) then best = r end end
+  if not best then -- play1: the + Shadow POKeMON have no disc flags, so none of them ever got its mark here
+    pcall(function()
+      local Boot = package.loaded["src.colosseum.plus.PlusBoot"]
+      local store = Boot and Boot.active and Boot.active.store
+      if not store then return end
+      local PS = require("src.colosseum.plus.PlusShadow")
+      local held, pure = {}, {}
+      for _, mem in ipairs(M.members(st)) do if mem.purified then pure[mem.purified] = true end; if mem.shadow and mem.shadow ~= 0 then held[mem.shadow] = true end end
+      for id, r in pairs(M.shadowRows(f)) do
+        if r.plus and r.species == sp then
+          local key = tostring(PS.keyOf(id))
+          local state = pure[id] and "purified" or (held[id] or store:flag("shadow.snag_" .. key)) and "snagged" or (store:flag("shadow.ko_" .. key) or store:flag("shadow.gone_" .. key)) and "met"
+          if state and (not best or state == "purified" or best.state == "met") then best = { state = state } end
+        end
+      end
+    end)
+  end
   if best then
     local B = Memo2.BOX or { x = 40 }
     local th = ui:lineHeight(1)

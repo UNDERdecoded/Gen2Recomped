@@ -208,6 +208,7 @@ function M.draw(g, f, r, sc, now)
     local tx = Ly.x + 10 * sc
     Sk().text(f, it.name, tx, dy0 + 6 * sc, { scale = sc * 0.9, w = Ly.w * 0.5, fit = true })
     local status = it.open and ("UNLOCKED - craft it at a WORKBENCH (%s tab)"):format(it.r and it.r.goods and "SUPPLIES" or "CRAFT") or ("UNLOCKS AT BUILDER LEVEL %d"):format(row.level) -- ocraft1: + SUPPLIES
+    do local ob = it.r and it.r.out and D().BUILD[tostring(it.r.out[1]):sub(3)]; local what = ob and ob.does or (it.r and it.r.goods and it.r.desc); if what then status = what .. (it.open and "  -  UNLOCKED" or "") end end -- outunlock1: what it does
     if it.w14 then status = (it.info and (it.info .. "  -  ") or "") .. (it.open and "UNLOCKED - place it in the EDITOR (BUILD tab)" or ("UNLOCKS AT BUILDER LEVEL %d"):format(row.level)) end
     Sk().text(f, status, tx, dy0 + 6 * sc + Sk().lineH(f, sc * 0.9), { scale = sc * 0.62, color = it.open and Sk().COL.green or Sk().COL.dim, w = Ly.w * 0.55, fit = true })
     -- the cost against the bag

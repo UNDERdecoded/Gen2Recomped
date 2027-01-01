@@ -136,7 +136,8 @@ function M.seat(f, e, a)
 end
 -- never seated: an explicit y (stacked on a prop, on a platform / level top, hung on a wall: its height is meant), `seat =
 -- false` on the record, and wall / hanging pieces
-M.NOSEAT = { "wall_lamp", "sconce", "hanging", "awning", "neon", "banner", "lamp_cone", "tube_light", "wall_" }
+M.NOSEAT = { "wall_lamp", "sconce", "hanging", "awning", "neon", "banner", "lamp_cone", "tube_light", "wall_",
+  "lily_pads" } -- lily1: they swim; seated on the relief they sank to the pond's bed
 function M.seatable(e)
   if type(e) ~= "table" or not e.piece or e.seat == false or e.noSeat then return false end
   if math.abs(tonumber(e.y) or 0) > 0.5 then return false end

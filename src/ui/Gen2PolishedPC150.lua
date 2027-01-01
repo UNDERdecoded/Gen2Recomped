@@ -97,11 +97,11 @@ end
 function M.moveBlocked(self, fromSlot, toSlot, mon, other)
   local game = self.game
   if fromSlot.party and toSlot.box and not other then
-    if M.lastHealthy(self, fromSlot.index) then return line(self, "lastMon", "That's your last\nhealthy Pokémon!") end
+    if M.lastHealthy(self, fromSlot.index) then return line(self, "lastMon", require("src.core.Strings")("That's your last\nhealthy Pokémon!")) end
     if #Boxes.active(game.save) >= Boxes.capacity() then return line(self, "boxFull", "The Box is full.") end
   end
   if fromSlot.party and toSlot.box and other and (other.hp or 0) <= 0 and M.lastHealthy(self, fromSlot.index) then
-    return line(self, "lastMon", "That's your last\nhealthy Pokémon!")
+    return line(self, "lastMon", require("src.core.Strings")("That's your last\nhealthy Pokémon!"))
   end
   if fromSlot.box and toSlot.party and not other and #game.save.party >= 6 then
     return line(self, "partyFull", "The party is full.")
@@ -131,10 +131,10 @@ function M.act(self, role, s)
     return
   elseif role == "release" then
     local r = M.canRelease(self, s)
-    if r == 1 then return say(self, line(self, "lastMon", "That's your last\nhealthy Pokémon!")) end
-    if r == 2 then return say(self, line(self, "cantReleaseEgg", "You can't release\nan Egg!")) end
+    if r == 1 then return say(self, line(self, "lastMon", require("src.core.Strings")("That's your last\nhealthy Pokémon!"))) end
+    if r == 2 then return say(self, line(self, "cantReleaseEgg", require("src.core.Strings")("You can't release\nan Egg!"))) end
     if r ~= 0 then return end
-    return ask(self, fill(line(self, "reallyRelease", "Really release\n{RAM:x}?"), mon, game), function(yes)
+    return ask(self, fill(line(self, "reallyRelease", require("src.core.Strings")("Really release\n{RAM:x}?")), mon, game), function(yes)
       if not yes then return end
       local l = self:listOf(s)
       if l and l[s.index] == mon then table.remove(l, s.index) end
@@ -152,7 +152,7 @@ function M.act(self, role, s)
     local nm = (game.data.items[held] or {}).name or tostring(held)
     local _, err = require("src.inventory.Bag").takeHeld(game.save, mon, game.data)
     if err == "full" then return say(self, line(self, "packFull", "The Bag is full...")) end
-    local t = line(self, "movedToPack", "Moved {RAM:x}\nto Bag.")
+    local t = line(self, "movedToPack", require("src.core.Strings")("Moved {RAM:x}\nto Bag."))
     return say(self, (t:gsub("{RAM:[^}]*}", function() return nm end)))
   elseif role == "change" then
     return M.openList(self, "change")
@@ -171,7 +171,7 @@ function M.openItemMenu(self, s)
   local game = self.game
   local mon = self:monAt(s)
   if not mon then return end
-  if isEgg(mon) then return say(self, line(self, "eggItem", "Eggs can't hold\nitems.")) end
+  if isEgg(mon) then return say(self, line(self, "eggItem", require("src.core.Strings")("Eggs can't hold\nitems."))) end
   local m = self.T150.menus or {}
   local h = (not mon.item or mon.item == 0) and m.none or (hasMail(game, mon) and m.mail or m.item)
   if not h then return end
@@ -197,9 +197,9 @@ end
 
 function M.releaseAll(self)
   local game = self.game
-  ask(self, line(self, "reallyReleaseBox", "Really release all\nPokémon in this Box?"), function(yes)
+  ask(self, line(self, "reallyReleaseBox", require("src.core.Strings")("Really release all\nPokémon in this Box?")), function(yes)
     if not yes then return end
-    ask(self, line(self, "cantRecall", "You can't recall\nreleased Pokémon."), function(yes2)
+    ask(self, line(self, "cantRecall", require("src.core.Strings")("You can't recall\nreleased Pokémon.")), function(yes2)
       if not yes2 then return end
       local box = Boxes.active(game.save)
       local released, kept = 0, 0
@@ -207,9 +207,9 @@ function M.releaseAll(self)
         if isEgg(box[i]) then kept = kept + 1 else table.remove(box, i) released = released + 1 end
       end
       self:loadPic()
-      if released + kept == 0 then return say(self, line(self, "nothingThere", "There's nothing\nthere.")) end
-      if released == 0 then return say(self, line(self, "nothingReleased", "Nothing was\nreleased.")) end
-      local t = line(self, "releasedX", "Released\n{RAM:x} Pokémon.")
+      if released + kept == 0 then return say(self, line(self, "nothingThere", require("src.core.Strings")("There's nothing\nthere."))) end
+      if released == 0 then return say(self, line(self, "nothingReleased", require("src.core.Strings")("Nothing was\nreleased."))) end
+      local t = line(self, "releasedX", require("src.core.Strings")("Released\n{RAM:x} Pokémon."))
       say(self, (t:gsub("{RAM:[^}]*}", tostring(released))))
     end, true)
   end, true)
@@ -278,7 +278,7 @@ function M.update(self)
   end
   if input(self, "b") then
     if self.held then self.held = nil self:loadPic() return true end
-    ask(self, line(self, "continue", "Continue Box\noperations?"), function(yes)
+    ask(self, line(self, "continue", require("src.core.Strings")("Continue Box\noperations?")), function(yes)
       if not yes then self:close() end
     end)
     return true

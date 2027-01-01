@@ -34,6 +34,8 @@ for i = 1, 8 do
     props[#props + 1] = { id = "rail_car_seat_s" .. i, piece = "rb2.seats", x = x, y = 0, z = 20, f = 180 }
   end
 end
+-- im1: the two free window bays at the car's ends: the padded pair with its lamp table (piece rb1.seat), turned to the window, clear of the aisle
+for n, x in ipairs({ -178, 140 }) do props[#props + 1] = { id = "rail_car_pair_" .. n, piece = "rb1.seat", x = x, y = 0, z = -12, f = 90, scale = 0.66 } end
 -- the land outside, sliding past (RailCar): two strips a layer, end to end
 for n, x in ipairs({ -400, 400 }) do props[#props + 1] = { id = "rail_sc_far_" .. n, piece = "rb2.far", x = x, y = -16, z = -760, f = 0, scale = 1.6, solid = false, noSeat = true } end
 for n, x in ipairs({ -300, 300 }) do props[#props + 1] = { id = "rail_sc_mid_" .. n, piece = "rb2.mid", x = x, y = -16, z = -240, f = 0, solid = false, noSeat = true } end

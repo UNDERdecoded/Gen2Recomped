@@ -13,7 +13,7 @@ return {
     { id = "lib_trail_box", file = "models/lib_trail_box_mp1.glb", title = "LIB-L10: Rangers' trail box" }, -- legends13: MODELS+ r1's rebuild
     { id = "lib_relay_dish", file = "models/lib_relay_dish_mp1.glb", -- legends13: MODELS+ r1's rebuild
       title = "LIB-L10: Relay dish on a lattice stand" },
-    { id = "lib_relay_rack", file = "models/lib_relay_rack_mp1.glb", -- legends13: MODELS+ r1's rebuild
+    { id = "lib_relay_rack", file = "models/lib_relay_rack_ms3.glb", -- legends13: MODELS+ r1's rebuild
       title = "LIB-L10: Signals equipment rack" },
   },
 }

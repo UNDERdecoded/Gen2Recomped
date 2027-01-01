@@ -68,9 +68,16 @@ return {
     newDoor = { x = 300, y = 0, z = 18980, r = 14, h = 4000, to = { room = "plus:i1_trail", entry = 1 } },
     newEntry = { at = { 196, 0, 18980, 270 }, backDoor = { room = "plus:i1_trail", door = "trail_out" } },
     decor = {
-      { "desert.rock_arch", 276, 18980, 270, 0.9 },
-      { "desert.hoodoo_a", 280, 18930, 0, 1.2 }, { "desert.hoodoo_b", 284, 19034, 320, 1.1 },
-      { "desert.rock_ledge", 330, 18910, 0, 1.0 }, { "desert.rock_ledge", 330, 19050, 180, 1.0 },
+      -- trailmouth1 (user 2026-12-30: "there's just a few rock arches and it doesn't make sense ... more of an enclosed structure or
+      -- cave look so it's not just a random arch that teleports you"): a timbered mouth in a sandstone outcrop that closes behind and
+      -- beside it - cliff walls, spurs and boulders in one mass, the tunnel's dark behind the door
+      { "road_pola.cave_mouth_sand", 322, 18980, 270, 1.35 },
+      { "legends.mesa_wall", 372, 18925, 272, 0.95 }, { "legends.mesa_wall", 372, 19035, 268, 0.95 },
+      { "legends.mesa_wall", 420, 18872, 200, 0.8 }, { "legends.mesa_wall", 420, 19088, 340, 0.8 },
+      { "legends.mesa_spur", 340, 18896, 262, 0.95 }, { "legends.mesa_spur", 340, 19064, 278, 0.95 },
+      { "desert.rock_blocks", 318, 18930, 20, 1.3 }, { "desert.rock_blocks", 318, 19032, 200, 1.3 },
+      { "desert.boulder_a", 350, 18860, 40, 1.4 }, { "desert.boulder_a", 350, 19102, 220, 1.4 },
+      { "desert.rock_cluster", 300, 18908, 10, 1.1 }, { "desert.rock_cluster", 300, 19054, 170, 1.1 },
       { "desert.rock_cluster", 250, 18916, 340, 0.8 }, { "desert.boulder_j", 252, 19044, 300, 0.9 },
       { "lights.barrel_lantern", 238, 18956, 0, 1.0 }, { "lights.barrel_lantern", 238, 19004, 0, 1.0 },
       { "outskirt.fence_run_b", 232, 18930, 90, 0.5 }, { "outskirt.fence_run_b", 232, 19030, 90, 0.5 },

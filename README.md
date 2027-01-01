@@ -106,6 +106,12 @@ The packaged app contains neither a ROM nor pre-extracted game data. Music,
 sound effects, and cries are synthesized while the game runs from compact
 audio channel programs copied out of the verified ROM.
 
+### Playing online
+
+Every game has a **LINK** menu for trading, battling and walking around together. No
+account is needed. Step-by-step instructions are in the launcher under
+**Online Hub → HOW TO PLAY ONLINE**, and in [docs/online-guide.md](docs/online-guide.md).
+
 ### A note on Windows Defender warnings
 
 Windows Defender sometimes flags LÖVE builds with a generic machine-learning

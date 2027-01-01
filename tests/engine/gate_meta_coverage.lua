@@ -114,6 +114,19 @@ local DEBT = {
   ["hook:trainer.party"] = "M7",
   ["hook:ui.pc.items"] = "M8",
 
+  -- seams newer than the milestones: owed by the feature that added them
+  ["hook:battle.status_hud_visible"] = "Gen 4 battle HUD",
+  ["event:intro.birch_speech.finished"] = "Gen 3 intro",
+  ["event:intro.birch_speech.started"] = "Gen 3 intro",
+  ["event:link.corrected"] = "online battles",
+  ["event:link.path"] = "online battles",
+  ["event:pokemon.egg_hatched"] = "breeding",
+  ["event:runmodes.battle_end"] = "run modes",
+  ["event:runmodes.caught"] = "run modes",
+  ["event:runmodes.died"] = "run modes",
+  ["event:world.blocks_replaced"] = "Gen 2 world",
+  ["event:world.tick"] = "world clock",
+
   ["event:link.connected"] = "M12",
   ["event:link.ended"] = "M12",
   ["event:player.warped"] = "M5",

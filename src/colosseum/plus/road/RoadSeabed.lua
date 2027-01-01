@@ -226,7 +226,7 @@ function M.kind(S, x, z, T)
   if M.tunnelAt(S, x, z, 0) then return T.KIND.wash end
   if sh and sh.kelp and vnoise(x, z, 200, S.seed + 9) > 0.35 then return T.KIND.green end
   if sh and sh.coral and vnoise(x, z, 170, S.seed + 10) > 0.4 then return T.KIND.hardpan end
-  if vnoise(x, z, 400, S.seed + 11) > 0.72 then return T.KIND.hardpan end
+  if M.SPECKS and vnoise(x, z, 400, S.seed + 11) > 0.72 then return T.KIND.hardpan end -- under1: off (the peak of the noise coloured one thin row of tiles: a long brown slab lay in the cove)
   return T.KIND.sand
 end
 

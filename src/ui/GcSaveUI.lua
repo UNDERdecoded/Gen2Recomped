@@ -433,7 +433,7 @@ function M.openPicker(imp, version, deps, purpose, m)
   local fs = M.fs()
   if fs and fs.createDirectory then pcall(fs.createDirectory, M.INBOX) end
   local dir = fs and fs.getSaveDirectory and fs.getSaveDirectory() or "the save folder"
-  notice(imp, version, true, ("No file was picked. You can also copy a .gci or memory card image into:\n%s/%s/ and press Import save again."):format(dir, M.INBOX))
+  notice(imp, version, true, require("src.core.Strings")("No file was picked. You can also copy a .gci or memory card image into:\n%s/%s/ and press Import save again.", dir, M.INBOX))
   return true
 end
 

@@ -254,8 +254,8 @@ return {
       if p.scenePlay then
         p.scenePlay("seen_dome", {
           { on = { "lq05_lock_console", "player" }, frame = "two", from = 0, say = "arrive_dome" },
-          { on = "a_core", frame = "medium", from = 0, elev = 38, secs = 2.4, hold = 0.6 },
-          { on = "player", frame = "two", with = "rui", secs = 1.2, who = "rui", say = "rui_dome" },
+          { on = "a_core", frame = "medium", from = 0, elev = 38, secs = 0, hold = 3.0 }, -- smallbugs: a cut (the flight there went through the dome's roof)
+          { on = "player", frame = "two", with = "rui", secs = 0, who = "rui", say = "rui_dome" },
         })
         return
       end

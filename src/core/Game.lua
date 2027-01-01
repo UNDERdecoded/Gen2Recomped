@@ -809,6 +809,18 @@ function Game.wantsThisSurface(state)
   return w == uw and h == uh
 end
 
+-- The visible state that paints the WHOLE WINDOW as one picture instead of
+-- drawing on the UI surface (BattleState:paintsWindow: BATTLE UI = COLOSSEUM /
+-- XD), or nil -- every other frame of every game.  -- battleui1
+function Game.windowSceneInStack(stack, from)
+  local states = stack and stack.states or {}
+  for i = #states, math.max(1, from or 1), -1 do
+    local state = states[i]
+    if state and state.paintsWindow and state:paintsWindow() then return state end
+  end
+  return nil
+end
+
 function Game.nativeSurfaceInStack(stack)
   for i = #(stack and stack.states or {}), 1, -1 do
     local state = stack.states[i]
@@ -1160,7 +1172,11 @@ function Game:_draw()
   -- menu to its top right, and the whole UI steps down with the zoom.
   Renderer.uiCentered = not Game.dynamicUI(self.save)
   Renderer.uiAnchorHold = Game.uiAnchorsHeldInStack(self.stack)
-  Renderer:beginFrame(worldBelow)
+  -- a state that paints the whole window itself (a battle in Colosseum's or
+  -- XD's battle screen) leaves the UI canvas clear under it: Renderer.sceneBack
+  local scene = Game.windowSceneInStack(self.stack, drawFrom)
+  Renderer:beginFrame(worldBelow or scene ~= nil)
+  if scene then scene:paintWindow() end
   -- SINGLE-SCREEN DS PLAY: an opaque DS screen at the bottom of what is
   -- drawn (a menu, the bag, the box -- no world pass under it) is drawn with
   -- everything over it at the window's scale, letters smoothed, rather than

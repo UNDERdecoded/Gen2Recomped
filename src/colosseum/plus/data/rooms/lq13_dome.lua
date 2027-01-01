@@ -29,7 +29,8 @@ return {
   -- 1 = in at the door (south)
   entries = { { 0, 0, 118, 180 } },
   ground = {
-    seatProps = true, -- legends17: wide pieces seated on the terrain under their whole footprint (legends/LegendGround)
+    drawn = "own", -- im1 (user 2026-12-31: "make sure indoors of the buildings match the outdoor shapes"): im1.obs_hall is the floor, the walks and the round walls; the record below keeps every level, ramp and wall for the collision
+    blocks = { { -160, -190, -106, -184 }, { 106, -190, 160, -184 }, { -160, -184, -115, -178 }, { 115, -184, 160, -178 }, { -160, -178, -124, -172 }, { 124, -178, 160, -172 }, { -160, -172, -132, -166 }, { 132, -172, 160, -166 }, { -160, -166, -139, -160 }, { 139, -166, 160, -160 }, { -160, 140, -142, 145 }, { -160, 145, -134, 152 } }, -- im1: the round wall's corners
     kind = "hall", x0 = -150, z0 = -190, x1 = 150, z1 = 150,
     camCut = { h = 12 },
     wallH = 110,
@@ -57,18 +58,6 @@ return {
     clear = { 0.02, 0.03, 0.07 },
     light = { amb = { 0.34, 0.36, 0.5 }, inf = { { 0.2, 0.9, -0.3, 0.5, 0.56, 0.8 } },
       pts = { { 0, 70, -110, 0.6, 0.55, 1.0 }, { -110, 40, 80, 1.0, 0.8, 0.55 }, { 90, 40, 60, 1.0, 0.8, 0.55 } } },
-    polish = {
-      faces = false,
-      hall = {
-        pilasters = { every = 50, w = 8, d = 6, s = "band", base = { h = 6, d = 2, s = "plate" }, cap = { h = 5, d = 3, s = "band" } },
-        ledges = { { y = 26, h = 3, d = 5, s = "band" }, { y = 70, h = 3, d = 5, s = "band" } },
-        cornice = { h = 8, d = 5, s = "band" },
-        skirting = { h = 6, d = 1.5, s = "plate" },
-        floor = { nosing = { s = "band", h = 2.4, d = 2.5 }, ao = { w = 16, a = 0.5 } },
-        rim = { w = 100, s = "band", face = "wall", tint = { 150, 154, 170 } },
-        apron = { depth = 140, s = "floor", tint = { 120, 124, 140 } },
-      },
-    },
   },
   space = { sky = { stars = 1400, seed = 13 },
     -- legends15 (density): STAR-MAP consoles on the floor and the TRACKING SCREENS on the north wall (violet with VESK's
@@ -77,6 +66,7 @@ return {
     screens = { { x0 = -96, x1 = -24, z = -188, y0 = 34, y1 = 74 }, { x0 = 24, x1 = 96, z = -188, y0 = 34, y1 = 74 } },
     screenLit = BROKEN },
   look = {
+    cam = { dist = 250, pitch = 0.64 }, -- im1: lower and further back: the round wall and the dome's foot are in the picture
     decals = { -- legends15 (density): CABLE RUNS from the consoles and the motor to the pier, oil, scuffs on the plates
       { -60, 30, 10, 70, 60, kind = "ruts", c = { 20, 22, 28 }, a = 0.6 }, { 60, 30, 10, 70, -60, kind = "ruts", c = { 20, 22, 28 }, a = 0.6 },
       { -70, 90, 8, 60, 90, kind = "ruts", c = { 20, 22, 28 }, a = 0.55 }, { 0, 70, 8, 40, 0, kind = "ruts", c = { 20, 22, 28 }, a = 0.5 },
@@ -124,6 +114,7 @@ return {
     { id = "lq13_aid", x = 90, y = 0, z = 100, w = 12, d = 10, script = "lq13.first_aid" },
   },
   props = {
+    { id = "obs_hall", piece = "im1.obs_hall", x = 0, y = 0, z = 0, f = 0, scale = 1, solid = false },
     -- THE GREAT TELESCOPE on its pier (original), the console desk, the chart table
     { id = "scope", piece = "legends.telescope", x = 0, y = 0, z = -10, f = 0, scale = 1.25 },
     { id = "console1", piece = "legends.relay_rack", x = 60, y = 0, z = -100, f = 0, scale = 0.9 },
@@ -144,9 +135,8 @@ return {
     { id = "f_lamp1", piece = "lights.lamp_stand", x = -70, y = 0, z = 110, f = 0 },
     { id = "f_lamp2", piece = "lights.lamp_stand", x = 110, y = 0, z = 70, f = 0 },
     { id = "f_aid", piece = "legends.trail_box", x = 104, y = 0, z = 110, f = 0, scale = 0.9 },
-    { id = "w_lamp1", piece = "lights.wall_lamp_round", x = -148, y = 60, z = 0, f = 90, solid = false },
-    { id = "w_lamp2", piece = "lights.wall_lamp_round", x = 148, y = 60, z = 0, f = 270, solid = false },
-    { id = "w_bar", piece = "lights.red_light_bar", x = 0, y = 96, z = -188, f = 0, solid = false },
+    { id = "w_lamp1", piece = "lights.wall_lamp_round", x = -208, y = 74, z = -28, f = 90, solid = false },
+    { id = "w_lamp2", piece = "lights.wall_lamp_round", x = 208, y = 74, z = -28, f = 270, solid = false },
     -- legends15 (density): the telescope's base (clamps, cylinders, a lamp stand on the dais), the consoles' chairs and
     -- panels, cable drums and pipe runs along the walls, the vestibule's lockers and crates, the catwalks' railings
     { id = "d_clamp1", piece = "cipher_lab.floor_clamp", x = -26, y = 6, z = -10, f = 90, scale = 0.9, solid = false },
@@ -160,9 +150,6 @@ return {
     { id = "d_chair2", piece = "interiors.office_chair", x = -70, y = 0, z = 2, f = 180, scale = 0.9, solid = false },
     { id = "d_chair3", piece = "interiors.office_chair", x = 70, y = 0, z = 2, f = 180, scale = 0.9, solid = false },
     { id = "d_chair4", piece = "interiors.office_chair", x = 92, y = 0, z = 2, f = 180, scale = 0.9, solid = false },
-    { id = "d_term1", piece = "signage.wall_terminal", x = -148, y = 6, z = -90, f = 90, solid = false },
-    { id = "d_term2", piece = "signage.wall_terminal", x = 148, y = 6, z = -90, f = 270, solid = false },
-    { id = "d_screen", piece = "signage.screen_green", x = 0, y = 40, z = 148, f = 180, solid = false },
     { id = "d_pipe1", piece = "under.pipe_straight", x = -140, y = 0, z = 40, f = 0, scale = 0.8, solid = false },
     { id = "d_pipe2", piece = "under.pipe_straight", x = 140, y = 0, z = 40, f = 0, scale = 0.8, solid = false },
     { id = "d_duct", piece = "under.duct_corrugated", x = 140, y = 0, z = -110, f = 0, scale = 0.7, solid = false },

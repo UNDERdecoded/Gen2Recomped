@@ -19,6 +19,7 @@ return {
   title = "SALTWIND SEABED",
   road = "SEA1D",
   underwater = true,
+  underLook = { "reef", regions = { cove = "reef", coral = "reef", trench = { "deep", caus = 0.09, beams = 0.14, near = { 0.05, 0.28, 0.46 }, keep = { 0.38, 0.58, 0.78 } }, kelp = "kelp", drift = "wreck", wreck = "wreck", ruins = "ruin" } }, -- under1: the look below the water (plus/under/UnderLook1)
   entries = {
     { 500, 0, 1500, 0 },        -- (1, 2: no road ends down here)
     { 500, 0, 1500, 0 },
@@ -50,12 +51,23 @@ return {
     { "snagem.wreck_hull", 2050, 7300, 160, 1.4 },
     { "original2.anchor", 2250, 7560, 200, 1 },
     { "original2.rowboat", 300, 1250, 150, 1 },
-    { "original3.ruin_column", 2760, 9560, 190, 1 },
-    { "original3.ruin_column", 3040, 9560, 170, 1 },
-    { "original3.ruin_column", 2760, 9780, 190, 1 },
-    { "original3.ruin_column", 3040, 9780, 170, 1 },
+    { "reef1.column_sunk", 2760, 9560, 190, 1 },
+    { "reef1.column_sunk", 3040, 9560, 170, 1 },
+    { "reef1.column_sunk", 2760, 9780, 190, 1 },
+    { "reef1.column_sunk", 3040, 9780, 170, 1 },
     { "phenac.wall_block", 2900, 9850, 180, 4 },
     { "desert.rock_arch", 2900, 10010, 180, 2.2, solid = false },
+    -- under1: landmarks to find the way by, one or two in every region (none blocks the way; big ones stay off the edges of the trench,
+    -- the wreck field and the ruins)
+    { "reef1.reef_arch", 800, 2560, 0, 2.2, solid = false }, { "reef1.reef_head", 260, 1780, 40, 1.5 }, { "reef1.reef_head", -330, 900, 200, 1.2 }, { "reef1.anchor_chain", 690, 1250, 330, 1.0 },
+    { "reef1.giant_clam", 380, 1660, 20, 1.3 }, { "reef1.sea_chest", 1010, 1900, 200, 0.8 }, { "reef1.amphorae", -60, 1390, 60, 0.9 }, { "reef1.shell_bed", 560, 1600, 10, 1.4, solid = false },
+    { "reef1.reef_head", 690, 3790, 90, 1.7 }, { "reef1.reef_head", 1080, 3560, 300, 1.3 }, { "reef1.reef_head", 1930, 5020, 180, 1.9 }, { "reef1.reef_head", 1480, 5290, 20, 1.4 }, { "reef1.reef_arch", 1800, 4470, 70, 1.8, solid = false },
+    { "reef1.giant_clam", 950, 3890, 340, 1.4 }, { "reef1.giant_clam", 1640, 4900, 60, 1.2 }, { "reef1.coral_table", 800, 4110, 30, 2.6, solid = false }, { "reef1.coral_table", 1880, 4720, 200, 2.8, solid = false },
+    { "reef1.whale_bones", -2560, 3150, 25, 1.25, solid = false }, { "reef1.vent_chimney", -2660, 2700, 0, 1.3 }, { "reef1.vent_chimney", -2380, 3380, 90, 1.1 }, { "reef1.glow_whips", -2440, 2960, 0, 1.8, solid = false }, { "reef1.glow_bulbs", -2560, 2850, 0, 1.8, solid = false },
+    { "reef1.reef_arch", -1440, 8060, 0, 1.9, solid = false }, { "reef1.reef_head", -1720, 7260, 130, 1.4 }, { "reef1.anchor_chain", -1290, 7240, 40, 0.9 }, { "reef1.mast_broken", -1360, 7560, 300, 1.2 },
+    { "reef1.ship_ribs", -900, 9010, 65, 1.15, solid = false }, { "reef1.amphorae", -1250, 9230, 120, 1.0 }, { "reef1.sea_chest", -1010, 9290, 20, 0.8 },
+    { "reef1.mast_broken", 2250, 7500, 20, 1.3 }, { "reef1.anchor_chain", 2480, 7900, 250, 1.1 },
+    { "reef1.orre_gate", 2900, 9400, 180, 1.7, solid = false }, { "reef1.orre_guardian", 2720, 9690, 60, 1.5 }, { "reef1.amphorae", 3010, 9640, 30, 1.0 }, { "reef1.reef_head", 2800, 10700, 0, 1.0 },
     } },
     seabed = {
       level = 0,

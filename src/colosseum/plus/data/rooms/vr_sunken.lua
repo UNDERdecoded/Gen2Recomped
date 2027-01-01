@@ -17,6 +17,7 @@ return {
   title = "VICTORY ROAD - DROWNED GALLERY",
   densityClass = "cave",
   underwater = true,
+  underLook = { "ruin", surface = 240, caus = 0.28 }, -- under1: the look below the water (plus/under/UnderLook1)
   -- 1 = dived down from the UNDERLAKE's rock well (under its shaft); 2 = dived down from the WELLSPRING's pool
   entries = { { 150, 0, 226, 180 }, { -130, 20, -196, 0 } },
   ground = {
@@ -72,29 +73,42 @@ return {
     { id = "vs_rails", kind = "sign", x = 30, y = 0, z = 136, f = 200, look = "league.vs_rails", piece = "phenac.wall_block" },
   },
   props = {
+    -- under1: dressed along the walls, off every way, item and wheel (nothing here blocks)
+    { id = "un_1", piece = "reef1.sea_fan", x = 66, y = 0, z = 26, f = 2, scale = 1.02, solid = false }, { id = "un_2", piece = "reef1.sea_fan", x = -234, y = 20, z = -144, f = 107, scale = 1.18, solid = false },
+    { id = "un_3", piece = "original.seaweed", x = 146, y = 0, z = -24, f = 240, scale = 1.18, solid = false }, { id = "un_4", piece = "original.seaweed", x = -114, y = 20, z = -284, f = 152, scale = 1.05, solid = false },
+    { id = "un_5", piece = "original.seaweed", x = -4, y = 0, z = 66, f = 335, scale = 0.81, solid = false }, { id = "un_6", piece = "original.seaweed", x = -224, y = 20, z = -204, f = 158, scale = 1.03, solid = false },
+    { id = "un_7", piece = "reef1.kelp_short", x = -124, y = 0, z = 66, f = 159, scale = 0.97, solid = false }, { id = "un_8", piece = "reef1.kelp_short", x = 76, y = 0, z = 186, f = 162, scale = 1.07, solid = false },
+    { id = "un_9", piece = "reef1.kelp_short", x = -54, y = 0, z = 106, f = 244, scale = 0.95, solid = false }, { id = "un_10", piece = "reef1.kelp_short", x = -64, y = 0, z = 26, f = 310, scale = 0.98, solid = false },
+    { id = "un_11", piece = "reef1.kelp_short", x = -184, y = 20, z = -174, f = 218, scale = 0.86, solid = false }, { id = "un_12", piece = "reef1.glow_bulbs", x = -134, y = 20, z = -164, f = 151, scale = 1.09, solid = false },
+    { id = "un_13", piece = "reef1.glow_bulbs", x = -184, y = 20, z = -84, f = 344, scale = 0.96, solid = false }, { id = "un_14", piece = "reef1.glow_bulbs", x = -104, y = 0, z = 116, f = 251, scale = 0.86, solid = false },
+    { id = "un_15", piece = "original3.ruin_column", x = 166, y = 0, z = 196, f = 25, scale = 0.94, solid = false }, { id = "un_16", piece = "original3.ruin_column", x = -64, y = 20, z = -134, f = 212, scale = 0.93, solid = false },
+    { id = "un_17", piece = "reef1.shell_bed", x = -114, y = 20, z = -104, f = 109, scale = 0.82, solid = false }, { id = "un_18", piece = "reef1.shell_bed", x = -54, y = 20, z = -204, f = 359, scale = 0.94, solid = false },
+    { id = "un_19", piece = "reef1.shell_bed", x = -174, y = 20, z = -244, f = 129, scale = 0.94, solid = false }, { id = "un_20", piece = "reef1.amphorae", x = -4, y = 0, z = 156, f = 86, scale = 0.64, solid = false },
+    { id = "un_21", piece = "reef1.amphorae", x = -104, y = 0, z = -4, f = 302, scale = 0.77, solid = false }, { id = "un_22", piece = "reef1.amphorae", x = -164, y = 20, z = -134, f = 18, scale = 0.69, solid = false },
+    -- /under1
     -- the bore: the drowned survey rails (mossy planks), kelp, the rangers' old crates
-    { id = "vs_rail1", piece = "relic_forest.plank_mossy", x = 100, y = 0, z = 186, f = 35, scale = 2, solid = false },
-    { id = "vs_rail2", piece = "relic_forest.plank_mossy", x = 56, y = 0, z = 164, f = 30, scale = 2, solid = false },
+    { id = "vs_rail1", piece = "reef1.planks_sunk", x = 100, y = 0, z = 186, f = 35, scale = 1, solid = false },
+    { id = "vs_rail2", piece = "reef1.planks_sunk", x = 56, y = 0, z = 164, f = 30, scale = 1, solid = false },
     { id = "vs_kelp1", piece = "original3.kelp_tall", x = 190, y = 0, z = 250, f = 0, solid = false, scale = 1.2 },
     { id = "vs_kelp2", piece = "original3.kelp_tall", x = 110, y = 0, z = 250, f = 90, solid = false },
     { id = "vs_weed1", piece = "original.seaweed", x = 70, y = 0, z = 210, f = 40, solid = false },
-    { id = "vs_crate1", piece = "under.crate_box", x = -6, y = 0, z = 178, f = 20, scale = 0.6 },
+    { id = "vs_crate1", piece = "reef1.crate_sunk", x = -6, y = 0, z = 178, f = 20, scale = 0.84 },
     -- the gallery: the survey hall's columns and wall stone, coral
-    { id = "vs_col1", piece = "original3.ruin_column", x = -120, y = 0, z = 110, f = 0, scale = 0.9 },
-    { id = "vs_col2", piece = "original3.ruin_column", x = -20, y = 0, z = 60, f = 30, scale = 0.8 },
-    { id = "vs_col3", piece = "original3.ruin_column", x = -150, y = 0, z = -6, f = 0, scale = 0.8 },
+    { id = "vs_col1", piece = "reef1.column_sunk", x = -120, y = 0, z = 110, f = 0, scale = 0.9 },
+    { id = "vs_col2", piece = "reef1.column_sunk", x = -20, y = 0, z = 60, f = 30, scale = 0.8 },
+    { id = "vs_col3", piece = "reef1.column_sunk", x = -150, y = 0, z = -6, f = 0, scale = 0.8 },
     { id = "vs_block", piece = "phenac.wall_block", x = -40, y = 0, z = 126, f = 15, scale = 0.6 },
     { id = "vs_coral1", piece = "original.coral_rock", x = -100, y = 0, z = 40, f = 60, scale = 0.8 },
     { id = "vs_weed2", piece = "original.seaweed", x = -30, y = 0, z = 96, f = 0, solid = false },
     { id = "vs_weed3", piece = "original.seaweed", x = -150, y = 0, z = 30, f = 120, solid = false, scale = 1.2 },
     -- the survey cache: a sunken crate stack, barnacled rock
-    { id = "vs_crate2", piece = "under.crate_box", x = 176, y = 0, z = -46, f = 300, scale = 0.6 },
+    { id = "vs_crate2", piece = "reef1.crate_sunk", x = 176, y = 0, z = -46, f = 300, scale = 0.84 },
     { id = "vs_barn1", piece = "original3.barnacle_rock", x = 130, y = 0, z = -56, f = 0, scale = 0.7 },
     { id = "vs_kelp3", piece = "original3.kelp_tall", x = 166, y = 0, z = -10, f = 30, solid = false },
     -- the north shelf: kelp round the shaft, a fallen column
     { id = "vs_kelp4", piece = "original3.kelp_tall", x = -190, y = 20, z = -240, f = 0, solid = false },
     { id = "vs_kelp5", piece = "original3.kelp_tall", x = -80, y = 20, z = -250, f = 60, solid = false, scale = 1.1 },
-    { id = "vs_col4", piece = "original3.ruin_column", x = -200, y = 20, z = -110, f = 10, scale = 0.7 },
+    { id = "vs_col4", piece = "reef1.column_sunk", x = -200, y = 20, z = -110, f = 10, scale = 0.7 },
     { id = "vs_coral2", piece = "original.coral_rock", x = -60, y = 20, z = -150, f = 200, scale = 0.8 },
   },
   finds = {

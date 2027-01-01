@@ -39,7 +39,7 @@ function Gen45Hatch.lines(game, name)
   local rows = Gen45Hatch.LINES[family() or "platinum"]
   return line(game, rows.oh, name, "Oh?"),
     line(game, rows.hatched, name, ("%s hatched from the Egg!"):format(name)),
-    line(game, rows.ask, name, ("Would you like to nickname the newly\nhatched %s?"):format(name))
+    line(game, rows.ask, name, require("src.core.Strings")("Would you like to nickname the newly\nhatched %s?", name))
 end
 
 return Gen45Hatch

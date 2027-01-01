@@ -206,7 +206,7 @@ function GhostInteract:draw()
   end
   if self.kind == "waiting" then
     local text = self.accepted and "Linking up..." or
-      ("Waiting for %s...\n(B: cancel)"):format(self.name)
+      require("src.core.Strings")("Waiting for %s...\n(B: cancel)", self.name)
     WorldUi.drawText(st, x, textY(text), boxW, text) -- onlmods6
     return
   end

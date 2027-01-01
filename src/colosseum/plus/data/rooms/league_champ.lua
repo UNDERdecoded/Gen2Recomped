@@ -27,6 +27,7 @@ return {
   ground = {
     seatProps = true,
     kind = "hall", x0 = -90, z0 = -170, x1 = 90, z1 = 150,
+    openWalls = true, -- im1 (user 2026-12-31: "make sure indoors of the buildings match the outdoor shapes and styles"): im1.league_champ is the outer walls, in the outside's marble, leaded windows and frieze
     wallH = 110,
     south = { h = 9, gaps = { { -16, 16 } }, porch = 20 },
     camCut = { h = 10, cope = "capb", capTex = WALL, capTint = { 180, 170, 150 } },
@@ -41,11 +42,6 @@ return {
       doorways = { { x = 0, z = -170, y = 0, f = 0, kind = "door", w = 24, h = 30, depth = 4 } }, -- the HALL OF FAME door (north)
       hall = {
         surfaces = { carpet = CARPET },
-        -- (zfight1: base h 9, not 7 - its top sat flush with the skirting's top, same band surface = 44 coplanar overlaps)
-        pilasters = { every = 48, w = 12, d = 6, s = "plate", base = { h = 9, d = 2, s = "band" }, cap = { h = 6, d = 3, s = "band" } },
-        cornice = { h = 10, d = 6, s = "band" },
-        skirting = { h = 7, d = 1.5, s = "band" },
-        ledges = { { y = 72, h = 4, d = 5, s = "band" }, { y = 92, h = 3, d = 3, s = "trim" } },
         floor = { ao = { w = 16, a = 0.45 },
           inlays = {
             { -14, 40, 14, 140, s = "carpet", tint = { 190, 60, 56 } },                                       -- the runner to the fountain
@@ -54,12 +50,12 @@ return {
           },
           medallions = { { 0, -126, 28, s = "plate", tint = GOLD, ring = { w = 3, h = 1, s = "band", tint = { 240, 220, 150 } } },  -- the CHAMPION's gold ring
             { 0, 10, 30, s = "plate", tint = { 200, 210, 220 }, ring = { w = 2.5, h = 0.8, s = "band", tint = GOLD } } } },
-        rim = { w = 70, s = "wall", face = "wall", tint = { 200, 190, 170 } },
         apron = { depth = 110, s = "floor", tint = { 190, 180, 160 } },
       },
     },
   },
   look = {
+    cam = { dist = 215, pitch = 0.72 }, -- im1: the walls are in the picture
     shafts = { { 0, -126, 24, 150, a = 0.16, c = { 255, 240, 200 } }, { 0, 10, 20, 150, a = 0.1, c = { 255, 240, 200 } } }, -- the dome's sunlight
     dust = { rate = 3, x0 = -90, z0 = -170, x1 = 90, z1 = 150, h = 60, c = { 1.0, 0.95, 0.8 }, a = 0.25, wind = 0.6 },
     glows = { { 0, 56, -166, 18, c = { 1.0, 0.88, 0.55 }, a = 0.4, pulse = 3 } },
@@ -73,6 +69,7 @@ return {
     { id = "ch_look", x = 0, y = 0, z = 10, w = 60, d = 60, script = "league.champ_look", uxHint = { icon = "look" } },
   },
   props = {
+    { id = "league_walls", piece = "im1.league_champ", x = 0, y = 0, z = 0, f = 0, scale = 1, solid = false },
     -- the great statue fountain in the middle (not sunk: its lower half is the basin; coll = the basin's rim)
     { id = "ch_fount", piece = "realgam2.statue_fountain", x = 0, y = 0, z = 10, f = 180, scale = 1.7, coll = { "cyl", r = 19 } }, -- (coll scales with the prop: r 19 = the basin's rim, as the lobby)
     -- the glass pillars down the hall (sunk: the baked reflection under the floor), a pair flanking the ring

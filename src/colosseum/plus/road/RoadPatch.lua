@@ -288,6 +288,73 @@ function R.enter(session, f)
 end
 
 -- ---- round 5: a ROAD SEGMENT room -----------------------------------------------------
+-- roadkit1 (seen in R13's METEOR SCAR: the camera stood in the bowl's side and showed the land from below): the way from Wes to the camera is
+-- kept clear of the land, on foot and by bike: the camera tips up as little as it takes, then comes nearer. Eased, in quickly, out slowly.
+R.CAM_OVER = 7
+-- roaddress1: the cliff faces set before a valley's wall (roadkit.cliff_*) count as land for it (the camera stood inside them)
+function R.camCliffs(st, x, z, r)
+  local n = #(st.decor or {})
+  if st.camCliffN ~= n then
+    st.camCliffN, st.camCliff = n, {}
+    for _, a in ipairs(st.decor or {}) do
+      if type(a.pieceRef) == "string" and a.pieceRef:find("roadkit.cliff_", 1, true) then
+        local i = a.m and a.m.piece and a.m.piece.info
+        local s = tonumber(a.decScale) or 1
+        local b0, b1 = i and i.bmin or { -66, -14, -26 }, i and i.bmax or { 66, 196, 36 }
+        local f = math.rad(a.facing or 0)
+        st.camCliff[#st.camCliff + 1] = { x = a.x, z = a.z, sx = math.sin(f), cz = math.cos(f), w = math.max(-b0[1], b1[1]) * s * 0.92, d = b1[3] * s + 3, top = a.y + b1[2] * s }
+      end
+    end
+  end
+  local out
+  for _, q in ipairs(st.camCliff) do local dx, dz = q.x - x, q.z - z; if dx * dx + dz * dz < (r + q.w) ^ 2 then out = out or {}; out[#out + 1] = q end end
+  return out
+end
+function R.camClear(st, c, yaw, pitch, dist)
+  local coll = st.coll
+  local near = R.camCliffs(st, c[1], c[3], dist)
+  if near then
+    local land = coll
+    coll = { sample = function(_, x, z)
+      local h = land:sample(x, z)
+      for i = 1, #near do
+        local q = near[i]
+        local dx, dz = x - q.x, z - q.z
+        local n, t = dx * q.sx + dz * q.cz, dx * q.cz - dz * q.sx
+        if n > -30 and n < q.d and t > -q.w and t < q.w and q.top > h then h = q.top end
+      end
+      return h
+    end }
+  end
+  local sy, cy = math.sin(yaw), math.cos(yaw)
+  local function reach(p, dist) -- how far out the ray is over the land
+    local sp, cp = math.sin(p), math.cos(p)
+    local n = 12
+    for i = 2, n do
+      local d = dist * i / n
+      if c[2] + sp * d < coll:sample(c[1] + sy * cp * d, c[3] + cy * cp * d) + R.CAM_OVER * math.min(1, i / 6) then return dist * (i - 1) / n end
+    end
+    return dist
+  end
+  local up, best = 0, reach(pitch, dist)
+  if best < dist then
+    for k = 1, 8 do local p = pitch + k * 0.11; if p > 1.25 then break end; local r = reach(p, dist); if r > best + 1 then up, best = p - pitch, r end; if best >= dist then break end end
+  end
+  local a, b = st.camUp or up, st.camIn or (dist - best)
+  local wantIn = dist - best
+  st.camUp = a + (up - a) * (up > a and 0.35 or 0.06)
+  st.camIn = wantIn > b and wantIn or b + (wantIn - b) * 0.08
+  if st.camUp < 0.002 then st.camUp = 0 end
+  if st.camIn < 0.05 then st.camIn = 0 end
+  local p2, d2 = pitch + st.camUp, math.max(24, dist - st.camIn)
+  -- smallbugs (R1 at 900, 10400: for a moment the camera stood under a steep rock edge while it eased): never past the point where the way there is shut
+  do local r = reach(p2, d2); if r < d2 then d2 = math.max(24, r); st.camIn = math.max(st.camIn, dist - d2) end end
+  -- (while it eases it may still be short: straight up over the ground then)
+  local y = c[2] + math.sin(p2) * d2
+  local g = coll:sample(c[1] + sy * math.cos(p2) * d2, c[3] + cy * math.cos(p2) * d2) + 4
+  if y < g then p2 = math.min(1.3, math.asin(math.max(-1, math.min(1, (g - c[2]) / d2)))) end
+  return p2, d2
+end
 R.GATE = 1000        -- round 6: u from a segment's end: the GATE (road/RoadGate); crossing it hands off to the place
 R.SPAWN_IN = 1150    -- u from the end where Wes starts riding in (just outside the gate, riding away)
 R.WORKER = true      -- round 6: terrain chunks built on a love.thread (road/RoadWorker)
@@ -306,6 +373,7 @@ function R.enterSegment(session, f, def)
   local Fx = require("src.colosseum.plus.road.RideFx")
   -- round 6: the segment heads the way the world map shows (road/RoadFrame)
   local frame = require("src.colosseum.plus.road.RoadFrame").of(def, f)
+  do local okRM, d2 = pcall(require("src.colosseum.plus.road.RoadMore1").forSave, def, session.store); if okRM and d2 then def = d2 end end -- roadkit1: a new valley / site stays away from an outpost that stood there before it
   pcall(function() require("src.colosseum.plus.road.RoadOffroad1").keep(def) end) -- offroad1: the room's placements the off-road shaping keeps clear (road/RoadOffroad1)
   do local okB, eB = pcall(function() require("src.colosseum.plus.road.RoadBore11").plan(def) end); if not okB then require("src.colosseum.plus.road.RoadBore11").stats.err = tostring(eB) end end -- build11: the road's tunnels / walk-in caves (road/RoadBore11)
   local seg = Terrain.segment(def.segment, frame)
@@ -516,6 +584,15 @@ function R.enterSegment(session, f, def)
     p.facing = frame:facingToWorld(ent2[4] or 0)
     f.camTarget = { p.x, p.y + 9, p.z }
     if R.ENTRY_CAMERA then f.camYaw = math.rad(p.facing) + math.pi end -- road6: the camera behind Wes, looking the entry's way (an outpost's arrival looks into it), not along the road
+    -- play1: just out of a building / cave its walls stood between the camera and Wes (only his cut-out was seen): the camera looks at the door from the open side instead
+    if R.ENTRY_CAMERA then
+      local h = math.rad(ent2[4] or 0)
+      for _, d in ipairs(def.doors or {}) do
+        local dx, dz = (d.x or 0) - ent2[1], (d.z or 0) - ent2[3]
+        local far = math.sqrt(dx * dx + dz * dz)
+        if far > 1 and far < 80 and not tostring(d.to and d.to.room):find("^plus:road_") and (dx * math.sin(h) + dz * math.cos(h)) / far < -0.7 then f.camYaw = math.rad(p.facing); break end
+      end
+    end
     R.stats.entryArrivals = (R.stats.entryArrivals or 0) + 1
   end
   -- the journey's song (the world map's music row, by reference) while on the road
@@ -657,6 +734,7 @@ function R.update(st, dt)
   if not p then return end
   dt = math.min(dt, 1 / 20)
   st.light = R.lightAt((R.clockMinutes()))
+  do local D14 = package.loaded["src.colosseum.plus.outpost.OutpostDoor14"]; if D14 and D14.inside and D14.roomLight then st.light = D14.roomLight(st.light, D14.inside.room) end end -- roomlit1: inside an outpost room the lamps light it, not the clock
   local steer, throttle, brake, boost, act = R.readRide(f) -- road9: (the field: its touch stick)
   if st.forceStop then steer, throttle, brake, boost, act = 0, 0, 1, false, false end -- round 6: a road event stops the bike (RoadEvents)
   local pressed = act and not st.edge
@@ -687,12 +765,16 @@ function R.update(st, dt)
     -- uphill costs speed (along the heading)
     local fx, fz = math.sin(st.heading), math.cos(st.heading)
     local slope = -(nx * fx + nz * fz) / math.max(0.2, ny)
-    v = v - slope * 140 * dt
+    if st.isSegment and throttle > 0 and slope > 0 and v < 90 then v = v - math.min(slope * 140, R.ACCEL * 0.6) * dt else v = v - slope * 140 * dt end -- roadkit1: on a slope of 40 to 60 degrees the pull back was stronger than the engine: it crept to a stop; it climbs them now, slowly
     st.heading = st.heading + steer * R.TURN * dt * math.min(1, math.abs(v) / 80) * (v >= 0 and 1 or -1)
     fx, fz = math.sin(st.heading), math.cos(st.heading)
     local tx, tz = st.x + fx * v * dt, st.z + fz * v * dt
     local px, pz = st.coll:pushWalls(tx, st.y, tz, 7, 17)
     if math.abs(px - tx) + math.abs(pz - tz) > 0.01 then local okB, vb = pcall(require("src.colosseum.plus.road.RoadBore11").bump, st, st.x, st.z, tx, tz, px, pz, v, dt, steer, R.TURN); v = (okB and vb) or v * 0.5; st.bumps = (st.bumps or 0) + 1 end -- a bounce, no damage (build15: scrape keeps the share let through + pivot when pinned, road/RoadBore11.bump)
+    if st.isSegment then -- bikeslope1: nothing steeper than 60 degrees (road/BikeSlope1), in a jump neither
+      local sx, sz, keep = require("src.colosseum.plus.road.BikeSlope1").step(function(ax, az) return (st.coll:sample(ax, az)) end, st.x, st.z, px, pz, st.rbJump)
+      px, pz, v = sx, sz, v * keep
+    end
     local moved = math.sqrt((px - st.x) ^ 2 + (pz - st.z) ^ 2)
     st.x, st.z, st.v = px, pz, v
     st.y = st.coll:sample(st.x, st.z)
@@ -869,6 +951,8 @@ function R.draw3d(self, L)
   end
   local g = love.graphics
   local dg0 = require("src.colosseum.render.DrawGuard").depth() -- kyogre2: the stack depth before this draw (the DIVE crash: render/DrawGuard)
+  pcall(require("src.colosseum.plus.water.WakeMap1").prepare, self) -- water2: the moved water (wakes, rings), drawn before the scene
+  pcall(require("src.colosseum.plus.water.ReflectMap1").prepare, self) -- water2: the near figures in the water
   g.push("all")
   g.setCanvas({ self.canvas, depth = true })
   local Gfx = require("src.colosseum.render.gfx.Gfx")
@@ -903,7 +987,9 @@ function R.draw3d(self, L)
       local c = self.camTarget
       local cp = math.cos(self.camPitch)
       local dist = self.camDistEff or self.camDist
-      local ex, ey, ez = c[1] + math.sin(self.camYaw) * cp * dist, c[2] + math.sin(self.camPitch) * dist, c[3] + math.cos(self.camYaw) * cp * dist
+      local pitch = self.camPitch
+      do local okCL, p2, d2 = pcall(R.camClear, st, c, self.camYaw, pitch, dist); if okCL and p2 then pitch, dist = p2, d2; cp = math.cos(pitch) else st.camErr = not okCL and tostring(p2) or nil end end -- roadkit1: never under the land
+      local ex, ey, ez = c[1] + math.sin(self.camYaw) * cp * dist, c[2] + math.sin(pitch) * dist, c[3] + math.cos(self.camYaw) * cp * dist
       local want = 45 + 8 * math.max(0, math.min(1, (math.abs(st.v or 0) - R.CRUISE * 0.8) / (R.BOOST - R.CRUISE * 0.8)))
       st.fov = (st.fov or 45) + (want - (st.fov or 45)) * 0.08
       view = MM.lookAt(ex, ey, ez, c[1], c[2], c[3])
@@ -918,12 +1004,14 @@ function R.draw3d(self, L)
     if st then local okS, eS = pcall(require("src.colosseum.plus.road.RoadSky").draw, st, self, view, vw, vh); if not okS then require("src.colosseum.plus.road.RoadSky").stats.err = tostring(eS) end end -- road7: the road's sky (gradient, sun / moon, stars, clouds, haze; road/RoadSky)
     if st then pcall(require("src.colosseum.plus.road.RoadBiomeFx").drawBack, st, self, view, vw, vh) end -- road3: the far volcano / plume behind the land
     local before = g.getStats()
+    do local OPit = package.loaded["src.colosseum.plus.outpost.OutpostPit"]; if OPit and st then local okP, eP = pcall(OPit.look, self, st, vp, view); if not okP then OPit.stats.err = "look " .. tostring(eP); OPit.HILL = false end end end -- pithill1: which part of a dug base's opening the land leaves in sight (before the land is drawn)
     if self.room then self.room:draw(vp, { flipY = -1, texMatrix = true, view = view, lights = light.lights }) end
     do local OPit = package.loaded["src.colosseum.plus.outpost.OutpostPit"]; if OPit and st then local okP, eP = pcall(OPit.draw, self, st, vp, view); if not okP then OPit.stats.err = tostring(eP) end end end -- build4: outpost basements cut into the land, the editor's yard (plus/outpost/OutpostPit)
     if st and st.isSegment then local okB11, eB11 = pcall(require("src.colosseum.plus.road.RoadBore11").draw, self, st, vp, view); if not okB11 then require("src.colosseum.plus.road.RoadBore11").stats.err = tostring(eB11) end end -- build11: the tunnels' / caves' rock shells + cutaway (road/RoadBore11)
     local tp = 0
     if st and st.merge then local okL6, eL6 = pcall(require("src.colosseum.plus.road.RoadMerge").late, st, self); if not okL6 then require("src.colosseum.plus.road.RoadMerge").lastError = "late " .. tostring(eL6) end end -- droid605: pieces added after the bake (the enemy camps)
-    if st and st.decor then for _, a in ipairs(st.decor) do if not a.hidden and not a.merged and not Gfx.lodSkip(a) and not Occ.piece(view, a) then a:draw(vp, view, opts) end end end --[[ droid605: Occ ]] -- road3: the roadside / biome / seabed pieces (no longer field people); road4: merged ones below
+    if st and st.shut1 then pcall(require("src.colosseum.plus.road.RoadMerge").shutNow, st, view) end -- roadspeed1: which walled valleys cannot be looked into
+    if st and st.decor then for _, a in ipairs(st.decor) do if not a.hidden and not a.merged and not (a.in1 and a.in1.now) and not Gfx.lodSkip(a) and not Occ.piece(view, a) then a:draw(vp, view, opts) end end end --[[ droid605: Occ ]] -- road3: the roadside / biome / seabed pieces (no longer field people); road4: merged ones below
     if st and st.merge then pcall(require("src.colosseum.plus.road.RoadMerge").draw, st, self, vp, view, opts) end -- road4: the baked static decor (road/RoadMerge)
     if st and st.isSegment then pcall(require("src.colosseum.plus.road.RoadMerge").props, st, self); pcall(require("src.colosseum.plus.road.RoadMerge").draw, st, self, vp, view, opts, "props") end -- road4: static + props / kit buildings baked (road/RoadMerge)
     local pfar2 = (st and st.isSegment) and R.peopleFar2(st, self) or nil -- road4: + people / kit buildings past their reach on a road
@@ -942,7 +1030,10 @@ function R.draw3d(self, L)
       local cut = self.scripts and self.scripts.cut
       if pa and not pa.hidden and cut and cut.partnerShown and cut:partnerShown() then pa:draw(vp, view, opts) end
     end
+    do local GL = package.loaded["src.colosseum.plus.glide.GlideLook1"]; if GL then pcall(GL.draw3d, self, vp, view, opts) end end -- glide1: the glider in his hands (plus/glide)
+    do local EC = package.loaded["src.colosseum.plus.egg.EggCarry"]; if EC then local ok, e = pcall(EC.draw3d, self, vp, view, opts); if not ok then EC.stats.err = tostring(e) end end end -- eg1: the egg in his arms (plus/egg)
     do local FW = package.loaded["src.colosseum.follow.Follow"]; if FW then pcall(FW.draw3d, self, vp, view, opts) end end -- follow1: the walking POKeMON (follow/Follow)
+    if self.scripts and self.scripts.cut and self.scripts.cut.spot60 then pcall(require("src.colosseum.field.Spot60").draw3d, self, vp, view, opts) end -- sight2: the alert mark over a head (field/Field does it for the disc rooms)
     do local HF = package.loaded["src.colosseum.plus.finds.FindSparkle"]; if HF then pcall(HF.draw3d, self, vp, view, opts) end end -- hidfx1: hidden finds' ground sparkle (plus/finds/FindSparkle)
     do local OP = package.loaded["src.colosseum.plus.outpost.Outpost"]; if OP and st then pcall(OP.draw3d, st, self, vp, view, opts) end end -- build1: outpost workers, ghost, power glows, fx (plus/outpost)
     do local EC = package.loaded["src.colosseum.plus.enemycamp.EnemyCamp"]; if EC and st then pcall(EC.draw3d, st, self, vp, view, opts) end end -- camp1: the enemy camps' campfire smoke, the cages' sparks / mist, the break's effect (plus/enemycamp)
@@ -1099,6 +1190,7 @@ function R.tick(session, f, dt)
     pcall(Net.track, session, f)
   end
   pcall(require("src.colosseum.plus.road.RoadGate").tick, f, dt) -- round 6: the hand-off dissolve
+  if f and R.state and R.state.f == f and R.state.whenDecor then pcall(require("src.colosseum.plus.polish.TowerFall1").tick, session, f, R.state, dt) end -- fos1: conditional decor, the tower's fall
   if f and not R._ldWrap then
     -- ROAD round 1: remember the entry a room load asked for (FLY to a camp, back from a stop's room)
     R._ldWrap = true

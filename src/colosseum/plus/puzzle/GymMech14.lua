@@ -13,9 +13,10 @@
 --            a vehicle that carries Wes along a path: a MINE CART on rails (A: ride; at the far end A rides back), a RAFT on
 --            a current (only while its tide stands at `level`), a WIND TUNNEL / UPDRAFT (auto: stepping onto its start
 --            carries him - one way unless `back`)
---   crumble  { x0, z0, x1, z1, cell?, y?, tile = "rock" | "ice", fallTo = { x, y, z, f }, solid = { { i, j } }?, broken? }
+--   crumble  { x0, z0, x1, z1, cell?, y?, tile = "rock" | "ice" | "sand", fallTo = { x, y, z, f }, solid = { { i, j } }?, broken? }
 --            COLLAPSING FLOOR / THIN ICE: a tile cracks under Wes and gives way when he steps off it; stepping onto a hole
---            drops him to `fallTo` and the field resets (never a soft-lock)
+--            drops him to `fallTo` and the field resets (never a soft-lock). fos1: twice = true (the first step cracks a tile,
+--            the second breaks it under him), fallRoom = { room, entry, spots = { { x, z } } } (he lands on the floor below)
 --   belt     { x, z, y?, f, len, w, speed? }  a CONVEYOR BELT that carries Wes along f (stronger than his walk);
 --            act lists `belts = { ids }` reverse belts
 --   crane    { stops = { { x, z, y?, f?, name = "text key", gap = { x0, z0, x1, z1 } } }, at?, girder = { w, d }?, rail? }
@@ -95,6 +96,12 @@ function M.tileOf(o, x, z)
   return floor((x - d.x0) / c) + 1, floor((z - d.z0) / c) + 1
 end
 function M.tileCount(def) local c = def.cell or 24; return floor((def.x1 - def.x0) / c + 0.5), floor((def.z1 - def.z0) / c + 0.5) end
+-- fos1: the landing spot { x, z } nearest to a fall
+function M.landing(spots, x, z)
+  local best, bd
+  for _, s in ipairs(spots or {}) do local d2 = (s[1] - x) ^ 2 + (s[2] - z) ^ 2; if not bd or d2 < bd then best, bd = s, d2 end end
+  return best
+end
 -- a mirror's reflection: state 1 = a mirror line along (1, 1) ("\" seen from the south camera), state 0 along (1, -1)
 function M.reflect(state, dx, dz)
   if state == 1 then return dz, dx end
@@ -205,6 +212,7 @@ K.g14_updraft = K.g14_gust
 -- a crumble tile (intact / cracked / broken) for rock or ice: a bevelled slab with hairline cracks; cracked = split
 -- and sunk a little; broken = a dark hole with a jagged rim (water for ice)
 local SLAB = { rock = { base = { 128, 102, 82 }, edge = { 92, 72, 58 }, crack = { 206, 176, 136 }, hole = { 24, 17, 13 }, rim = { 84, 64, 50 } },
+  sand = { base = { 206, 172, 122 }, edge = { 158, 126, 84 }, crack = { 84, 58, 34 }, hole = { 26, 18, 11 }, rim = { 140, 110, 72 } }, -- fos1: sandstone flags, dark cracks
   ice = { base = { 178, 214, 232 }, edge = { 132, 180, 206 }, crack = { 240, 250, 255 }, hole = { 38, 92, 128 }, rim = { 150, 196, 220 } } }
 local function tile(B, c, look, state)
   local S = SLAB[look] or SLAB.rock
@@ -229,7 +237,7 @@ local function tile(B, c, look, state)
     box(B, h * 0.5, h * 0.55, y, y + 0.06, h * 0.35, 0.35, S.crack, -1.1, false)
   end
 end
-for _, look in ipairs({ "rock", "ice" }) do
+for _, look in ipairs({ "rock", "ice", "sand" }) do
   for s = 0, 2 do K["g14_tile_" .. look .. s] = function(B, a) tile(B, (type(a) == "number" and a) or 24, look, s) end end
 end
 K.g14_belt = function(B, a)
@@ -505,7 +513,8 @@ function M.build(st, session, f)
           o.tiles[i], o.tileA[i] = {}, {}
           for j = 1, nz do
             o.tiles[i][j] = 0
-            o.tileA[i][j] = newActor(st, o, Models.model(st.f, "g14_tile_" .. (d.tile or "rock") .. "0", c), d.x0 + (i - 0.5) * c, (d.y or 0) + 0.05, d.z0 + (j - 0.5) * c, 0)
+            local out = d.round and (d.x0 + (i - 0.5) * c) ^ 2 + (d.z0 + (j - 0.5) * c) ^ 2 > d.round ^ 2 -- fos1: a round room: no tile beyond its wall
+            if not out then o.tileA[i][j] = newActor(st, o, Models.model(st.f, "g14_tile_" .. (d.tile or "rock") .. "0", c), d.x0 + (i - 0.5) * c, (d.y or 0) + 0.05, d.z0 + (j - 0.5) * c, 0) end
           end
         end
         M.resetCrumble(st, o)
@@ -643,7 +652,7 @@ local function updateCrumble(st, o, p, dt)
   if o.cur then
     local a, b = o.cur:match("(%d+):(%d+)")
     a, b = tonumber(a), tonumber(b)
-    if o.tiles[a][b] == 1 and not o.solid[o.cur] then
+    if o.tiles[a][b] == 1 and not o.solid[o.cur] and not d.twice then
       o.tiles[a][b] = 2
       M.tileModel(st, o, a, b)
       M.stats.breaks = M.stats.breaks + 1
@@ -653,6 +662,13 @@ local function updateCrumble(st, o, p, dt)
   end
   o.cur = key
   if not i then return end
+  if d.twice and o.tiles[i][j] == 1 and not o.solid[key] then -- fos1: the SECOND step on a cracked tile breaks it under him
+    o.tiles[i][j] = 2
+    M.tileModel(st, o, i, j)
+    M.stats.breaks = M.stats.breaks + 1
+    sound(st, d.breakSound or 0x2C)
+    dust(st.f, { d.x0 + (i - 0.5) * (d.cell or 24), d.y or 0, d.z0 + (j - 0.5) * (d.cell or 24) })
+  end
   if o.tiles[i][j] == 2 and not o.solid[key] then
     -- onto a hole: the fall
     M.stats.falls = M.stats.falls + 1
@@ -992,6 +1008,18 @@ function M.update(session, f, st, dt)
     g.rideY = fl.y - math.min(24, fl.t * 60)
     p.x, p.z, p.y = fl.x, fl.z, g.rideY
     if fl.t >= 0.45 then
+      local fr = fl.o.def.fallRoom -- fos1: he lands on the FLOOR BELOW, on the spot nearest to where he fell
+      if fr and session.field and session.field.warp then
+        g.fall, g.rideY = nil, nil
+        lockRide(st, false)
+        local at = M.landing(fr.spots, fl.x, fl.z)
+        if session.field:warp(fr.room, fr.entry or 1) then
+          if at and session.field.pendingWarp then session.field.pendingWarp.at = { at[1], at[2] } end -- play1: { x, z } (it was { x, 0, z }: z = 0)
+          pcall(function() session:toast(fl.o.def.fallLine or "CRASH! The floor gave way - Wes lands on the floor below!", 2.5) end)
+          sound(st, fl.o.def.fallSound or 0x2C)
+          return
+        end
+      end
       local to = fl.o.def.fallTo or { fl.o.def.x0 - 20, fl.o.def.y or 0, fl.o.def.z1 + 20 }
       p.x, p.y, p.z = to[1], to[2] or 0, to[3]
       p.facing = to[4] or p.facing

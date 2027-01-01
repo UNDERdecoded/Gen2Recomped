@@ -1,0 +1,32 @@
+-- COLOSSEUM+ DEEP1: the divers, swimmers and treasure hunters of the deep places under the SALTWIND SEA (rooms/dp_*.lua). Levels = the wild band there
+-- (encounters/dp1). No Shadows. Original design data.
+return {
+  kind = "trainers",
+  ns = "dp1",
+  list = {
+    { id = "diver1", name = "diver1_name", model = "pkx_sport_m_a1", stage = "M3_cave_1F_1_bf", prize = 2300, lose = "whiteout",
+      intro = "diver1_intro", after = "diver1_after", beaten = "diver1_beaten",
+      mons = { { species = 223, level = 47 }, { species = 313, level = 48 }, { species = 226, level = 49 } } },
+    { id = "diver2", name = "diver2_name", model = "pkx_akami_f_a1", stage = "M3_cave_1F_1_bf", prize = 2500, lose = "whiteout",
+      intro = "diver2_intro", after = "diver2_after", beaten = "diver2_beaten",
+      mons = { { species = 117, level = 50 }, { species = 171, level = 50 }, { species = 331, level = 51 } } },
+    { id = "diver3", name = "diver3_name", model = "pkx_akami_m_a1", stage = "M3_cave_1F_1_bf", prize = 2400, lose = "whiteout",
+      intro = "diver3_intro", after = "diver3_after", beaten = "diver3_beaten",
+      mons = { { species = 170, level = 48 }, { species = 171, level = 49 }, { species = 121, level = 50 } } },
+    { id = "swim1", name = "swim1_name", model = "pkx_sport_f_a1", stage = "M3_cave_1F_1_bf", prize = 2200, lose = "whiteout",
+      intro = "swim1_intro", after = "swim1_after", beaten = "swim1_beaten",
+      mons = { { species = 222, level = 46 }, { species = 325, level = 46 }, { species = 119, level = 47 } } },
+    { id = "swim2", name = "swim2_name", model = "pkx_sport_m_a1", stage = "M3_cave_1F_1_bf", prize = 2200, lose = "whiteout",
+      intro = "swim2_intro", after = "swim2_after", beaten = "swim2_beaten",
+      mons = { { species = 99, level = 47 }, { species = 62, level = 47 }, { species = 195, level = 47 } } },
+    { id = "thief1", name = "thief1_name", model = "pkx_thief_m_a1", stage = "M3_cave_1F_1_bf", prize = 2400, lose = "whiteout",
+      intro = "thief1_intro", after = "thief1_after", beaten = "thief1_beaten",
+      mons = { { species = 73, level = 49 }, { species = 374, level = 49 } } },
+    { id = "thief2", name = "thief2_name", model = "pkx_thief_f_a1", stage = "M3_cave_1F_1_bf", prize = 2400, lose = "whiteout",
+      intro = "thief2_intro", after = "thief2_after", beaten = "thief2_beaten",
+      mons = { { species = 375, level = 49 }, { species = 91, level = 50 } } },
+    { id = "salvor", name = "salvor_name", model = "pkx_worker_m_a1", stage = "M3_cave_1F_1_bf", prize = 2800, lose = "whiteout",
+      intro = "salvor_intro", after = "salvor_after", beaten = "salvor_beaten",
+      mons = { { species = 211, level = 49 }, { species = 224, level = 49 }, { species = 331, level = 50 }, { species = 91, level = 51 } } },
+  },
+}

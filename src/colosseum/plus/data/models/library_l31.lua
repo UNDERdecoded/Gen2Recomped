@@ -5,7 +5,7 @@ return {
   kind = "models",
   list = {
     { id = "lib_rs_scope", file = "models/lib_rs_scope.glb", title = "LIB-L31: Field refractor on an equatorial tripod (brass bands, finder, counterweight)" },
-    { id = "lib_raid_beacon", file = "models/lib_raid_beacon.glb", title = "LIB-L31: The RAID BEACON (basalt obelisk, iron cradle, violet crystal)" },
-    { id = "lib_rs_tent", file = "models/lib_rs_tent.glb", title = "LIB-L31: Canvas wall tent (fly sheet, porch with valance, rolled door flaps, lantern, trunk)" },
+    { id = "lib_raid_beacon", file = "models/lib_raid_beacon_ms5.glb", title = "LIB-L31: The RAID BEACON (basalt obelisk, iron cradle, violet crystal)" },
+    { id = "lib_rs_tent", file = "models/lib_rs_tent_ms5.glb", title = "LIB-L31: Canvas wall tent (fly sheet, porch with valance, rolled door flaps, lantern, trunk)" },
   },
 }

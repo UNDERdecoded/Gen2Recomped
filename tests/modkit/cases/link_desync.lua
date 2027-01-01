@@ -129,7 +129,7 @@ do
   local shake = T.link.handshake(gameA, gameB, "battle", nil)
   T.check(not shake.match, "a one-sided mod moves the fingerprint")
   T.eq(shake.verdict, "subset", "the handshake grades a fingerprint mismatch as subset")
-  T.eq(shake.reason, "fingerprint_mismatch", "the mismatch is named, not generic")
+  T.eq(shake.reason, "mod_mismatch", "a one-sided gameplay mod is named, not generic")
   T.eq(shake.battleAllowed, false,
     "a subset verdict refuses the lockstep battle rather than desyncing into it")
   T.eq(shake.tradeAllowed, true, "a subset verdict still permits a negotiated trade")
@@ -188,11 +188,19 @@ do
     "the rejection names the species problem (got " .. tostring(reason) .. ")")
 
   -- and a mon whose moves the dataset does not have
-  local noMoves = Protocol.packMon(mon)
+  -- (the older wire shape: a session here speaks v3, whose codec refuses the
+  -- packet outright -- checked below)
+  local noMoves = Protocol.packMon(mon, { wire = 2 })
   noMoves.moves = { { id = "NOT_A_MOVE_HERE", pp = 10 } }
   local rebuilt2, reason2 = Protocol.unpackMon(data, noMoves, { strict = true })
   T.eq(rebuilt2, nil, "a mon with no shared moves is rejected under strict")
   T.eq(reason2, "no shared moves", "the rejection names the move problem")
+
+  local v3 = Protocol.packMon(mon, { wire = 3, data = data })
+  v3.moves = { { id = "NOT_A_MOVE_HERE", pp = 10 } }
+  local rebuilt3, reason3 = Protocol.unpackMon(data, v3, { strict = true })
+  T.eq(rebuilt3, nil, "wire v3: an unknown move is rejected")
+  T.eq(reason3, "unknown move", "wire v3: the rejection names the move problem")
 
   -- without strict, the v1 path still substitutes rather than crashing
   local lenient = Protocol.unpackMon(data, noMoves)

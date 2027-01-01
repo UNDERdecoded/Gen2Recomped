@@ -4,8 +4,8 @@
 return {
   kind = "models",
   list = {
-    { id = "lib_dry_well_pg15", file = "models/lib_dry_well_pg15.glb", title = "LIB-PG15: Dry fieldstone well with a windlass" },
-    { id = "lib_stranded_boat_pg15", file = "models/lib_stranded_boat_pg15.glb", title = "LIB-PG15: Stranded fishing boat heeled on the sand" },
-    { id = "lib_vault_door_pg15", file = "models/lib_vault_door_pg15.glb", title = "LIB-PG15: Sealed vault door in a cut-stone frame (glyph stones, frost)" },
+    { id = "lib_dry_well_pg15", file = "models/lib_dry_well_ms4.glb", title = "LIB-PG15: Dry fieldstone well with a windlass" },
+    { id = "lib_stranded_boat_pg15", file = "models/lib_stranded_boat_mo1.glb", title = "LIB-PG15: Stranded fishing boat heeled on the sand" },
+    { id = "lib_vault_door_pg15", file = "models/lib_vault_door_ms3.glb", title = "LIB-PG15: Sealed vault door in a cut-stone frame (glyph stones, frost)" },
   },
 }

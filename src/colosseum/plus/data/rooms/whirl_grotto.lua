@@ -11,6 +11,7 @@ return {
   base = "M1_houseA_1F",
   title = "THE GROTTO UNDER THE SHIP",
   underwater = true,
+  underLook = { "cave", caus = 0.3, beams = 0.24 }, -- under1: the look below the water (plus/under/UnderLook1)
   -- 1 = DIVEd down from the shoals (under the stern); 2 = back down from the air cave (by its shaft)
   entries = { { 46, 0, 188, 180 }, { -150, 30, -196, 0 } }, -- kyogre11 (POLISH-WRAP: the spawn's camera saw only rock / hull): in from the mouth into the gully
   ground = {
@@ -62,6 +63,17 @@ return {
   },
   zones = { { id = "whirl_grotto_wild", x = -40, y = 0, z = 60, w = 120, d = 120, h = 30, table = "whirl.whirl_dive", rate = 0.03 } },
   props = {
+    -- under1: dressed along the walls, off every way, item and wheel (nothing here blocks)
+    { id = "un_1", piece = "reef1.sea_chest", x = -84, y = 0, z = -64, f = -20, scale = 0.70, solid = false }, { id = "un_2", piece = "reef1.column_sunk", x = -44, y = 0, z = 76, f = 347, scale = 0.90, solid = false },
+    { id = "un_3", piece = "reef1.planks_sunk", x = 76, y = 0, z = 96, f = 125, scale = 0.80, solid = false }, { id = "un_4", piece = "reef1.sea_fan", x = -44, y = 0, z = 6, f = -51, scale = 1.48, solid = false },
+    { id = "un_5", piece = "reef1.sea_fan", x = 6, y = 0, z = 56, f = 72, scale = 1.44, solid = false }, { id = "un_6", piece = "reef1.sea_fan", x = -104, y = 0, z = -104, f = -102, scale = 1.18, solid = false },
+    { id = "un_7", piece = "reef1.sea_fan", x = -134, y = 0, z = -134, f = 8, scale = 1.50, solid = false }, { id = "un_8", piece = "reef1.coral_table", x = -34, y = 0, z = 36, f = 135, scale = 1.17, solid = false },
+    { id = "un_9", piece = "reef1.coral_table", x = 36, y = 0, z = 96, f = 87, scale = 1.02, solid = false }, { id = "un_10", piece = "reef1.coral_stag", x = -74, y = 0, z = -4, f = 114, scale = 0.98, solid = false },
+    { id = "un_11", piece = "reef1.coral_stag", x = -74, y = 0, z = 76, f = 128, scale = 0.91, solid = false }, { id = "un_12", piece = "reef1.coral_stag", x = 56, y = 0, z = 76, f = 60, scale = 1.02, solid = false },
+    { id = "un_13", piece = "reef1.kelp_short", x = -74, y = 0, z = -34, f = 101, scale = 0.95, solid = false }, { id = "un_14", piece = "reef1.kelp_short", x = -94, y = 0, z = -84, f = 307, scale = 0.98, solid = false },
+    { id = "un_15", piece = "reef1.kelp_short", x = -104, y = 0, z = -44, f = 329, scale = 1.09, solid = false }, { id = "un_16", piece = "reef1.kelp_short", x = -114, y = 0, z = -84, f = 43, scale = 0.96, solid = false },
+    { id = "un_17", piece = "reef1.shell_bed", x = -124, y = 30, z = -234, f = 82, scale = 0.87, solid = false }, { id = "un_18", piece = "reef1.shell_bed", x = 36, y = 0, z = 56, f = 256, scale = 0.92, solid = false },
+    -- /under1
     { id = "pe3_reef1", piece = "original3.basalt_rock", x = -72, y = 0, z = -114, --[[ kyogre11: the outcrop moved to the hollow's east side (it stood across the way to the shelf's ramp) ]] f = 40, scale = 1.6 }, -- polishE3: a reef outcrop joined to the coral head (one landmark, 900+ u2)
     { id = "pe3_reef2", piece = "original.coral_rock", x = -84, y = 0, z = -100, --[[ kyogre11 ]] f = 200, scale = 1.3 }, -- polishE3
     { id = "pe2_d1_1", piece = "original.coral_rock", x = -64, y = 0, z = -96, --[[ kyogre11 ]] f = 0, scale = 1.9 }, -- polishE3: a coral head big enough to read as a landmark -- polishE2: density (REF11 near / walk)
@@ -76,7 +88,7 @@ return {
     { id = "g_coral2", piece = "original.coral_rock", x = -56, y = 0, z = -122, --[[ kyogre11 ]] f = 120 },
     { id = "g_anchor", piece = "original2.rope_coil", x = 4, y = 0, z = 40, --[[ kyogre11: on the gully floor (was in the wall) ]] f = 0, solid = false },
     { id = "g_kelp4", piece = "original3.kelp_tall", x = -220, y = 30, z = -190, f = 0, solid = false },
-    { id = "g_crate", piece = "under.crate_box", x = -120, y = 30, z = -250, f = 20, scale = 0.6 },
+    { id = "g_crate", piece = "reef1.crate_sunk", x = -120, y = 30, z = -250, f = 20, scale = 0.84 },
   },
   finds = {
     { id = "whirl_f1", x = 100, z = 100, item = 109, n = 1, hidden = true },   -- STAR PIECE (the east pocket)

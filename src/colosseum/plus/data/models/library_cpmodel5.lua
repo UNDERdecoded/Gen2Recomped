@@ -4,6 +4,6 @@
 -- (seeded; no disc data).
 local list = {}
 for _, n in ipairs({ "coast_cliff", "dune_skirt", "crag_spur", "j1_pillar_36", "j1_pillar_54", "shoring_frame_lg3", "crystal_spine", "crystal_cluster", "cr_piston", "rb1_board" }) do
-  list[#list + 1] = { id = "lib_" .. n .. "_lod", file = "models/lib_" .. n .. "_lod_cpm5.glb", title = "LIB-M5: far version of lib_" .. n }
+  list[#list + 1] = { id = "lib_" .. n .. "_lod", file = "models/lib_" .. n .. (n == "coast_cliff" and "_lod_oc1.glb" --[[ ocean1 ]] or "_lod_cpm5.glb"), title = "LIB-M5: far version of lib_" .. n }
 end
 return { kind = "models", list = list }

@@ -390,7 +390,7 @@ function M:switchBox(i)
   if i == game.save.currentBox then return end
   local TextBox = require("src.render.TextBox")
   local t = game.data.text or {}
-  local q = (self.T.change and self.T.change.question) or t._ChangeBoxSaveText or t.ChangeBoxSaveText or "When you change a\nPOKéMON BOX, data\nwill be saved. OK?"
+  local q = (self.T.change and self.T.change.question) or t._ChangeBoxSaveText or t.ChangeBoxSaveText or require("src.core.Strings")("When you change a\nPOKéMON BOX, data\nwill be saved. OK?")
   local YN = require("src.ui.Gen2YesNo147")
   local cb = YN.box(game, nil)
   game.stack:push(TextBox.new(game, q, nil, {

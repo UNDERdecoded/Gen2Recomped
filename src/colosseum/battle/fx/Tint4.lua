@@ -60,12 +60,29 @@ function M.factors(t)
   return (t[1] or 128) / 128, (t[2] or 128) / 128, (t[3] or 128) / 128
 end
 
+-- tintjit1 (user 2026-12-30: "squares all over the Pokemon's bodies when it shows the shadow", CROCONAW, MAKUHITA, NEXT-GEN on): NEXT-GEN's
+-- TAA draws the scene a sub-pixel off each frame (Gfx's CmdlMesh.draw wrapper: st.jitter x the model's matrix); this pass
+-- did not, so its depth lay in front of the model on some faces and behind it on others - the colour took whole facets
+-- and left the next ones. The same offset here, and a hair toward the eye (BIAS, in clip z / w): another shader's
+-- rounding (and the ES compilers') can't put it behind the surface it colours.
+M.JITTER = true
+M.BIAS = 1e-5
+function M.matrix(mvp, jitter)
+  local MM = require("src.colosseum.render.ModelMesh")
+  if jitter and M.JITTER then mvp = MM.mul4(jitter, mvp) end
+  local o, k = {}, M.BIAS
+  for i = 1, 16 do o[i] = mvp[i] end
+  for i = 9, 12 do o[i] = mvp[i] - k * mvp[i + 4] end
+  return o
+end
 local function pass(a, vp, sh, mode, r, gg, b)
   local cm = a.m and a.m.mesh
   local g = love.graphics
   local MM = require("src.colosseum.render.ModelMesh")
   local w = a:world()
-  local mvp = MM.mul4(vp, w)
+  local Gx = package.loaded["src.colosseum.render.gfx.Gfx"]
+  local st = Gx and not Gx.disabled and Gx.frame
+  local mvp = M.matrix(MM.mul4(vp, w), type(st) == "table" and st.jitter or nil) -- tintjit1
   g.setShader(sh)
   if cm.skin then cm.skin:send(sh) end
   sh:send("viewProj", "row", { { mvp[1], mvp[2], mvp[3], mvp[4] }, { mvp[5], mvp[6], mvp[7], mvp[8] },

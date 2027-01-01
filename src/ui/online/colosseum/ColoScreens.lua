@@ -92,6 +92,62 @@ function S.info(title, text, onClose)
   return self
 end
 
+-- ---------------------------------------------------------------- how to play online (onlhelp1)
+-- one topic, as many pages as it needs: A = next page, B = back
+function S.helpTopic(t)
+  local self = new("helptopic", { topic = t, page = 1, pages = 1 })
+  local function step(co) if self.page < self.pages then self.page = self.page + 1 else co:pop(self) end end
+  function self.button(_, co, b)
+    if b == "a" or b == "start" then step(co) elseif b == "b" then co:pop(self) end
+  end
+  function self.tap(_, co) step(co) return true end
+  function self.draw(_, co, ctx)
+    local x0, _, x1 = U.space(ctx)
+    local w = math.min(560, x1 - x0 - 30)
+    local lh = U.lineHeight(ctx) + 4
+    local per = math.max(4, math.floor((480 - 40 - 90) / lh))
+    local pages, cur = {}, {}
+    for _, l in ipairs(require("src.online.OnlineHelp").lines(t, "orre")) do
+      local ls = U.wrap(ctx, l, w - 60)
+      if #cur > 0 and #cur + #ls > per then pages[#pages + 1], cur = cur, {} end
+      for _, p in ipairs(ls) do cur[#cur + 1] = p end
+    end
+    pages[#pages + 1] = cur
+    self.pages = #pages
+    self.page = math.min(self.page, #pages)
+    local lines = pages[self.page]
+    local h = 60 + #lines * lh + 30
+    local x, y = (640 - w) / 2, math.max(20, (480 - h) / 2)
+    U.window(ctx, x, y, w, h, now() - self.t0)
+    U.text(ctx, U.fit(ctx, t.q, w - 48), x + 24, y + 14, U.GOLD)
+    for i, l in ipairs(lines) do U.text(ctx, l, x + 30, y + 46 + (i - 1) * lh) end
+    local foot = (self.page < #pages) and ("A: NEXT  %d/%d"):format(self.page, #pages) or "A: OK"
+    U.text(ctx, foot, x + w - (self.page < #pages and 190 or 120), y + h - 34, U.DIM)
+  end
+  return self
+end
+
+function S.help()
+  local self = new("help", {})
+  local function rows()
+    local out = {}
+    for _, t in ipairs(require("src.online.OnlineHelp").TOPICS) do
+      out[#out + 1] = { label = t.q, act = function(c) c:push(S.helpTopic(t)) end }
+    end
+    out[#out + 1] = { label = "BACK", act = function(c) c:pop(self) end }
+    return out
+  end
+  self.rows = rows
+  function self.button(_, co, b) listButton(self, co, b, rows()) end
+  function self.tap(_, co, x, y) return listTap(self, co, x, y, rows()) end
+  function self.draw(_, co, ctx)
+    local x0, _, x1 = U.space(ctx)
+    local w = math.min(580, x1 - x0 - 30)
+    self.rects = U.list(ctx, (640 - w) / 2, 40, w, "HOW TO PLAY ONLINE", rows(), self.sel, now() - self.t0)
+  end
+  return self
+end
+
 -- ---------------------------------------------------------------- link menu
 function S.link(from)
   local self = new("link", { from = from })
@@ -103,6 +159,7 @@ function S.link(from)
       out[#out + 1] = { label = "ONLINE IS OFF", value = "", disabled = true }
       out[#out + 1] = { label = "WHY?", act = function(c) c:push(S.info("LINK", blocked)) end }
       out[#out + 1] = { label = "SETTINGS", act = function(c) c:push(S.settings()) end }
+      out[#out + 1] = { label = "HOW TO PLAY ONLINE", act = function(c) c:push(S.help()) end } -- onlhelp1
       out[#out + 1] = { label = "CLOSE", act = function(c) c:pop(self) end }
       return out
     end
@@ -175,6 +232,7 @@ function S.link(from)
     pcall(function() require("src.ui.online.colosseum.ColoAccount").linkRows(co, out) end) -- acct2: LINK HUB NAME, FRIENDS (no Discord needed)
     out[#out + 1] = { label = "MY LOOK", act = function(c) c:push(S.look()) end }
     out[#out + 1] = { label = "SETTINGS", act = function(c) c:push(S.settings()) end }
+    out[#out + 1] = { label = "HOW TO PLAY ONLINE", act = function(c) c:push(S.help()) end } -- onlhelp1
     if s and client.state == "in" then
       out[#out + 1] = { label = s.host and "CLOSE WORLD" or "LEAVE WORLD", act = function(c) c:leave(); c:say("You left the world.") end }
     end

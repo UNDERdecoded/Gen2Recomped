@@ -196,7 +196,7 @@ return {
     -- the pond's edge (reeds, lily pads, a mossy plank jetty)
     { id = "pond_reeds_a", piece = "original.reeds", x = -146, y = 0, z = -18, f = 0 },
     { id = "pond_reeds_b", piece = "original.reeds", x = -96, y = 0, z = 22, f = 0 },
-    { id = "pond_lily", piece = "original.lily_pads", x = -122, y = 0, z = 4, f = 0, coll = "none" },
+    { id = "pond_lily", piece = "original.lily_pads", x = -122, y = 1, z = 4, f = 0, coll = "none" },
     { id = "pond_log", piece = "mt_battle.fern_cluster_b", x = -168, y = 0, z = 44, f = 0 }, -- polish1: the hollow log's dark mouth filled the frame
     -- rests and stumps, square to the camera
     { id = "root_arch", piece = "relic_forest.root_arch_grass", x = -176, y = 0, z = 186, f = 0 }, -- polish1: was Agate's 100 u root arch in the foreground (it hid the meadow)

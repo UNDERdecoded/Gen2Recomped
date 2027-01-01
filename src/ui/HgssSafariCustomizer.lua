@@ -447,7 +447,7 @@ function C:prompt()
   local s = self.state
   if s == "menu" then return self:text(0, "Do what with this Area?") end
   if s == "switch" then return self:text(1, "Which will you Switch?") end
-  if s == "confirm" then return self:text(3, "All placed objects will be\nremoved. Is this OK?") end
+  if s == "confirm" then return self:text(3, require("src.core.Strings")("All placed objects will be\nremoved. Is this OK?")) end
   if s == "sort" then return self:text(2, "Where will you move it?") end
   return nil
 end

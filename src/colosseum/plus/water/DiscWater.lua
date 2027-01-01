@@ -218,6 +218,16 @@ end
 M.HM_COLOUR = { water = { 255, 255, 255, 255 }, deep = { 120, 160, 255, 255 } }
 function M.hmWater(field, B, r, kind)
   local spec = M.SPECS.pool
+  local PW = kind == "water" and require("src.colosseum.plus.water.PoolWater1")
+  if PW and love and love.graphics and PW.shader() then -- water2: the colour disc and the bank only; the water over them is PoolWater1's (hm/HmGround.draw3d)
+    local v0 = B.v
+    local def = field and field.rec and field.rec.plusRoom
+    if type(r) == "table" or (def and def.ground and def.ground.polish) then -- (a shaped shore: the round colour plate stuck out over the sand)
+      v0 = {}; for i = 1, 36 do v0[i] = (i - 1) % 12 < 3 and 0 or B.v[i] end
+    end
+    local cm0 = M.build(field, { { verts = v0 } })
+    if cm0 then cm0._pw = { r = r }; return cm0 end
+  end
   local cm, why = M.build(field, {
     { verts = B.v },
     { verts = M.discVerts(r, 0.8, spec.tile, M.HM_COLOUR[kind] or M.HM_COLOUR.water), water = "pool" },
