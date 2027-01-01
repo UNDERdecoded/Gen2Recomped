@@ -358,16 +358,62 @@ local BRIDGE_RES = "update_bridge_res"
 -- looking at "Downloading update" while it happens rather than at the
 -- untouched launcher.  The worker is blocked on the reply channel either way.
 local deferredBig
+
+-- upd2: THE PAYLOAD IN THE BACKGROUND. From this app on, a destination that starts with "bg:" is fetched on a Java thread
+-- (GameActivity.startDownload) and the call returns at once: the launcher keeps drawing and shows how far it is. An app
+-- without it answers false (it cannot open such a path), and the transfer runs the old way, with the picture standing still.
+local bgJob
+local function startBackground(req)
+  local sys = love.system
+  if not (sys and sys.getOS and sys.getOS() == "Android" and type(sys.httpDownload) == "function") then return false end
+  local saveDir = love.filesystem.getSaveDirectory()
+  if type(saveDir) ~= "string" or saveDir == "" or type(req.dest) ~= "string" or req.dest == "" then return false end
+  love.filesystem.remove(req.dest)
+  love.filesystem.remove(req.dest .. ".failed")
+  local ok, started = pcall(sys.httpDownload, req.url, "bg:" .. saveDir .. "/" .. req.dest, "Gen2Recomped-updater", req.accept)
+  if not (ok and started == true) then return false end
+  bgJob = req
+  print(("update: fetching %s in the background (%s bytes)"):format(req.dest, tostring(req.size or "?")))
+  return true
+end
+
+-- one look at the running transfer: true while it still runs
+local function pollBackground(resCh)
+  local req = bgJob
+  if not req then return false end
+  local fs = love.filesystem
+  local ok
+  if fs.getInfo(req.dest .. ".failed") then ok = false
+  elseif fs.getInfo(req.dest) then ok = true end
+  if ok == nil then
+    local part = fs.getInfo(req.dest .. ".part")
+    local size = tonumber(req.size) or 0
+    if part and size > 0 and cache.status == "downloading" then
+      cache.progress = math.min(0.999, (part.size or 0) / size)
+    end
+    return true
+  end
+  fs.remove(req.dest .. ".failed")
+  bgJob = nil
+  print("update: background payload fetch " .. (ok and "succeeded" or "FAILED"))
+  resCh:push({ seq = req.seq, ok = ok })
+  return false
+end
+
 local function serviceBridgeRequests()
   local reqCh = love.thread.getChannel(BRIDGE_REQ)
   local resCh = love.thread.getChannel(BRIDGE_RES)
+  if pollBackground(resCh) then return end -- upd2
   local req = deferredBig or reqCh:pop()
   deferredBig = nil
   while req do
     if type(req) == "table" and req.big and not req.deferred then
       req.deferred = true
+      local app = cache.app
+      cache = { status = "downloading", latest = req.version, progress = 0, app = app }
+      if startBackground(req) then return end -- upd2
+      cache.still = true -- upd2: the banner says that the picture stands still
       deferredBig = req
-      cache = { status = "downloading", latest = req.version, progress = 0 }
       print(("update: fetching %s through the host bridge (%s bytes); the "
         .. "launcher will not redraw until it finishes"):format(
         tostring(req.dest), tostring(req.size or "?")))
@@ -522,6 +568,7 @@ function Check.state()
     status = cache.status or "idle",
     latest = cache.latest,
     progress = cache.progress,
+    still = cache.still, -- upd2
     error = cache.error,
     -- Travels with every snapshot so the banner never has to ask the capability
     -- itself -- one question, one answer, and the launcher cannot drift from

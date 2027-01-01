@@ -424,7 +424,7 @@ local function bootGame(version)
   if love.window and love.window.setTitle then
     local Version = require("src.core.Version")
     love.window.setTitle(Version.title(
-      GameVersion.info().displayName .. " (Gen 1 Recompilation Project)"))
+      GameVersion.info().displayName .. " (RetroRecomped)"))
   end
   BootTrace.mark("bootGame: Game.load begin")
   Game = require("src.core.Game")
@@ -1367,7 +1367,7 @@ function love.errorhandler(msg)
     local okE, why = pcall(SH.explain, tostring(msg))
     if okE and why then msg = why .. "\n\n" .. tostring(msg) end
   end
-  local trace = "gen2recomp error\n\n" .. tostring(msg)
+  local trace = "RetroRecomped error\n\n" .. tostring(msg)
   pcall(function()
     local parts = {
       "---- " .. tostring(os.date and os.date("%Y-%m-%d %H:%M:%S") or "?") .. " ----",

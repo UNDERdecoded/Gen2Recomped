@@ -175,7 +175,7 @@ function Gen3IntroFRLG:drawCard()
     Font.popStyle()
   end
   centre(studio.year or "2026", 36, 0.72, 0.72, 0.72)
-  centre(studio.credit or "Gen2Recomped", 56, 1, 0.42, 0.30)
+  centre(studio.credit or "RetroRecomped", 56, 1, 0.42, 0.30)
   centre("engine by " .. (studio.author or "UNDERdecodedHD"), 72)
   centre("FireRed port by " .. (studio.portAuthor or "Tranzue"), 92)
   local faced = Font.pushFace and Font.pushFace("small")

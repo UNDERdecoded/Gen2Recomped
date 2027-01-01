@@ -39,7 +39,7 @@ DATA		:=	data
 INCLUDES	:=	include
 ROMFS		:=	romfs
 
-APP_TITLE	:=	gen2recomp
+APP_TITLE	:=	RetroRecomped
 APP_AUTHOR	:=	UNDERdecodedHD, port by andrewqsantos
 # Overridable: scripts/switch/build_ota_launcher.sh passes release X.Y.Z
 APP_VERSION	?=	0.0.0

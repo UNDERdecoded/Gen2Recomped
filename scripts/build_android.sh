@@ -30,7 +30,7 @@ ANDROID_DIR="$ROOT/mobile/android"
 EMBED_ASSETS="$ANDROID_DIR/app/src/embed/assets"
 LOVE_FILE="$EMBED_ASSETS/game.love"
 DIST="$ROOT/dist/android"
-APP_NAME="gen2recomp"
+APP_NAME="RetroRecomped" # the name under the icon; the application id, file names and save folder keep the old one
 # Distinct from the Gen 1 port's application id so the two can sit side by
 # side on one device; see mobile/ANDROID.md.
 APPLICATION_ID="com.underdecodedhd.gen2recomp"

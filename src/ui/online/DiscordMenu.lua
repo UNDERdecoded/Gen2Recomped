@@ -513,7 +513,7 @@ function M.share(kind)
   local shared = false
   local sys = love and love.system
   if sys and type(sys.shareText) == "function" then
-    local ok, res = pcall(sys.shareText, text, "Gen2Recomped invite")
+    local ok, res = pcall(sys.shareText, text, "RetroRecomped invite")
     shared = ok and res ~= false
   end
   if not shared and sys and sys.setClipboardText then pcall(sys.setClipboardText, text) end

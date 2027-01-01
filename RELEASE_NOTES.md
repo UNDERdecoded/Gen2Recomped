@@ -13,6 +13,8 @@
 
 ## All games
 
+- The app is now called RetroRecomped under its icon and in its window on every platform. Your saves, settings and updates carry on as before.
+- Android: updates now download in the background with a progress bar, instead of freezing the app until they are done. (The update that brings this still freezes for a few minutes: please leave the app open, or install the new APK over the old one.)
 - Android: removed a phone-only drawing shortcut that is the likely cause of a black screen in Heart of Orre, Colosseum and XD with next-gen graphics on, and of blocks of black and green noise in battles.
 - New: every game's options now end with "Reset to default". Press it twice to put the settings back. Saves, mods, buttons and online settings stay as they are.
 - "Battle UI" set to Colosseum or XD in another game now fills the whole screen, wide or upright, and is drawn sharp instead of in a small 4:3 box. It works with Dramatic Shapes on or off.
@@ -25,6 +27,9 @@
 
 ## Colosseum and Heart of Orre
 
+- Heart of Orre: big buildings on the roads are solid all round now, among them the Coilstone Tower, the fossil lab with its garage, the buried inn, the wind temple, the sand ship, truck wrecks and big rocks.
+- Heart of Orre: the rib skeletons, fossils, shell boulders and broken columns in the Coilstone Tower and the fossil lab are now solid along their whole shape.
+- Fixed: Heart of Orre could stop with an error while you walk, for example in Phenac after the fight outside the stadium.
 - Hollowmere in Heart of Orre has new ground: worn flagstone paths, sand banks, laid stone walls and steps, moss, puddles at the falls, and small things along the shore.
 - Driftwood Isle, the Saltwind Isles and Tidewrack Atoll in Heart of Orre have new ground too: grey boardwalks and shell paths, coral stone steps and worn turf, wild beaches with weed lines, driftwood, nets, shells and beach grass. They also draw faster.
 - Fixed in Heart of Orre: the grass on top of island cliffs no longer sticks out past the rock like a thin sheet. It now rolls over the edge, and the cliffs have no gaps at the corners or beside stairs. Every staircase now meets the top of its hill over its full width. The same goes for the other islands, shoals and caves built this way. Flat ground and rock sheets hanging in the air are also gone from the Skyfall Climb, the Three Crowns and a few more places.

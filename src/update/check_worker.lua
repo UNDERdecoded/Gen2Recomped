@@ -216,6 +216,7 @@ local function bridgeFetch(url, destRel, accept, timeout, big)
     version = big and big.version or nil,
     size = big and big.size or nil,
   })
+  if big then timeout = 3600 end -- upd2: a big file on a slow line (it runs in the background now; Check's quit answers it)
   local res = bridgeResCh:demand(timeout or 45)
   return type(res) == "table" and res.seq == seq and res.ok == true
 end

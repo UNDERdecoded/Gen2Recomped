@@ -7289,7 +7289,10 @@ function RomImporter:draw()
     elseif upStatus == "downloading" then
       love.graphics.setFont(self.hintFont)
       col(PAL.detail)
-      love.graphics.print("Downloading update", innerX, by + 7 * s)
+      local dlText = Strings("Downloading update") -- upd2: how far it is, or that it cannot show it
+      if upInfo and upInfo.still then dlText = Strings("Downloading update: the screen stands still for a few minutes. Please keep the app open.")
+      elseif (upProgress or 0) > 0 then dlText = ("%s  %d%%"):format(dlText, math.floor(upProgress * 100)) end
+      love.graphics.print(dlText, innerX, by + 7 * s)
       local h2 = math.max(8, 10 * s)
       local track = by + bannerH - h2 - 8 * s
       col(PAL.bgBot, 0.85)

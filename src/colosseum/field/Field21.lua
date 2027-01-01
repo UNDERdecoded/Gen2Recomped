@@ -186,6 +186,10 @@ function M.setObject(f, k, on)
     elseif not on and at then table.remove(list, at) end
   end
   coll.keyed = false -- round 22: a part shown again gets a stamp key (FieldCollision:_keys)
+  -- wallkey1 (user's crash in Heart of Orre's Phenac): a room with obstacles wraps its collision (plus/hm/HmGround.proxy):
+  -- the line above only marked the wrapper, and the part had no key in the room's own collision under it
+  local base = rawget(coll, "hmBase")
+  while type(base) == "table" do base.keyed = false; base = rawget(base, "hmBase") end
   if f.triggerList and coll.triggerList then f.triggerList = coll:triggerList() end
   return true
 end

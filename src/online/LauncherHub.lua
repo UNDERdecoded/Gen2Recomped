@@ -446,7 +446,7 @@ end
 
 -- the text a Copy / Share hands over
 function LH.shareText(display)
-  return ("Join my Pokemon Link Hub! Open Gen2Recomped > Online Hub > JOIN FRIEND and paste: %s")
+  return ("Join my Pokemon Link Hub! Open RetroRecomped > Online Hub > JOIN FRIEND and paste: %s")
     :format(tostring(display))
 end
 

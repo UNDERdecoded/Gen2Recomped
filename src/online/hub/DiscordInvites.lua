@@ -138,7 +138,7 @@ function XI.dm(dh, fromId, fromName, toId, toName, inv)
   x.dms[key] = dh.now()
   local what = inv.kind == "battle" and "a battle" or inv.kind == "world" and "their world"
                or inv.kind == "tournament" and "a tournament" or "their Link Hub"
-  local lines = { ("**%s** invited you to %s in Gen2Recomped."):format(fromName or "A friend", what),
+  local lines = { ("**%s** invited you to %s in RetroRecomped."):format(fromName or "A friend", what),
                   "Code: `" .. inv.code .. "`" }
   local web = dh.publicUrl ~= "" and InviteLink.webLink(dh.publicUrl, inv) or nil
   if web then lines[#lines + 1] = web end

@@ -40,7 +40,7 @@ LOVE_FILE="$RESOURCES_DIR/game.love"
 LIBS_DIR="$XCODE_DIR/ios/libraries"
 
 APP_NAME="gen2recomp"
-DISPLAY_NAME="gen2recomp"
+DISPLAY_NAME="RetroRecomped"
 # Bundle ID resolution, most specific wins:
 #   1. GEN2_BUNDLE_ID env var
 #   2. mobile/ios/bundle_id.local (one line, gitignored — pins YOUR install

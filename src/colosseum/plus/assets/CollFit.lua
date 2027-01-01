@@ -47,10 +47,20 @@ local function any(ref, list) for _, p in ipairs(list) do if ref:find(p) then re
 function M.green(ref) return any(ref, GREEN) end
 function M.rock(ref) return type(ref) == "string" and any(ref, ROCK) and not any(ref, GREEN) end
 
+-- towercoll1 (user: "the sandstone tower doesn't have collision ... for some of the new objects"): our own pieces whose typed shape
+-- is one small circle in the middle of a long slab (the ribs: 70 u wide, solid over 28) or that got rubble beside them when they were
+-- remade (the broken column). Their own outline in the rooms named; elsewhere (roads, old ruins) the typed shape stays.
+M.ALSO = { "^fossil1%.fossil_", "^original3%.ruin_column$" }
+M.ALSO_ROOMS = { "^plus:st_f%d$", "^plus:fossil_lab$" }
+function M.also(ref) return type(ref) == "string" and any(ref, M.ALSO) end
+function M.alsoHere(room) return type(room) == "string" and any(room, M.ALSO_ROOMS) end
+
 -- does the piece get its outline? (coll = the catalog's shape)
 function M.wants(ref, coll)
+  if M.also(ref) then return true end
   if type(ref) ~= "string" or M.green(ref) then return false end
   if coll == nil or coll == "auto" then return true end
+  if type(coll) == "table" and coll[1] == "box" and not coll.w and M.rock(ref) then return true end -- roadsolid2: a big rock whose box is its cut's own (a road made one small circle of it; a room keeps the box: M.prop)
   return type(coll) == "table" and coll[1] == "cyl" and M.rock(ref)
 end
 
@@ -193,6 +203,9 @@ function M.prop(room, e, sh, piece, sunk)
   if not M.ON or not sh then return nil end
   local open = M.OPEN[room]
   if open == true or open and open[e.id] then return nil end
+  if piece and M.also(piece.ref) then -- towercoll1
+    return M.alsoHere(room) and e.coll == nil and e.solid ~= false and sh.fit and M.sunk(piece, sunk) or nil
+  end
   if e.coll == nil and sh.fit and sh.kind == "cyl" and e.solid ~= false then return piece and M.sunk(piece, sunk) or nil end
   if e.solid == false and M.big(piece, 1, sunk) then M.stats.raised = M.stats.raised + 1; return M.sunk(piece, sunk) or nil end
   return nil
@@ -226,6 +239,7 @@ end
 -- roads (RoadDecor.place): instead of the one circle. a.collCircle = the widest, its mates follow it
 function M.road(st, a, piece, collide, k)
   local fit = M.ON and piece and piece.coll and piece.coll.fit
+  if piece and M.also(piece.ref) then fit = nil end -- towercoll1: on a road as typed
   if not fit or (collide == false and not M.big(piece, k)) then return false end
   local at = M.at(fit, a.x, a.z, a.facing, k)
   if over(st, at) then a.collOpen = true; return false end
@@ -237,6 +251,63 @@ function M.road(st, a, piece, collide, k)
   a.collCircle, a.collFit, a.collRaised = list[1], list, collide == false or nil
   list[1].mates = list
   for _, c in ipairs(list) do c.r0 = c.r end
+  return true
+end
+
+-- roadsolid2 (user: "the sandstone tower itself and the garage of the fossil restoration lab, those had no collision"): a road only
+-- knows circles, one a piece and 60 u at most: the tower (100) was open all round, of the laboratory's three boxes only the middle of the
+-- hall was solid. A big typed shape of a hand-placed piece is now covered as it is typed: boxes with a row of circles along their
+-- edges and one inside, a wide cylinder with its own circle. A door, a person, a find, a trigger keeps its room.
+M.COVER_MIN, M.EDGE = 24, 8
+-- pure: shape -> { { x, z, r } } in the piece's own units (already at its size) | nil = the one circle is right
+function M.coverOf(sh)
+  if type(sh) ~= "table" then return nil end
+  if sh.kind == "cyl" then return (sh.r or 0) > 60 and { { 0, 0, sh.r } } or nil end
+  local list = sh.kind == "boxes" and sh.list or sh.kind == "box" and not sh.r and { { cx = sh.cx, cz = sh.cz, w = sh.w, d = sh.d } } or nil
+  if not list or sh.kind == "box" and max(sh.w or 0, sh.d or 0) < M.COVER_MIN then return nil end
+  local out = {}
+  for _, b in ipairs(list) do
+    local cx, cz, w, d = b.cx or 0, b.cz or 0, b.w, b.d
+    local r = max(2.5, min(M.EDGE, w, d)) -- (a fence is thinner than that)
+    local iw, id = max(0, w - r), max(0, d - r)
+    local nx, nz = max(1, ceil(2 * iw / r)), max(1, ceil(2 * id / r))
+    for i = 0, nx do local x = cx - iw + 2 * iw * i / nx; out[#out + 1] = { x, cz - id, r }; if id > 0.5 then out[#out + 1] = { x, cz + id, r } end end
+    for j = 1, nz - 1 do local z = cz - id + 2 * id * j / nz; out[#out + 1] = { cx - iw, z, r }; if iw > 0.5 then out[#out + 1] = { cx + iw, z, r } end end
+    -- the inside: a row of the widest circles that stay in it (nobody lands there from a glide or a jump)
+    local big = min(w, d)
+    if big > r + 1 then
+      local L = max(w, d) - big
+      local n = max(0, ceil(2 * L / (big * 1.2)))
+      for i = 0, n do local t = n == 0 and 0 or -L + 2 * L * i / n; out[#out + 1] = { cx + (w > d and t or 0), cz + (w > d and 0 or t), big } end
+    end
+  end
+  return out
+end
+-- a hand-placed road piece (RoadDecor's typed lists), after it stands. k = how much bigger than its model it is drawn
+M.KEEP_EDGE = 8
+function M.cover(st, a, k)
+  local piece = a and a.m and a.m.piece
+  if not M.ON or not piece or not piece.coll or a.collFit or a.collOpen or a.collCover or not a.collCircle then return false end
+  local list = M.coverOf(piece.coll)
+  if not list then return false end
+  local keep, n = M.keep(st), 0
+  a.collCover = {}
+  a.collCircle.r = 0 -- (a parked circle: TerrainCollision passes it over)
+  for _, q in ipairs(M.at(list, a.x, a.z, a.facing, k)) do
+    local r = q.r
+    for _, p in ipairs(keep) do
+      local d = sqrt((q.x - p[1]) ^ 2 + (q.z - p[2]) ^ 2) - M.KEEP_EDGE
+      if d < r then r = d end -- (smaller beside a door, gone over it)
+    end
+    if r > 1.5 then
+      st.coll:addCircle(q.x, q.z, r)
+      n = n + 1
+      local c = st.coll.circles[#st.coll.circles]
+      c.r0 = r
+      a.collCover[n] = c
+    end
+  end
+  M.stats.covered = (M.stats.covered or 0) + 1
   return true
 end
 

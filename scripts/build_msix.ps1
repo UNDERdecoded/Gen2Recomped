@@ -63,7 +63,7 @@ param(
   [string]$OutFile,
   [string]$Version,
   [string]$Publisher = "CN=Gen2Recomped",
-  [string]$DisplayName = "Gen2Recomped",
+  [string]$DisplayName = "RetroRecomped",
   [string]$PublisherDisplayName = "UNDERdecodedHD",
   [string]$PackageName = "UNDERdecodedHD.Gen2Recomped",
   [string]$CertPath,
@@ -239,7 +239,7 @@ $manifestPath = Join-Path $Work "AppxManifest.xml"
 if (-not $OutFile) {
   $outDir = Join-Path $Root "dist\msix"
   New-Item -ItemType Directory -Force -Path $outDir | Out-Null
-  $OutFile = Join-Path $outDir "$DisplayName-$Version.msix"
+  $OutFile = Join-Path $outDir "Gen2Recomped-$Version.msix"
 }
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $OutFile) | Out-Null
 if (Test-Path $OutFile) { Remove-Item -Force $OutFile }

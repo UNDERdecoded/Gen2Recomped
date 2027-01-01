@@ -835,6 +835,7 @@ do
     end,
   }
   _G.love.system.httpDownload = function(url, absPath)
+    if absPath:sub(1, 3) == "bg:" then return false end -- upd2: an app without the background download
     downloads[#downloads + 1] = absPath
     return true
   end

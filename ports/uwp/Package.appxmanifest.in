@@ -7,8 +7,8 @@
   <Identity Name="Gen2RecompedUWP" Publisher="@UWP_PUBLISHER_XML@" Version="@UWP_PACKAGE_VERSION@" />
   <mp:PhoneIdentity PhoneProductId="5074018d-a46b-4dd3-b7fa-93a1e39858ad" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
   <Properties>
-    <DisplayName>Gen2Recomped</DisplayName>
-    <PublisherDisplayName>Gen2Recomped</PublisherDisplayName>
+    <DisplayName>RetroRecomped</DisplayName>
+    <PublisherDisplayName>RetroRecomped</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
   <Dependencies>
@@ -20,7 +20,7 @@
   <Applications>
     <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="Gen2RecompedUWP.App">
       <uap:VisualElements
-        DisplayName="Gen2Recomped"
+        DisplayName="RetroRecomped"
         Description="Gen2Recomped for Xbox Dev Mode"
         BackgroundColor="#101820"
         Square150x150Logo="Assets\Square150x150Logo.png"

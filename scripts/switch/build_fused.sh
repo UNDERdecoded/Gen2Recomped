@@ -16,7 +16,7 @@ LOVE_NX_TAG="11.5-nx1"
 LOVE_NX_DIR="$ROOT/.bazinga/love-nx/$LOVE_NX_TAG"
 LOVE_ELF="$LOVE_NX_DIR/love.elf"
 ICON="$ROOT/ports/switch/assets/icon.jpg"
-APP_NAME="gen2recomp"
+APP_NAME="RetroRecomped"
 APP_AUTHOR="UNDERdecodedHD, port by andrewqsantos"
 DKP_IMAGE_FILE="$ROOT/scripts/switch/dkp-docker.image"
 

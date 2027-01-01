@@ -1,9 +1,9 @@
-# gen2recomp
+# RetroRecomped
 
 <p align="center"><img src="./assets/logo/gen2logo.png"></p>
 
 <p align="center"><img src="./assets/logo/UD.png" width="220"></p>
-<a href="https://discord.gg/VswK7HpYab">Gen2Recomp Discord!</a>  
+<a href="https://discord.gg/VswK7HpYab">RetroRecomped Discord!</a>  
 
 <a href="https://recomplauncher.com/game/gen2recomped"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
@@ -17,7 +17,7 @@ Red/Blue/Yellow engine. The engine, script VM, and map behavior are
 hand-written Lua; game data and graphics are decoded from a ROM supplied by the
 player.
 
-gen2recomp keeps everything the upstream project does for Generation I and adds
+RetroRecomped (first called gen2recomp) keeps everything the upstream project does for Generation I and adds
 the Generation II half: the Gen2 script VM and its command table, the Johto and
 Kanto world, day/night, breeding and the Day-Care, the Pokegear, shinies, held
 items, and the Gold/Silver title sequence.
@@ -38,7 +38,7 @@ dual-screen support for the DS games, and touch controls. See
 > authorized by anyone involved. Do not download anything from it, and treat
 > anything it hosts or claims as untrustworthy. Even if it links back to a real
 > repository, the people behind it can change its content at any time. This
-> GitHub repository is the only official source for gen2recomp.
+> GitHub repository is the only official source for RetroRecomped.
 
 This project does not include a ROM, emulate the Game Boy, GBA or DS,
 transpile assembly, or download a disassembly. A canonical cartridge dump of
@@ -651,7 +651,7 @@ Platinum port
 
 ## Credits
 
-gen2recomp is by **UNDERdecodedHD**, forked from **Gen1Recomp** by
+RetroRecomped is by **UNDERdecodedHD**, forked from **Gen1Recomp** by
 **bryanthaboi** and **BOIS CLUB GAMES, LLC**. The Generation I engine, mod
 platform, renderer, and tooling are theirs; the Generation II import, script
 VM, world, and battle work are this fork's. See [LICENSE.MD](LICENSE.MD) for

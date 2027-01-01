@@ -106,7 +106,7 @@ function SaveVariants.importPortSave(bytes, version)
   local SaveSerializer = require("src.core.SaveSerializer")
   local text = bytes:gsub("^\239\187\191", "")
   local save, err = SaveSerializer.decode(text)
-  if not save then return nil, "this looks like a Gen2Recomped save but could not be read (" .. tostring(err) .. ")" end
+  if not save then return nil, "this looks like a RetroRecomped save but could not be read (" .. tostring(err) .. ")" end
   local from = save.version or (type(save.meta) == "table" and save.meta.version) or nil
   if from ~= nil and version ~= nil and from ~= version then
     local ok, GameVersion = pcall(require, "src.core.GameVersion")
@@ -117,7 +117,7 @@ function SaveVariants.importPortSave(bytes, version)
     return nil, ("this is a %s save; import it on the %s page"):format(name(from), name(from))
   end
   if type(save.player) ~= "table" then
-    return nil, "this file is a Gen2Recomped table but not a save (no player)"
+    return nil, "this file is a RetroRecomped table but not a save (no player)"
   end
   -- options live in their own file now; an old save.lua carried them inline,
   -- and an import must not overwrite the player's current options with them

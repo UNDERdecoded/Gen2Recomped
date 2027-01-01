@@ -49,6 +49,7 @@ function M.tick(session, f, st, dt)
       if M.hold or M.fall then if w.a.pieceRef == M.TOWER then on = true elseif w.a.pieceRef == M.RUIN then on = M.fall ~= nil and M.fall.t / M.SECS > 0.45 end end
       w.a.gone = not on
       if w.a.gone then w.a.hidden = true end
+      for _, c in ipairs(w.a.collCover or {}) do c.r = on and c.r0 or 0 end -- roadsolid2: what is not there is not solid
     end
   end
   local fl = M.fall

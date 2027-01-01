@@ -21,7 +21,7 @@ SOURCES		:=	.
 INCLUDES	:=	include
 ROMFS		:=
 
-APP_TITLE	:=	gen2recomp OTA
+APP_TITLE	:=	RetroRecomped OTA
 APP_AUTHOR	:=	UNDERdecodedHD, port by andrewqsantos
 APP_VERSION	:=	0.0.0
 

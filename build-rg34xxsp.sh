@@ -272,7 +272,7 @@ cat > "$PORT_ROOT/port.json" <<EOF
   ],
   "items_opt": null,
   "attr": {
-    "title": "Gen2Recomped",
+    "title": "RetroRecomped",
     "desc": "Native LÖVE2D recreation of Pokemon Gold, Silver and Crystal (Red/Blue/Yellow also supported). Supply your own legal cartridge dump.",
     "inst": "Requires Anbernic RG34XXSP Stock OS 64-bit MOD with PortMaster. Copy a canonical US .gb / .gbc cartridge dump into gen2recomp/lovegame/, then launch and press Choose ROM.",
     "genres": ["adventure", "rpg"],
@@ -291,7 +291,7 @@ cat > "$PORT_ROOT/gameinfo.xml" <<EOF
 <gameList>
   <game>
     <path>./$LAUNCHER_NAME</path>
-    <name>Gen2Recomped</name>
+    <name>RetroRecomped</name>
     <desc>Native LÖVE2D recreation of Pokemon Gold, Silver and Crystal. Requires your own legal cartridge dump.</desc>
     <releasedate>20250101T000000</releasedate>
     <developer>UNDERdecodedHD</developer>

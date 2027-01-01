@@ -80,7 +80,7 @@ return {
         { id = "fl_shut", x = -450, y = 86, z = 11600, w = 26, d = 30, h = 200, script = "fos1.lab_shut", when = SHUT },
       },
       decor = {
-        { "fossil1.sand_tower", 1700, 11600, 270, 1, when = STANDS, far = 9000 }, { "fossil1.sand_ruin", 1700, 11600, 270, 1, when = FALLEN, far = 5000, solid = false },
+        { "fossil1.sand_tower", 1700, 11600, 270, 1, when = STANDS, far = 9000 }, { "fossil1.sand_ruin", 1700, 11600, 270, 1, when = FALLEN, far = 5000 },
         { "fossil1.fossil_shell", 1576, 11492, 270, 1.2, solid = false, when = { all = { { credits = true }, FALLEN, { flag = "fos1.ruin1", is = false } } } }, { "fossil1.fossil_ribs", 1572, 11712, 270, 1.0, solid = false, when = { all = { { credits = true }, FALLEN, { flag = "fos1.ruin2", is = false } } } }, { "fossil1.fossil_lab", -350, 11600, 270, 1 },
         { "fossil1.fossil_ribs", 1510, 11480, 250, 1.8 }, { "fossil1.fossil_shell", 1520, 11710, 290, 1.7 }, { "original3.ruin_column", 1530, 11544, 0, 1.6 }, { "original3.ruin_column", 1530, 11656, 0, 1.2 },
         { "lights.barrel_lantern", 1550, 11560, 0, 1.2 }, { "lights.barrel_lantern", 1550, 11640, 0, 1.2 },

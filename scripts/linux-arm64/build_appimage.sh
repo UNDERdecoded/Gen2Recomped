@@ -378,8 +378,8 @@ cp "$IN/icon.png" "$APPDIR/.DirIcon"
 cat > "$APPDIR/$APP_NAME.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=gen2recomp
-Comment=Pokémon Gen 1 recompilation
+Name=RetroRecomped
+Comment=Native ports of classic games
 Exec=$APP_NAME
 Icon=$APP_NAME
 StartupWMClass=love

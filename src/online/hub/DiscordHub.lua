@@ -387,12 +387,12 @@ function DH:invitePage(kind, code, game)
   if not inv then return 404, page("Invite", "<h2>That invite link is broken.</h2>") end
   self.stats.pages = self.stats.pages + 1
   local deep = InviteLink.deepLink(inv)
-  local inner = ([[<h2>You're invited to %s</h2><p>Gen2Recomped%s</p><div class="code" id="code">%s</div>
+  local inner = ([[<h2>You're invited to %s</h2><p>RetroRecomped%s</p><div class="code" id="code">%s</div>
 <a class="b" href="%s">OPEN THE GAME</a><button onclick="navigator.clipboard&&navigator.clipboard.writeText('%s');this.textContent='COPIED'">COPY CODE</button>
 <p>No app link? Open the game, then <b>Online Hub &gt; JOIN FRIEND</b> (or a game's <b>LINK &gt; JOIN</b>) and paste the code.</p>]])
     :format(html(KIND_TEXT[inv.kind] or "a game"), inv.game and (" &middot; " .. html(inv.game)) or "",
             html(inv.code), html(deep), html(inv.code))
-  return 200, page("Gen2Recomped invite", inner)
+  return 200, page("RetroRecomped invite", inner)
 end
 
 function DH:http(req)

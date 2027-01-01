@@ -162,6 +162,11 @@ local function place(st, f, content, ref, x, z, fdeg, scale, collide)
   return a
 end
 M.place = place
+-- roadsolid2: a hand-placed building is solid as its catalog says, not one circle of 60 u (assets/CollFit.cover)
+function M.cover2(st, a)
+  if not a or type(a.pieceRef) ~= "string" or a.pieceRef:find("^ocean1%.") then return end -- (the sea's reefs and bars keep theirs: boats and surfers pass close by)
+  pcall(require("src.colosseum.plus.assets.CollFit").cover, st, a, a.decScale or 1)
+end
 
 -- build everything for a road visit; returns { a = true / b = true } for the ends that got piece impostors
 function M.build(st, f, session)
@@ -210,10 +215,10 @@ function M.build(st, f, session)
   pcall(require("src.colosseum.plus.road.RoadBiomeDecor").place, st, f, content, place) -- road3: biome / desert / seabed decor (road/RoadBiomeDecor)
   -- stops' own decor (relative to the stop's centre, road units)
   for _, stop in ipairs(def.stops or {}) do
-    for _, p in ipairs(stop.decor or {}) do place(st, f, content, p[1], stop.x + (p[2] or 0), stop.z + (p[3] or 0), p[4], p[5], p.solid ~= false) end
+    for _, p in ipairs(stop.decor or {}) do local a = place(st, f, content, p[1], stop.x + (p[2] or 0), stop.z + (p[3] or 0), p[4], p[5], p.solid ~= false); M.cover2(st, a) end
   end
   -- extra placements (road units)
-  for _, p in ipairs((def.decor or {}).place or {}) do local a = place(st, f, content, p[1], p[2], p[3], p[4], p[5], p.solid ~= false); if a then a.rk1 = p.rk end --[[ roadspeed1: which place it belongs to (RoadMerge) ]] if a and p.rk then require("src.colosseum.plus.road.RoadMore1").sized(st, a, p[5] or 1); require("src.colosseum.plus.road.RoadMore1").reach(a) end --[[ roaddress1: a library original was drawn at its own size whatever the data said ]] if a and p.y then a.y = p.y end --[[ ocean1: `y` = the piece at a set height: what floats or stands in the sea sat on its bed, 60 u down ]] if p.when or p.far then require("src.colosseum.plus.polish.TowerFall1").register(st, a, p) end end -- fos1: + when / far
+  for _, p in ipairs((def.decor or {}).place or {}) do local a = place(st, f, content, p[1], p[2], p[3], p[4], p[5], p.solid ~= false); if a then a.rk1 = p.rk end --[[ roadspeed1: which place it belongs to (RoadMerge) ]] if a and p.rk then require("src.colosseum.plus.road.RoadMore1").sized(st, a, p[5] or 1); require("src.colosseum.plus.road.RoadMore1").reach(a) end --[[ roaddress1: a library original was drawn at its own size whatever the data said ]] M.cover2(st, a) if a and p.y then a.y = p.y end --[[ ocean1: `y` = the piece at a set height: what floats or stands in the sea sat on its bed, 60 u down ]] if p.when or p.far then require("src.colosseum.plus.polish.TowerFall1").register(st, a, p) end end -- fos1: + when / far
   pcall(require("src.colosseum.plus.road.RoadFinds").place, st, f, content) -- ROAD round 2: the visible item boxes
   return got
 end

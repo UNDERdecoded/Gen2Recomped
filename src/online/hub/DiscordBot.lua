@@ -30,7 +30,7 @@ Bot.MAX_SKEW = 300
 Bot.COMMANDS = {
   { name = "invite", description = "Links to this Link Hub's worlds", type = 1,
     options = { { type = 3, name = "game", description = "A game id, e.g. platinum", required = false } } },
-  { name = "join", description = "Turn a Gen2Recomped code into links your friends can tap", type = 1,
+  { name = "join", description = "Turn a RetroRecomped code into links your friends can tap", type = 1,
     options = { { type = 3, name = "code", description = "The code (a private lobby's code works)", required = true } } },
 }
 
@@ -130,7 +130,7 @@ function Bot.command(dh, body)
     return reply("Join a world:\n" .. table.concat(lines, "\n\n"), false)
   elseif data.name == "join" then
     local inv = Bot.classify(option(data, "code"))
-    if not inv then return reply("That doesn't look like a Gen2Recomped code.", true) end
+    if not inv then return reply("That doesn't look like a RetroRecomped code.", true) end
     return reply(("Join %s:\n%s"):format(inv.kind, links(dh, inv)), false)
   end
   return reply("Unknown command.", true)

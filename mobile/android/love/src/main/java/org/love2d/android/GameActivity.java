@@ -1055,6 +1055,10 @@ public class GameActivity extends SDLActivity {
     @Keep
     public static boolean httpDownload(String url, String destPath, String userAgent, String accept) {
         if (url == null || destPath == null) return false;
+        // upd2: "bg:<path>" downloads on a thread of its own and returns at once, so the game keeps drawing during a
+        // 120 MB update. The caller watches the files: <path>.part grows, then <path> is there (done) or
+        // <path>.failed is. An older app has no such prefix: it cannot open that path and answers false.
+        if (destPath.startsWith("bg:")) return startDownload(url, destPath.substring(3), userAgent, accept);
         HttpURLConnection conn = null;
         File tmp = new File(destPath + ".part");
         try {
@@ -1101,6 +1105,32 @@ public class GameActivity extends SDLActivity {
         } finally {
             if (conn != null) conn.disconnect();
             if (tmp.exists()) tmp.delete();
+        }
+    }
+
+    private static boolean startDownload(final String url, final String path, final String userAgent,
+                                         final String accept) {
+        try {
+            final File failed = new File(path + ".failed");
+            failed.delete();
+            new File(path).delete();
+            Thread t = new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    if (httpDownload(url, path, userAgent, accept)) return;
+                    try {
+                        new FileOutputStream(failed).close();
+                    } catch (IOException e) {
+                        Log.d("GameActivity", "background download: " + e.getMessage());
+                    }
+                }
+            }, "update-download");
+            t.setDaemon(true);
+            t.start();
+            return true;
+        } catch (Exception e) {
+            Log.d("GameActivity", "background download did not start: " + e.getMessage());
+            return false;
         }
     }
 

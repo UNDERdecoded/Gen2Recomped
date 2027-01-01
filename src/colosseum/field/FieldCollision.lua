@@ -97,6 +97,7 @@ local function candidates(self, P, x, z, r, out)
     for i = 1, P.count do n = n + 1; out[n] = i end
     return n
   end
+  if not P.key then self.keyed = false; self:_keys(); if not P.key then P.key = (self.stampN + 1) * 1e6 end end -- wallkey1: a part that came in after the keys were given never stops the game
   self.stampN = self.stampN + 1
   local stamp, sn = self.stamp, self.stampN
   local x0 = floor((x - r - g.ox) / g.cw)

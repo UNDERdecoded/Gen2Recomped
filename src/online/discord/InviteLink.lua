@@ -95,7 +95,7 @@ function L.shareText(base, inv)
   if not c then return nil end
   local what = c.kind == "battle" and "battle me" or c.kind == "world" and "join my world"
                or c.kind == "tournament" and "join my tournament" or "join my Link Hub"
-  local lines = { ("Come %s in Gen2Recomped! Code: %s"):format(what, c.code) }
+  local lines = { ("Come %s in RetroRecomped! Code: %s"):format(what, c.code) }
   if web then lines[#lines + 1] = web end
   if deep then lines[#lines + 1] = deep end
   return table.concat(lines, "\n")
