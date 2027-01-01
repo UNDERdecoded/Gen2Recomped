@@ -949,9 +949,24 @@ function M.update(st, f, dt)
     if inside then
       if not lk.camSaved then lk.camSaved = { f.camDist, f.camPitch } end
       local wd, wp = spot and spot.dist or cam.dist, spot and spot.pitch or cam.pitch
-      if wd then f.camDist = f.camDist + (wd - f.camDist) * k end
-      if wp then f.camPitch = f.camPitch + (wp - f.camPitch) * k end
+      -- roomcam1 (user: "inside the radio tower it's super zoomed out and I can't zoom in and control my camera like normal"): the framing
+      -- pulled the camera back every frame against his zoom and tilt. What he turned since the last frame stays as his own offset over it
+      local own = M.camOwn
+      if not own or own.dist ~= cam.dist or own.pitch ~= cam.pitch then own = { dist = cam.dist, pitch = cam.pitch, zoom = 1, tilt = 0 }; M.camOwn = own end -- (kept from floor to floor)
+      local was = lk.camSet
+      if was then
+        local r, d = f.camDist / math.max(1, was[1]), f.camPitch - was[2]
+        if abs(r - 1) > 1e-6 and r > 0.8 and r < 1.25 then own.zoom = max(0.2, min(2.5, own.zoom * r)) end -- (a bigger jump is a scene's or a door's, not his)
+        if abs(d) > 1e-6 and abs(d) < 0.2 then own.tilt = max(-1.2, min(1.2, own.tilt + d)) end
+      end
+      if wd then wd = max(25, min(600, wd * own.zoom)) end
+      if wp then wp = max(0.12, min(1.35, wp + own.tilt)); own.tilt = wp - (spot and spot.pitch or cam.pitch) end
+      local kz = (was and abs(own.zoom - 1) + abs(own.tilt) > 1e-6) and min(1, dt * 8) or k
+      if wd then f.camDist = f.camDist + (wd - f.camDist) * kz end
+      if wp then f.camPitch = f.camPitch + (wp - f.camPitch) * kz end
+      lk.camSet = { f.camDist, f.camPitch }
     elseif lk.camSaved then
+      lk.camSet = nil
       f.camDist = f.camDist + (lk.camSaved[1] - f.camDist) * k
       f.camPitch = f.camPitch + (lk.camSaved[2] - f.camPitch) * k
       if abs(f.camDist - lk.camSaved[1]) < 0.5 then lk.camSaved = nil end

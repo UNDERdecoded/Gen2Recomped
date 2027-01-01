@@ -132,6 +132,7 @@ end
 
 -- EXP into the current level / to the next (SummaryImport's Gen 3 table)
 function M.expProgress(m)
+  m = require("src.colosseum.battle.ExpBar1").view(m) -- expbar1
   local I = require("src.colosseum.SummaryImport")
   local g = m.growth or 0
   local lo, hi = I.expFor(g, m.level), I.expFor(g, m.level + 1)
@@ -239,6 +240,7 @@ end
 function M.hpBox(self, W, ui, id, m, foe)
   local w = W:window(id)
   if not w then return end
+  m = require("src.colosseum.battle.ExpBar1").view(m) -- expbar1
   local g = love.graphics
   local fx = M.atlasFix(W, ui, id)
   local shadow = m.hyper and 2 or (m.shadowId and 1 or 0)
@@ -795,8 +797,16 @@ function M.install(BA)
       e.t = "msg"
       e.id, e.vars = M.TEXT.GAINED, { [0x0D] = e.mon, [0x0E] = e.boost and { msg = require("src.colosseum.battle.ExpRule2").BOOSTED } or nil, [0x2F] = tostring(e.amount) } -- exprule2: "a boosted"
       self.msg = { text = self:line(e.id, e.vars), t = 0 }
-      front(self, M.applyExp(self, e.mon, e.amount))
+      local X1, m, lv0 = require("src.colosseum.battle.ExpBar1"), e.mon, e.mon.level -- expbar1: the bar fills after the line, up to each level's top
+      local exp0 = m.exp or require("src.colosseum.SummaryImport").expFor(m.growth or 0, lv0)
+      local ups = M.applyExp(self, m, e.amount)
+      if X1.shows(self, m) then m.exp1 = { lv = lv0, exp = exp0 }; ups = X1.weave(m, lv0, exp0, m.exp, ups) end
+      if #ups == 0 or ups[1].t ~= "exp1bar" then m.exp1 = nil end
+      front(self, ups)
+    elseif e.t == "exp1bar" then require("src.colosseum.battle.ExpBar1").start(self, e)
+    elseif e.t == "exp1end" then e.mon.exp1, e.done = nil, true
     elseif e.t == "lvl19" then
+      if e.mon.exp1 then e.mon.exp1.lv, e.mon.exp1.exp = e.level, require("src.colosseum.SummaryImport").expFor(e.mon.growth or 0, e.level) end -- expbar1
       local list = M.levelUp(self, e.mon, e.level)
       e.mon.disp = e.mon.hp
       local first = table.remove(list, 1)
@@ -833,6 +843,7 @@ function M.install(BA)
 
   function BA:eventDone(e, dt)
     if self.phase == "ko19" then return false end
+    if e.t == "exp1bar" then return require("src.colosseum.battle.ExpBar1").step(self, e) end -- expbar1
     local done = oDone(self, e, dt)
     if done and e.t == "hp" and e.mon then e.mon.disp = e.to end
     return done

@@ -480,6 +480,60 @@ function S3.clearStandardShot(p)
   return shots[1]
 end
 
+-- hold3d1: is the move still being shown? h = { n = frames without anything new }: never longer than HOLD_MAX on one thing
+S3.HOLD_MAX = 600
+function S3.holds(st, h)
+  local p = st.p3
+  if not p then return false end
+  local waiting = st.ev3 and #st.ev3 or 0
+  local drains = p.fxDrains and #p.fxDrains or 0
+  if waiting == 0 and drains == 0 and p.cur == nil and #(p.queue or {}) == 0 then return false end
+  local key = #(p.queue or {}) + 100 * waiting
+  if h.cur ~= p.cur or h.key ~= key then h.cur, h.key, h.n = p.cur, key, 0 end
+  h.n = h.n + 1
+  local falls = waiting == 0 and drains == 0
+  local function fall(e) return not (e.t == "msg" or e.t == "hp" or e.t == "motion" and e.motion ~= "faint") end -- (falls, and who steps up after them)
+  if p.cur and not fall(p.cur) then falls = false end
+  for _, e in ipairs(p.queue or {}) do if not fall(e) then falls = false end end
+  return h.n <= S3.HOLD_MAX, falls
+end
+
+-- a hit of such a move starts: its bar goes down with it
+function S3.hitDrain(p)
+  local e = p.cur
+  if not (p.spread3 and e and e.t == "motion" and e.motion == "damage" and e.mon and not e.drain3) then return end
+  e.drain3 = true
+  local m = e.mon
+  local to = p.real3 and p.real3[m]
+  if to and to < (m.hp or 0) then
+    m.drain3 = { from = m.hp, to = to, t0 = p.t, secs = require("src.colosseum.battle.fx.KoOrder1").drainSeconds(m.hp, to, m.max) }
+  end
+end
+
+S3.SPREAD_S = 10 -- spread3d1: seconds a move's later targets are waited for
+
+-- expbar1: the host's EXP as the box shows it: fills in the original's time (battle/ExpBar1), a level's top first, then the next level
+function S3.expShown(p, m, level, frac)
+  local X = require("src.colosseum.battle.ExpBar1")
+  local v = m.exp3
+  if not v or level < v.lv or (level == v.lv and frac < v.f - 1e-6) or level > v.lv + 5 then v = { lv = level, f = frac }; m.exp3 = v; return v.lv, v.f end
+  if v.to == nil and (level > v.lv or frac > v.f + 1e-6) then
+    v.from, v.to, v.t0 = v.f, level > v.lv and 1 or frac, p.t
+    v.secs = X.seconds(v.from, v.to, 1)
+    X.stats.bars = X.stats.bars + 1
+    if not p.xd then pcall(function() require("src.colosseum.ColosseumAudio").play(X.SOUND, p.f and p.f.cache) end) end -- (Colosseum's sound number)
+  end
+  if v.to then
+    local k = math.min(1, math.max(0, (p.t - v.t0) / v.secs))
+    v.f = v.from + (v.to - v.from) * k
+    if k >= 1 then
+      v.to = nil
+      if level > v.lv then v.lv, v.f = v.lv + 1, 0 end
+    end
+  end
+  return v.lv, v.f
+end
+
 function S3.hostMoveName(battle, id)
   local st = battle.battleStyle
   local data = st and st.hostData or battle.data
@@ -499,6 +553,12 @@ local function monFor(p, b, isPlayer, st)
   m.name = b.name or (hdef and hdef.name) or "?"
   m.level = mon.level
   m.hp = math.max(0, math.floor(tonumber(b.shownHP) or tonumber(mon.hp) or 0))
+  -- hold3d1: a move on several targets: each bar drops at its own hit (the host drains them later, all at once)
+  local d3 = m.drain3
+  if d3 then
+    local v = math.max(d3.to, math.floor(d3.from + (d3.to - d3.from) * math.min(1, (p.t - d3.t0) / d3.secs) + 0.5))
+    if m.hp <= d3.to or p.t - d3.t0 > 30 then m.drain3 = nil else m.hp = math.min(m.hp, v) end
+  end
   m.shown = m.hp
   m.max = math.max(1, tonumber(mon.stats and mon.stats.hp) or tonumber(mon.maxHp) or 1)
   -- the host's status ("PAR", "SLP" ...) in the HP box's own sprite codes
@@ -519,7 +579,10 @@ local function monFor(p, b, isPlayer, st)
       local nxt = Growth.expForLevel(hdef.growthRate, mon.level + 1, st.hostData.growth_rates)
       local frac = nxt > base and math.max(0, math.min(1, ((mon.exp or 0) - base) / (nxt - base))) or 0
       local I = require("src.colosseum.SummaryImport")
-      local lo, hi = I.expFor(0, mon.level), I.expFor(0, mon.level + 1)
+      local lvS = mon.level
+      lvS, frac = S3.expShown(p, m, mon.level, frac) -- expbar1
+      m.level = lvS
+      local lo, hi = I.expFor(0, lvS), I.expFor(0, lvS + 1)
       m.growth, m.exp = 0, lo + frac * (hi - lo)
     end)
   end
@@ -640,6 +703,7 @@ function S3.paint(battle, p, W, H)
         local last = p.lastHp[b]
         if last and real < last and last > 0 then
           later[#later + 1] = { t = "motion", mon = m, motion = "damage" }
+          p.real3 = p.real3 or setmetatable({}, { __mode = "k" }); p.real3[m] = real
           if real <= 0 then
             later[#later + 1] = { t = "motion", mon = m, motion = "faint" }
             later[#later + 1] = { t = "faint", mon = m }
@@ -658,7 +722,11 @@ function S3.paint(battle, p, W, H)
       local tm = ev.target and p.monOf and p.monOf[ev.target]
       if um then
         p:push({ t = "msg", silent3 = true, vars = { [0x0F] = um, [0x28] = { move = ev.move } } })
-        p:push({ t = "motion", mon = um, motion = ev.special and "special" or "attack", targets = { tm } })
+        -- spread3d1 (user: "the camera only showed the first pokemon hit by the self destruct move, you can hear it go off on the others")
+        local all = { tm }
+        for _, tb in ipairs(ev.targets or {}) do local o = p.monOf[tb]; if o and o ~= tm and o ~= um then all[#all + 1] = o end end
+        p.spread3 = #all > 1 and { at = p.t } or nil
+        p:push({ t = "motion", mon = um, motion = ev.special and "special" or "attack", targets = all, keepPend = #all > 1 or nil })
       end
     elseif ev.kind == "catch" then
       local tm = ev.target and p.monOf and p.monOf[ev.target]
@@ -675,7 +743,15 @@ function S3.paint(battle, p, W, H)
     end
   end
   st.ev3 = {}
+  S3.hitDrain(p)
+  if p.spread3 and #later > 1 then -- hold3d1: every hit first, then the falls
+    local hits, falls = {}, {}
+    for _, e in ipairs(later) do local l = e.motion == "damage" and hits or falls; l[#l + 1] = e end
+    for _, e in ipairs(falls) do hits[#hits + 1] = e end
+    later = hits
+  end
   for _, e in ipairs(later) do p:push(e) end
+  if p.spread3 and p.t - p.spread3.at > S3.SPREAD_S and not p.cur and #p.queue == 0 then p.spread3, p.cam36pend, p.fx4move = nil, nil, nil end -- (a target it missed: poison later in the turn is no hit of it)
   -- the trainers stand during the intro (and the thrower stands for a catch)
   for k, a in pairs(p.trainers) do
     if a then

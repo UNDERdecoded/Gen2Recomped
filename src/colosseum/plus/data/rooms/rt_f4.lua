@@ -27,7 +27,7 @@ return {
       pts = { { 20, 55, -70, 1.0, 0.45, 0.4 }, { 0, 60, 60, 0.8, 0.7, 1.0 } } },
   },
   look = {
-    cam = { dist = 235, pitch = 0.88 },
+    cam = { dist = 150, pitch = 0.72 },
     dust = { rate = 6, x0 = -120, z0 = -120, x1 = 120, z1 = 120, h = 30, c = { 1.0, 0.92, 0.78 }, a = 0.30, wind = 1 },
     pools = { { 0, -70, 46, c = { 1.0, 0.3, 0.25 }, a = 0.35 }, { 0, 60, 30, c = { 0.75, 0.6, 1.0 }, a = 0.3 } },
     glows = { { 0, 40, -112, 22, c = { 1.0, 0.25, 0.2 }, a = 0.45, pulse = 1.6, when = { flag = "rt1.freed", is = false } } },
@@ -54,7 +54,9 @@ return {
     { id = "ct_term", piece = "signage.wall_terminal", x = 84, y = 26, z = -116, f = 0, scale = 1, solid = false },
   },
   doors = {
-    { id = "rt_down4", x = -64, y = 0, z = -2, r = 9, to = { room = "plus:rt_f3", entry = 2 } },
+    { id = "rt_down4", x = -64, y = 0, z = -3, r = 13, to = { room = "plus:rt_f3", entry = 2 } },
+    { id = "rt_down4_r", x = -39, y = 0, z = -20, r = 13, to = { room = "plus:rt_f3", entry = 2 } },
+    { id = "rt_down4_l", x = -86, y = 0, z = -16, r = 11, to = { room = "plus:rt_f3", entry = 2 } }, -- spiral1 (user: "can't go up the spiral stairs"): the steps wind round to the sides; only a spot in front counted
   },
   finds = {
     { id = "rt_f4_box", x = 104, z = 84, item = 68, n = 1 },

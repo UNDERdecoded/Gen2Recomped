@@ -112,6 +112,15 @@ B.MENU = { "POKEMON", "ITEMS", "PDA", "EXIT" }
 -- ---- actions ------------------------------------------------------------------------
 function B:say(s) if self.ui then self.ui.note = s end end
 
+-- is there one of this item to use? (HEART OF ORRE's HM discs are reusable and never counted in the bag)
+function B:hasLeft(id)
+  local shop = self:shop()
+  if not (shop and shop.st and shop.st.bag) then return false end
+  local H = package.loaded["src.colosseum.plus.hm.HmItems"]
+  if H and H.number and H.number(id) then return true end
+  return (shop.st.bag[id] or 0) > 0
+end
+
 -- use item id on party member i (an HP item)
 function B:useOn(id, i)
   local shop = self:shop()
@@ -209,6 +218,8 @@ function B:keypressed(key)
     elseif Bk[key] then self.ui = u.back
     elseif A[key] then
       if u.sel > #party then self.ui = u.back
+      elseif u.use and not self:hasLeft(u.use) then
+        u.note = "None left." -- oneitem1 (user: one POTION healed three POKeMON, one MAX REVIVE woke three): this list stays open after a use
       elseif u.use then
         self:useOn(u.use, u.sel)
         local shop = self:shop()

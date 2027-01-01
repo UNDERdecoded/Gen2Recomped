@@ -188,13 +188,13 @@ function M.onEvent(self, e)
     if (e.motion == "attack" or e.motion == "special") and mv and mv.mon == e.mon then
       local seq = r and r.attack and seqOf(D, r.attack[1])
       self.cam36pend = r and r.damage and { seq = seqOf(D, r.damage[1]), mon = e.targets and e.targets[1] } or nil
-      if self.cam36pend and M.SPREAD and not self.xd17 and e.targets and #e.targets > 1 then local L = {}; for _, t in ipairs(e.targets) do L[t] = true end; self.cam36pend.left = L end -- cbfx5: a spread move's every target gets its hit shot
+      if self.cam36pend and M.SPREAD and not self.xd17 and e.targets and #e.targets > 1 then local L = {}; for _, t in ipairs(e.targets) do L[t] = true end; self.cam36pend.left = L; self.cam36pend.keep = e.keepPend end -- spread3d1 (keep: another game's battle, its later hits are not queued yet) -- cbfx5: a spread move's every target gets its hit shot
       if seq then M.start(self, a, side, seq, e.motion) else M.stats.missing = M.stats.missing + 1 end
       if M.MSG_HIDE and not self.xd17 and self.msg and not self.msg.colo48 then self.msg = nil; M.stats.msgHide = (M.stats.msgHide or 0) + 1 end -- cbfx5: the "X used MOVE!" box closes as the move's attack starts and stays closed through the hit (Dolphin cb4h: box f630..f662, none f664..f850)
     elseif e.motion == "damage" and self.cam36pend and (self.cam36pend.mon == nil or self.cam36pend.mon == e.mon or (self.cam36pend.left and self.cam36pend.left[e.mon])) then -- cbfx5: left
       local p = self.cam36pend
       self.cam36pend = nil
-      if p.left then p.left[e.mon] = nil; if M.moreHits(self, p.left) then self.cam36pend = p; e.cbfx5spread = M.spreadTicks(a); if a then a.mark = e.cbfx5spread / 2 end; M.stats.spread = (M.stats.spread or 0) + 1 end; if not self.xd17 then e.cbfx6hold = M.hold6(self, a) end end -- cbfx6: HOLD6 (every spread hit, the last too) -- cbfx5: more targets to come: this hit holds only to the target's damage mark (Dolphin m3 EARTHQUAKE cuts f480 / f592 / f712)
+      if p.left then p.left[e.mon] = nil; if M.moreHits(self, p.left) or (p.keep and next(p.left)) then self.cam36pend = p; e.cbfx5spread = M.spreadTicks(a); if a then a.mark = e.cbfx5spread / 2 end; M.stats.spread = (M.stats.spread or 0) + 1 end; if not self.xd17 then e.cbfx6hold = M.hold6(self, a) end end -- cbfx6: HOLD6 (every spread hit, the last too) -- cbfx5: more targets to come: this hit holds only to the target's damage mark (Dolphin m3 EARTHQUAKE cuts f480 / f592 / f712)
       if p.seq then M.start(self, a, side, p.seq, "damage") end
       if M.HIT_FOCUS and e.mon then self.uifx1Focus = { [e.mon] = true } end -- cbfx2: the hit shot shows the target's box alone (Dolphin cb2d)
     elseif e.motion == "faint" then

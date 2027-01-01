@@ -938,6 +938,14 @@ function BattleStyle.install(BattleState)
   if type(origPerform) == "function" then
     function BattleState:performMove(user, target, moveInst, isCalled, suppressAnimation, ...)
       local st = self.battleStyle
+      -- spread3d1: a move with several targets comes once for each, the later ones without an animation: the same move, one more target
+      if st and st.ctx.family == "gc" and suppressAnimation and target and type(moveInst) == "table" then
+        local e = st.lastMove3
+        if e and e.user == user and e.id == moveInst.id then
+          e.targets[#e.targets + 1] = target
+          st.hold3 = st.hold3 or { n = 0 } -- hold3d1: the next lines wait for the hits (a move on one target runs on as before: waiting made every battle drag)
+        end
+      elseif st then st.lastMove3 = nil end
       if st and st.ctx.family == "gc" and not suppressAnimation and type(moveInst) == "table" then
         pcall(function()
           local S3 = require("src.battle.BattleStyle3D")
@@ -946,7 +954,8 @@ function BattleStyle.install(BattleState)
           local special = ({ FIRE = 1, WATER = 1, GRASS = 1, ELECTRIC = 1, PSYCHIC = 1, ICE = 1, DRAGON = 1, DARK = 1 })[t or ""]
           st.ev3 = st.ev3 or {}
           st.ev3[#st.ev3 + 1] = { kind = "move", user = user, target = target, move = S3.coloMove(st.hostData, moveInst.id),
-            special = special and (tonumber(def and def.power) or 0) > 0 or false }
+            special = special and (tonumber(def and def.power) or 0) > 0 or false, id = moveInst.id, targets = { target } }
+          st.lastMove3 = st.ev3[#st.ev3]
         end)
       end
       return origPerform(self, user, target, moveInst, isCalled, suppressAnimation, ...)
@@ -1004,6 +1013,32 @@ function BattleStyle.install(BattleState)
       Font.restoreState(hostFont)
       if not res[1] then error(res[2], 0) end
       return unpack(res, 2, table.maxn(res))
+    end
+  end
+
+  -- hold3d1 (user: the text and "Choose a POKeMON" ran ahead of the hits): with a Colosseum / XD screen the host's next step waits until
+  -- the move's attack, every target's hit and the falls have been shown. A line on screen is typed and read as always.
+  local origQueue = BattleState.updateQueue
+  if type(origQueue) == "function" then
+    function BattleState:updateQueue(...)
+      local st = self.battleStyle
+      local h = st and st.hold3
+      if h then
+        local S3 = require("src.battle.BattleStyle3D")
+        if self.current then h.said = true end
+        if not h.said then -- the "used" line comes first, as it always did: let the queue get to it
+          local soon = false
+          for i = 1, math.min(4, #(self.queue or {})) do if self.queue[i].text then soon = true break end end
+          if soon then return origQueue(self, ...) end
+          h.said = true
+        end
+        local holds, falls = S3.holds(st, h)
+        if not (st.ctx.family == "gc" and holds) then st.hold3 = nil
+        elseif falls and not (self.queue[1] and self.queue[1].ui) then return origQueue(self, ...) -- (only the falls are left: the "fainted!" lines go with them, a whole screen waits)
+        elseif not (self.current or self.waitingUI or self.animPlaying or self.gen3AnimPlaying or self.gen4AnimPlaying or self.draining
+          or self.expFilling or (self.waitFrames or 0) > 0) then return true end
+      end
+      return origQueue(self, ...)
     end
   end
 

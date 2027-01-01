@@ -27,7 +27,7 @@ return {
       pts = { { 0, 50, -70, 0.55, 0.9, 1.0 }, { 0, 60, 60, 0.8, 0.82, 0.95 } } },
   },
   look = {
-    cam = { dist = 235, pitch = 0.88 },
+    cam = { dist = 150, pitch = 0.72 },
     dust = { rate = 6, x0 = -120, z0 = -120, x1 = 120, z1 = 120, h = 30, c = { 1.0, 0.92, 0.78 }, a = 0.30, wind = 1 },
     pools = { { 0, -70, 46, c = { 0.45, 0.9, 1.0 }, a = 0.4 }, { 0, 60, 30, c = { 0.8, 0.85, 1.0 }, a = 0.3 } },
     glows = { { 0, 34, -92, 26, c = { 1.0, 0.7, 0.3 }, a = 0.4, pulse = 3 }, { -92, 34, 40, 10, c = { 0.5, 1.0, 0.6 }, a = 0.3, pulse = 2 } },
@@ -56,8 +56,12 @@ return {
     { id = "tx_lamp2", piece = "lights.red_light_bar", x = 34, y = 56, z = -152, f = 0, scale = 1, solid = false },
   },
   doors = {
-    { id = "rt_down3", x = -64, y = 0, z = -2, r = 9, to = { room = "plus:rt_f2", entry = 2 } },
-    { id = "rt_up3", x = 64, y = 0, z = -2, r = 9, to = { room = "plus:rt_f4", entry = 1 } },
+    { id = "rt_down3", x = -64, y = 0, z = -3, r = 13, to = { room = "plus:rt_f2", entry = 2 } },
+    { id = "rt_down3_r", x = -39, y = 0, z = -20, r = 13, to = { room = "plus:rt_f2", entry = 2 } },
+    { id = "rt_down3_l", x = -86, y = 0, z = -16, r = 11, to = { room = "plus:rt_f2", entry = 2 } }, -- spiral1 (user: "can't go up the spiral stairs"): the steps wind round to the sides; only a spot in front counted
+    { id = "rt_up3", x = 64, y = 0, z = -3, r = 13, to = { room = "plus:rt_f4", entry = 1 } },
+    { id = "rt_up3_r", x = 89, y = 0, z = -20, r = 13, to = { room = "plus:rt_f4", entry = 1 } },
+    { id = "rt_up3_l", x = 42, y = 0, z = -16, r = 11, to = { room = "plus:rt_f4", entry = 1 } }, -- spiral1 (user: "can't go up the spiral stairs"): the steps wind round to the sides; only a spot in front counted
   },
   finds = {
     { id = "rt_f3_box", x = 0, z = 112, item = 25, n = 1 },

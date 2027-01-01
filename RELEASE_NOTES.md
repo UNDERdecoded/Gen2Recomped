@@ -27,6 +27,15 @@
 
 ## Colosseum and Heart of Orre
 
+- The Colosseum battle UI in other games (such as Adventure Red): a move that hits several POKeMON, like SELF-DESTRUCT, now shows every one of them. Before, the camera only showed the first. Each HP bar drops at its own hit, and the text and the POKeMON choice wait for it.
+- GBA games: in double battles, a move on several POKeMON says "used ...!" once instead of once per target.
+- The EXP bar fills up in that UI too, with the original's sound.
+- Colosseum and Heart of Orre: in widescreen, the arrow for choosing a target sits next to the chosen POKeMON's HP box again. Tapping a box works there too.
+- Colosseum and Heart of Orre: the EXP bar fills up with the original's speed and sound, level by level, instead of jumping.
+- Heart of Orre: you can zoom and tilt the camera yourself in rooms with a set camera. The Orre Radio tower starts much closer.
+- Colosseum, Heart of Orre and XD: one item from the bag could be used on several POKeMON. Now it is gone after one use.
+- Heart of Orre: the added trainers now say how much money you won. 15 trainers who paid nothing, like the guards at the start, pay now.
+- Heart of Orre: the spiral stairs in the Orre Radio tower can be climbed from the whole front, not just one small spot. The same goes for the way down.
 - Heart of Orre: CORRA in Phenac takes her ROUTE BOOK when you talk to her. Before, you had to walk onto one exact spot beside her. Six other quests with a hand-over work the same way now.
 - Xbox: saving in Colosseum, Heart of Orre and XD no longer depends on a system call the Xbox does not have. Progress could go unsaved.
 - Heart of Orre: every road you visited stayed in memory, about 70 MB each time. That could slow down or stop long sessions, above all on Xbox and phones.

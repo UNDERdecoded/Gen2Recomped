@@ -66,6 +66,15 @@ function M.pay(app)
   local f = app.f
   if not f then return end
   M.stats.battles = M.stats.battles + 1
+  local function line(n) -- goes before the battle's closing "finish"
+    local q = app.queue
+    local at = #q + 1
+    for i = #q, 1, -1 do if q[i].t == "finish" then at = i; break end end
+    table.insert(q, at, { t = "msg", id = M.TEXT_GOT, vars = { [M.CODE.PLAYER] = "WES", [M.CODE.MONEY] = tostring(n) } })
+  end
+  -- prizeline1 (user: "some trainers give me no money"): HEART OF ORRE's own trainers are paid by PlusBattle.finish, without a word
+  local sp = app.plusSpec
+  if sp and sp.kind == "trainer" then if (sp.prize or 0) > 0 then M.stats.lastPrize = sp.prize; line(sp.prize) end return end
   local levels = {}
   local side = app.b and app.b.sides and app.b.sides[2]
   for _, m in ipairs(side and side.party or {}) do levels[#levels + 1] = m.level or 0 end
@@ -82,11 +91,7 @@ function M.pay(app)
   if shop and shop.st then shop.st.money = (shop.st.money or 0) + prize; pcall(shop.save, shop) end
   M.stats.paid = M.stats.paid + 1
   M.stats.total = M.stats.total + prize
-  -- the line goes before the battle's closing "finish"
-  local q = app.queue
-  local at = #q + 1
-  for i = #q, 1, -1 do if q[i].t == "finish" then at = i; break end end
-  table.insert(q, at, { t = "msg", id = M.TEXT_GOT, vars = { [M.CODE.PLAYER] = "WES", [M.CODE.MONEY] = tostring(prize) } })
+  line(prize)
 end
 
 function M.install(BA)

@@ -8670,7 +8670,7 @@ function BattleState:executeAction(user, target, action)
         -- (Platinum / HGSS print the line once, not once per target)
         self:performMove(user, one, action, i > 1,
                          spreadAnimation and animationPlayed,
-                         (self.g4fx and announced) or nil)
+                         announced or nil) -- hold3d1: on the GBA too (it said "used SELFDESTRUCT!" once per target)
         announced = true
         -- FireRed's Cmd_attackanimation increments animTargetsHit only when an
         -- animation actually survives the no-effect/failure path.  If the

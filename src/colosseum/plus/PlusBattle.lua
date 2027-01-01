@@ -79,8 +79,14 @@ function M.trainerSpec(ref, t, nameText)
   local mons = {}
   for _, m in ipairs(t.mons or {}) do mons[#mons + 1] = { species = m.species, level = m.level, moves = m.moves, nature = m.nature, gender = m.gender, item = m.item, shadow = m.shadow } end -- r11: + Shadow (PlusShadow)
   for i, m in ipairs(t.mons or {}) do if m.reissued and mons[i] then mons[i].reissued = m.reissued end end -- kyogre3: a row's own re-issue (VASK's knocked-out MILOTIC: PlusShadow keeps it, then marks it spent)
+  local prize = t.prize
+  if (prize or 0) == 0 and ns ~= "light" and #mons > 0 then -- prizeline1: every trainer pays (the night guards of the start, the rig guards ... paid nothing); the LIGHT ritual is no trainer
+    local top = 0
+    for _, m in ipairs(mons) do top = math.max(top, tonumber(m.level) or 0) end
+    prize = math.floor(top * require("src.colosseum.plus.StoryPrize1").rate(top) / 10 + 0.5) * 10
+  end
   return { kind = "trainer", ref = ref, ns = ns, id = id, name = nameText or id, mons = mons, model = t.model, ai = t.ai,
-    stage = t.stage, double = t.double, prize = t.prize, lose = t.lose, music = t.music, transition = t.transition, -- r15: own song / transition row
+    stage = t.stage, double = t.double, prize = prize, lose = t.lose, music = t.music, transition = t.transition, -- r15: own song / transition row
     reissue = t.reissue } -- legends r7: a 3.7 re-issue holder (PlusShadow.reissueExpand)
 end
 

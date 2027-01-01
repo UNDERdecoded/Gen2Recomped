@@ -27,7 +27,7 @@ return {
       pts = { { 0, 60, 40, 1.0, 0.85, 0.6 }, { 0, 60, -80, 1.0, 0.75, 0.5 } } },
   },
   look = {
-    cam = { dist = 235, pitch = 0.88 },
+    cam = { dist = 150, pitch = 0.72 },
     dust = { rate = 6, x0 = -120, z0 = -120, x1 = 120, z1 = 120, h = 30, c = { 1.0, 0.92, 0.78 }, a = 0.30, wind = 1 },
     pools = { { 0, 40, 30, c = { 1.0, 0.82, 0.5 }, a = 0.3 }, { 0, -80, 30, c = { 1.0, 0.7, 0.4 }, a = 0.3 } },
   },
@@ -57,7 +57,9 @@ return {
   },
   doors = {
     { id = "rt_out", x = 0, y = 0, z = 188, r = 11, to = { room = "plus:road_r8", entry = 9 } },
-    { id = "rt_up1", x = 64, y = 0, z = -2, r = 9, to = { room = "plus:rt_f2", entry = 1 } },
+    { id = "rt_up1", x = 64, y = 0, z = -3, r = 13, to = { room = "plus:rt_f2", entry = 1 } },
+    { id = "rt_up1_r", x = 89, y = 0, z = -20, r = 13, to = { room = "plus:rt_f2", entry = 1 } },
+    { id = "rt_up1_l", x = 42, y = 0, z = -16, r = 11, to = { room = "plus:rt_f2", entry = 1 } }, -- spiral1 (user: "can't go up the spiral stairs"): the steps wind round to the sides; only a spot in front counted
   },
   finds = {
     { id = "rt_f1_box", x = 112, z = 84, item = 21, n = 2 },

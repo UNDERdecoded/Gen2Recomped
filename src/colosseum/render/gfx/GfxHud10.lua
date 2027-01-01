@@ -36,6 +36,16 @@ function H.shift(cx, x0, x1)
   return extraR
 end
 
+-- how far HP box window `id` is moved right now (arrowwide1: the target arrow and the taps go with the box)
+function H.boxShift(W, ui, id)
+  local v = H._view
+  if H.mode ~= "wide" or not (H._installed and id and v and ui and ui.s and W and W.bounds) then return 0 end
+  local okW, w = pcall(W.bounds, W, id)
+  if not (okW and w) then return 0 end
+  local s, ox = ui.s, ui.ox or 0
+  return H.shift(w.x + (w.w or 0) / 2, (v.x - ox) / s, (v.x + v.w - ox) / s)
+end
+
 function H.apply_settings(eff)
   H.mode = (eff and eff.hudLayout) or "wide"
 end

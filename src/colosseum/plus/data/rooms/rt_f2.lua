@@ -27,7 +27,7 @@ return {
       pts = { { 0, 60, 50, 1.0, 0.7, 0.55 }, { 0, 60, -80, 0.7, 0.85, 1.0 } } },
   },
   look = {
-    cam = { dist = 235, pitch = 0.88 },
+    cam = { dist = 150, pitch = 0.72 },
     dust = { rate = 6, x0 = -120, z0 = -120, x1 = 120, z1 = 120, h = 30, c = { 1.0, 0.92, 0.78 }, a = 0.30, wind = 1 },
     pools = { { 0, 40, 30, c = { 1.0, 0.6, 0.45 }, a = 0.3 }, { 0, -84, 30, c = { 0.6, 0.85, 1.0 }, a = 0.3 } },
     glows = { { 0, 62, -124, 10, c = { 1.0, 0.25, 0.2 }, a = 0.5, pulse = 2 } },
@@ -57,8 +57,12 @@ return {
     { id = "st_crates", piece = "interiors.crate_stack_small", x = 112, y = 0, z = 40, f = 10, scale = 0.8 },
   },
   doors = {
-    { id = "rt_down2", x = -64, y = 0, z = -2, r = 9, to = { room = "plus:rt_f1", entry = 2 } },
-    { id = "rt_up2", x = 64, y = 0, z = -2, r = 9, to = { room = "plus:rt_f3", entry = 1 } },
+    { id = "rt_down2", x = -64, y = 0, z = -3, r = 13, to = { room = "plus:rt_f1", entry = 2 } },
+    { id = "rt_down2_r", x = -39, y = 0, z = -20, r = 13, to = { room = "plus:rt_f1", entry = 2 } },
+    { id = "rt_down2_l", x = -86, y = 0, z = -16, r = 11, to = { room = "plus:rt_f1", entry = 2 } }, -- spiral1 (user: "can't go up the spiral stairs"): the steps wind round to the sides; only a spot in front counted
+    { id = "rt_up2", x = 64, y = 0, z = -3, r = 13, to = { room = "plus:rt_f3", entry = 1 } },
+    { id = "rt_up2_r", x = 89, y = 0, z = -20, r = 13, to = { room = "plus:rt_f3", entry = 1 } },
+    { id = "rt_up2_l", x = 42, y = 0, z = -16, r = 11, to = { room = "plus:rt_f3", entry = 1 } }, -- spiral1 (user: "can't go up the spiral stairs"): the steps wind round to the sides; only a spot in front counted
   },
   finds = {
     { id = "rt_f2_tape", x = -112, z = 84, item = 65, n = 1, hidden = true },

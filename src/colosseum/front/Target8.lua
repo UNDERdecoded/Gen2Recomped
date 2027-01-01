@@ -232,8 +232,10 @@ function M.touch(self, x, y)
   local W = require("src.colosseum.field.GameWindows").get(self.f)
   if not (ui and W and x and y) then return nil end
   local mx, my = (x - (ui.ox or 0)) / (ui.s or 1), (y - (ui.oy or 0)) / (ui.s or 1)
+  local tapX = mx
   for i, r in ipairs(c.t8.rects) do
     local hit = false
+    mx = tapX - M.shift(W, ui, r.entry.box) -- arrowwide1
     local bx = r.entry.box and W.bounds and W:bounds(r.entry.box)
     if bx and mx >= bx.x and mx < bx.x + bx.w and my >= bx.y and my < bx.y + bx.h then hit = true end
     if not hit and mx >= r.x - 34 and mx < r.x + 34 and my >= r.y - 4 and my < r.y + 36 then hit = true end
@@ -249,6 +251,13 @@ function M.touch(self, x, y)
   return self:keypressed("return")
 end
 
+-- arrowwide1 (user: "the select pokemon ui arrow doesn't move with the Pokemon's ui in widescreen"): HUD LAYOUT = WIDESCREEN moves the HP
+-- boxes to the screen's edges (render/gfx/GfxHud10); the arrow beside a box goes with it
+function M.shift(W, ui, box)
+  local H = package.loaded["src.colosseum.render.gfx.GfxHud10"]
+  return H and H.boxShift and H.boxShift(W, ui, box) or 0
+end
+
 -- window 0xFF: only the chosen arrow (0x8000E204)
 function M.drawArrow(self, W, ui, c)
   local t = c.t8
@@ -256,7 +265,11 @@ function M.drawArrow(self, W, ui, c)
   if not r then return end
   local skip = {}
   for _, el in ipairs({ 4696, 4697, 4698, 4699 }) do if el ~= r.el then skip[el] = true end end
-  W:drawWindow(ui, M.WIN, { skip = skip })
+  local dx = M.shift(W, ui, r.entry.box)
+  love.graphics.push(); love.graphics.translate(dx, 0)
+  local ok, err = pcall(W.drawWindow, W, ui, M.WIN, { skip = skip })
+  love.graphics.pop()
+  if not ok then error(err, 0) end
 end
 
 -- THE MOVE WINDOW's info box (element callbacks of window 0x4C): the PP element 194 (0x80010294) draws

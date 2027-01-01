@@ -36,7 +36,7 @@ end
 
 -- the move row's target kind (byte +3; the port keeps it as `target`)
 function M.targetKind(self, move)
-  local data = self.b and self.b.data
+  local data = self.b and self.b.data or self.d and self.d.battle -- spread3d1: another game's battle in this UI keeps the rows there
   local mv = data and data.moves and data.moves[move]
   return mv and mv.target or nil
 end
