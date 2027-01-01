@@ -17,15 +17,15 @@
 --            render targets); it is put back before anything else draws or asks for the shader
 --   POST     with no sharpening left to do, the last full-screen pass writes the scene canvas itself (was: + a copy pass)
 --   CLEARS   the normal / material-AO / motion targets are cleared together (one render pass on a tile GPU, not 2 - 3)
---   DISCARD  phones: a full-screen pass clears its target first, so the old content need not be loaded (no tile reload)
---            (tilegarbage1: a clear, never love's discard: that showed leftover memory on a user's phone)
+--   DISCARD  OFF. phones: a full-screen pass said the target's old content is not needed (no tile reload): noise and a
+--            black picture on a user's phone (tilegarbage1, GfxPost)
 
 --   ACTORS   (field) people and POKeMON standing far outside the picture are not posed and not drawn (D.actorOut)
 
 --   MOVERS   (roads, plus/road/RoadMerge) a prop that moves is left out of the merged props: the tide sheet, moved every
 --            frame, had all of a road's props baked again every frame (road R1: 3/4 of the frame's processor time)
 
-local D = { MOVERS = true, ACTORS = true, CULL = true, UNI = true, STATE = true, WRAP = true, SHADER = true, POST = true, CLEARS = true, DISCARD = true }
+local D = { MOVERS = true, ACTORS = true, CULL = true, UNI = true, STATE = true, WRAP = true, SHADER = true, POST = true, CLEARS = true, DISCARD = false } -- tilegarbage1: DISCARD off (noise / black picture on a phone)
 D.NAMES = { "MOVERS", "ACTORS", "CULL", "UNI", "STATE", "WRAP", "SHADER", "POST", "CLEARS", "DISCARD" }
 D.WARM = 60
 D.stats = { models = 0, parts = 0, wrap = 0, uni = 0 }

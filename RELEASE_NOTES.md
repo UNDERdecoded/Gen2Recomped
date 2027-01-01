@@ -13,7 +13,7 @@
 
 ## All games
 
-- Android: fixed the likely cause of blocks of black and green noise in the 3D battle picture, seen with Colosseum's battle screen in other games.
+- Android: removed a phone-only drawing shortcut that is the likely cause of a black screen in Heart of Orre, Colosseum and XD with next-gen graphics on, and of blocks of black and green noise in battles.
 - New: every game's options now end with "Reset to default". Press it twice to put the settings back. Saves, mods, buttons and online settings stay as they are.
 - "Battle UI" set to Colosseum or XD in another game now fills the whole screen, wide or upright, and is drawn sharp instead of in a small 4:3 box. It works with Dramatic Shapes on or off.
 - Fixed broken pictures with the Colosseum and XD battle UI: pieces of the map or battle showing instead of the party list and bag, double battles hiding one of your two Pokémon, XD's battle hiding your HP box, and "Call" showing where "Run" belongs.
